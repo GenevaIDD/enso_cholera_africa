@@ -11,8 +11,6 @@ suppressPackageStartupMessages({
   library(dplyr)
   library(DBI)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 for (m in c("base", "gid", "clim_compile", "clim_db", "occ_data")) {
   source(sprintf("analysis/utils/%s.R", m))
@@ -34,19 +32,22 @@ df <- tibble(
   hlq_precip = 1
 )
 s <- scale_precip(df)
-expect(
+expect_true(
   s$precip == 2 &&
     s$mean_precip == 1 &&
     s$dev_precip == 0.5 &&
     s$mean_precip_lag1 == 3 &&
     s$max_cum7 == 0.4,
-  "levels, anomalies and lags still / 100"
+  info = "levels, anomalies and lags still / 100"
 )
-expect(
+expect_true(
   s$dev_sd_precip == 1.5 && s$dev_sd_precip_lag1 == -0.5,
-  "dev_sd_* not rescaled"
+  info = "dev_sd_* not rescaled"
 )
-expect(s$spei1 == 0.7 && s$hlq_precip == 1, "spei and hlq untouched")
+expect_true(
+  s$spei1 == 0.7 && s$hlq_precip == 1,
+  info = "spei and hlq untouched"
+)
 
 # Identical to the pivot make_surv_data() ran inline (frozen copy below), and
 # the multi-gid form keys on gid.
@@ -78,12 +79,12 @@ frozen <- clim_stats %>% # make_surv_data()'s inline pivot, verbatim
     names_from = "name",
     values_from = c("mean", "dev", "dev_sd")
   )
-expect(
+expect_true(
   identical(
     .clim_dev_wide(clim_stats, clim_extrms, vars, by = c("month", "name")),
     frozen
   ),
-  "single-gid form identical to the old inline pivot"
+  info = "single-gid form identical to the old inline pivot"
 )
 cs2 <- bind_rows(
   clim_stats,
@@ -94,14 +95,14 @@ ce2 <- bind_rows(
   mutate(clim_extrms, gid = "BBB_1_1", mean = mean + 100)
 )
 w <- .clim_dev_wide(cs2, ce2, vars)
-expect(
+expect_true(
   nrow(w) == 6 &&
     all(w$mean_precip[w$gid == "BBB_1_1"] > 100) &&
     isTRUE(all.equal(
       w$dev_sd_precip[w$gid == "AAA_1_1"],
       (clim_stats$precip - clim_extrms$mean[clim_extrms$name == "precip"]) / 2
     )),
-  "multi-gid form keys on gid; dev_sd = (value - mean) / sd"
+  info = "multi-gid form keys on gid; dev_sd = (value - mean) / sd"
 )
 
 cat("# [3] get_stats_gid()\n")
@@ -110,16 +111,13 @@ con <- dbConnect(RSQLite::SQLite(), db, extended_types = TRUE)
 dbWriteTable(con, "climate_stats", cs2)
 dbDisconnect(con)
 r1 <- get_stats_gid(c("AAA.1_1", "BBB_1_1"), path = db)
-expect(
+expect_true(
   identical(names(r1), c("gid", "month", vars)),
-  "default vars: the stats columns"
+  info = "default vars: the stats columns"
 )
-expect(
+expect_true(
   nrow(r1) == 6 && identical(sort(unique(r1$gid)), c("AAA.1_1", "BBB_1_1")),
-  "caller's gid spelling returned"
+  info = "caller's gid spelling returned"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

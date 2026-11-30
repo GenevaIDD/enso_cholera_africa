@@ -17,8 +17,6 @@ suppressPackageStartupMessages({
 })
 source("analysis/utils/make_event_attribution_configs.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 REG <- "analysis/configs/enso_events_v2.yml"
@@ -29,17 +27,17 @@ cat("# event attribution configs\n")
 cat("\n[1] registry\n")
 ids <- setdiff(names(yaml::read_yaml(REG)$events), "lanina_2020_23") # the single-winter events
 ev <- load_enso_events(REG, ids)
-expect(
+expect_true(
   length(ev) == 5L,
-  sprintf("five events load (%s)", paste(ids, collapse = ", "))
+  info = sprintf("five events load (%s)", paste(ids, collapse = ", "))
 )
-expect(
+expect_true(
   all(vapply(ev, function(e) e$launch < e$peak, logical(1))),
-  "every launch precedes its peak"
+  info = "every launch precedes its peak"
 )
-expect(
+expect_true(
   ev$lanina_2022$launch == ev$lanina_2021$launch %m+% months(12L),
-  "lanina_2022 relaunches 12 months after lanina_2021"
+  info = "lanina_2022 relaunches 12 months after lanina_2021"
 )
 bad_reg <- tempfile(fileext = ".yml")
 yaml::write_yaml(
@@ -63,20 +61,20 @@ yaml::write_yaml(
   ),
   bad_reg
 )
-expect(
+expect_true(
   inherits(try(load_enso_events(bad_reg, "x"), silent = TRUE), "try-error"),
-  "an annual launch that is not relaunch_of + 12 months is refused"
+  info = "an annual launch that is not relaunch_of + 12 months is refused"
 )
-expect(
+expect_true(
   inherits(
     try(load_enso_events(REG, "elnino_1997"), silent = TRUE),
     "try-error"
   ),
-  "an unknown event id is refused"
+  info = "an unknown event id is refused"
 )
-expect(
+expect_true(
   inherits(try(load_enso_events(REG, ""), silent = TRUE), "try-error"),
-  "an empty selection is refused"
+  info = "an empty selection is refused"
 )
 
 # --- 2. crossing rule on the cached ONI -------------------------------------
@@ -94,9 +92,9 @@ if (file.exists(oni_cache)) {
   for (e in ev) {
     if (identical(e$launch_rule, "crossing")) {
       got <- enso_event_launch(oni, e$peak, e$phase)
-      expect(
+      expect_true(
         got == e$launch,
-        sprintf(
+        info = sprintf(
           "%s: registry launch %s == enso_event_launch() %s",
           e$id,
           e$launch,
@@ -106,10 +104,10 @@ if (file.exists(oni_cache)) {
     }
   }
   # The annual event: the crossing rule names the earlier year's launch.
-  expect(
+  expect_true(
     enso_event_launch(oni, ev$lanina_2022$peak, "lanina") ==
       ev$lanina_2021$launch,
-    "lanina_2022: the crossing rule falls back to lanina_2021's launch (why it is annual)"
+    info = "lanina_2022: the crossing rule falls back to lanina_2021's launch (why it is annual)"
   )
 } else {
   cat("  (skipped: no ONI cache)\n")
@@ -118,16 +116,16 @@ syn <- data.frame(
   date = seq(as.Date("2020-01-01"), by = "month", length.out = 8),
   enso_index = c(0.1, 0.6, 0.2, 0.4, 0.55, 0.9, 1.2, 0.7)
 )
-expect(
+expect_true(
   enso_event_launch(syn, "2020-07-01", "elnino") == as.Date("2020-04-01"),
-  "enso_event_launch(): the month before the last unbroken run into the peak"
+  info = "enso_event_launch(): the month before the last unbroken run into the peak"
 )
-expect(
+expect_true(
   inherits(
     try(enso_event_launch(syn, "2020-03-01", "elnino"), silent = TRUE),
     "try-error"
   ),
-  "enso_event_launch(): a peak outside the phase is refused"
+  info = "enso_event_launch(): a peak outside the phase is refused"
 )
 
 # --- 3. windows --------------------------------------------------------------
@@ -139,47 +137,50 @@ w <- event_group_window(
   7L,
   c(occ = 0L, dur = -1L, mon = 2L)
 )
-expect(
+expect_true(
   w$season_end == as.Date("2016-07-01") &&
     w$horizon_end == as.Date("2016-09-01") &&
     w$max_lag == 2L,
-  "El Nino peak Dec 2015, season end July: 2016-07 + max lag 2 = 2016-09"
+  info = "El Nino peak Dec 2015, season end July: 2016-07 + max lag 2 = 2016-09"
 )
 w <- event_group_window("2020-08-01", "2020-11-01", 11L, c(-6L, -4L, -8L))
-expect(
+expect_true(
   w$season_end == as.Date("2020-11-01") &&
     w$horizon_end == as.Date("2020-11-01") &&
     w$max_lag == 0L,
-  "season end on the peak month counts; all-lead groups add nothing"
+  info = "season end on the peak month counts; all-lead groups add nothing"
 )
 w <- event_group_window("2014-09-01", "2015-12-01", 9L, c(10L, 7L, 10L))
-expect(w$horizon_end == as.Date("2017-07-01"), "Horn: 2016-09 + 10 = 2017-07")
-expect(
+expect_true(
+  w$horizon_end == as.Date("2017-07-01"),
+  info = "Horn: 2016-09 + 10 = 2017-07"
+)
+expect_true(
   inherits(
     try(event_group_window("2020-08-01", "2020-11-01", 7L, -3L), silent = TRUE),
     "try-error"
   ) ==
     FALSE,
-  "a season end after the launch is accepted"
+  info = "a season end after the launch is accepted"
 )
-expect(
+expect_true(
   inherits(
     try(event_group_window("2021-08-01", "2021-01-01", 4L, 0L), silent = TRUE),
     "try-error"
   ),
-  "a window ending before the launch is refused"
+  info = "a window ending before the launch is refused"
 )
 
 # --- 4. Lenssen trajectory length ------------------------------------------
 # event_lenssen_lead_months() covers every panel month + the leads.
 cat("\n[4] event_lenssen_lead_months()\n")
-expect(
+expect_true(
   event_lenssen_lead_months("2014-09-01", "2026-08-01", 11L) == 155L,
-  "2014-09 .. 2026-08 is 144 panel months; + 11 leads = 155 (n_months 156 >= 144 + 11)"
+  info = "2014-09 .. 2026-08 is 144 panel months; + 11 leads = 155 (n_months 156 >= 144 + 11)"
 )
-expect(
+expect_true(
   event_lenssen_lead_months("2026-08-01", "2026-08-01", 0L) == 1L,
-  "one month, no lead"
+  info = "one month, no lead"
 )
 
 # --- 5. cache status ---------------------------------------------------------
@@ -188,7 +189,7 @@ cat("\n[5] event_lenssen_status()\n")
 root <- tempfile("lenssen_events_")
 e <- ev$elnino_2015
 st <- event_lenssen_status(e, root, 155L, "neutral")
-expect(!st$ok && grepl("absent", st$reason), "absent cache")
+expect_true(!st$ok && grepl("absent", st$reason), info = "absent cache")
 d <- make_event_lenssen_dir(root, e$id)
 dir.create(d, recursive = TRUE)
 saveRDS(list(), make_lenssen_analog_file(d))
@@ -204,22 +205,25 @@ meta <- list(
 mp <- file.path(d, "lenssen_nino34_analogs_meta.yml")
 yaml::write_yaml(meta, mp)
 st <- event_lenssen_status(e, root, 155L, "neutral")
-expect(st$ok && st$n_set == 200L, "matching cache is ready (neutral = 200)")
-expect(
-  !event_lenssen_status(e, root, 155L, "nina")$ok,
-  "an empty analog set is not ready"
+expect_true(
+  st$ok && st$n_set == 200L,
+  info = "matching cache is ready (neutral = 200)"
 )
-expect(
+expect_true(
+  !event_lenssen_status(e, root, 155L, "nina")$ok,
+  info = "an empty analog set is not ready"
+)
+expect_true(
   !event_lenssen_status(e, root, 160L, "neutral")$ok,
-  "too-short trajectories are not ready"
+  info = "too-short trajectories are not ready"
 )
 yaml::write_yaml(
   utils::modifyList(meta, list(horizon_start = "2015-05-01")),
   mp
 )
-expect(
+expect_true(
   !event_lenssen_status(e, root, 155L, "neutral")$ok,
-  "another horizon_start is not ready"
+  info = "another horizon_start is not ready"
 )
 yaml::write_yaml(
   utils::modifyList(
@@ -228,17 +232,17 @@ yaml::write_yaml(
   ),
   mp
 )
-expect(
+expect_true(
   !event_lenssen_status(e, root, 155L, "neutral")$ok,
-  "sets classified at another DJF are not ready"
+  info = "sets classified at another DJF are not ready"
 )
 cmd <- event_lenssen_command(e, root, 155L)
-expect(
+expect_true(
   grepl("--horizon_start 2014-09-01", cmd) &&
     grepl("--set_peak_season_year 2015", cmd) &&
     grepl("--lead_months 155", cmd) &&
     grepl("--oni_cache_dir generated_data/", cmd),
-  "the build command pins launch, peak season year, length and the shared ONI cache"
+  info = "the build command pins launch, peak season year, length and the shared ONI cache"
 )
 
 # --- 6. deploy blocks + factual builder ------------------------------------
@@ -256,13 +260,13 @@ for (f in sort(list.files(
   # Each deploy's own registry (enso_events_v2.yml by default).
   reg_f <- as.character(ea[["registry"]] %||% REG)
   if (length(evs)) {
-    expect(
+    expect_true(
       file.exists(reg_f) &&
         all(evs %in% names(yaml::read_yaml(reg_f)$events)) &&
         nzchar(ea$run_tag_base) &&
         nzchar(ea$config_outdir) &&
         nzchar(ea$manifest),
-      sprintf(
+      info = sprintf(
         "%s: events in its registry (%s) and run-specific outputs set",
         basename(f),
         basename(reg_f)
@@ -270,9 +274,9 @@ for (f in sort(list.files(
     )
   }
 }
-expect(
+expect_true(
   is.function(patch_hindcast_config),
-  "patch_hindcast_config() is top level"
+  info = "patch_hindcast_config() is top level"
 )
 
 # --- 7. event_param_draw_mode() ---------------------------------------------
@@ -285,15 +289,15 @@ cfg0 <- list(
     forecast = list(param_draw_mode = "random")
   )
 )
-expect(
+expect_true(
   identical(event_param_draw_mode(cfg0, ""), cfg0),
-  "'' leaves the config unchanged (the default)"
+  info = "'' leaves the config unchanged (the default)"
 )
-expect(
+expect_true(
   identical(event_param_draw_mode(cfg0, NULL), cfg0),
-  "NULL leaves the config unchanged"
+  info = "NULL leaves the config unchanged"
 )
-expect(
+expect_true(
   identical(
     event_param_draw_mode(
       cfg0,
@@ -302,25 +306,25 @@ expect(
     )$simulator$forecast$param_draw_mode,
     "cycle"
   ),
-  "cycle with max_draws 199 vs 100 smoothing replicates is set"
+  info = "cycle with max_draws 199 vs 100 smoothing replicates is set"
 )
 cfg200 <- cfg0
 cfg200$simulator$max_draws <- 200L
 e200 <- try(event_param_draw_mode(cfg200, "cycle", 100L), silent = TRUE)
-expect(
+expect_true(
   inherits(e200, "try-error") && grepl("e.g. 199", e200),
-  "cycle with max_draws 200 vs 100 is refused, suggesting 199"
+  info = "cycle with max_draws 200 vs 100 is refused, suggesting 199"
 )
-expect(
+expect_true(
   inherits(
     try(event_param_draw_mode(cfg0, "cycle", NA), silent = TRUE),
     "try-error"
   ),
-  "cycle without the smoothing replicate count is refused"
+  info = "cycle without the smoothing replicate count is refused"
 )
 cfg200s <- cfg200
 cfg200s$simulator$forecast$handoff_weighting <- "shuffled"
-expect(
+expect_true(
   identical(
     event_param_draw_mode(
       cfg200s,
@@ -337,30 +341,30 @@ expect(
       )$simulator$forecast$param_draw_mode,
       "cycle"
     ),
-  "shuffled handoff: cycle with max_draws 200 vs 100 is set (no coprime check, no count needed)"
+  info = "shuffled handoff: cycle with max_draws 200 vs 100 is set (no coprime check, no count needed)"
 )
 cfg200u <- cfg200
 cfg200u$simulator$forecast$handoff_weighting <- "uniform"
-expect(
+expect_true(
   inherits(
     try(event_param_draw_mode(cfg200u, "cycle", 100L), silent = TRUE),
     "try-error"
   ),
-  "explicit uniform handoff: max_draws 200 vs 100 still refused"
+  info = "explicit uniform handoff: max_draws 200 vs 100 still refused"
 )
-expect(
+expect_true(
   inherits(
     try(event_param_draw_mode(cfg0, "sequential"), silent = TRUE),
     "try-error"
   ),
-  "an unknown mode is refused"
+  info = "an unknown mode is refused"
 )
-expect(
+expect_true(
   identical(
     event_param_draw_mode(cfg0, "random")$simulator$forecast$param_draw_mode,
     "random"
   ),
-  "random is accepted without the replicate count"
+  info = "random is accepted without the replicate count"
 )
 
 # --- 7b. event_n_replicates() -------------------------------------------------
@@ -368,34 +372,34 @@ expect(
 # CLI default 0.
 cat("\n[7b] event_n_replicates()\n")
 cfg_n <- list(simulator = list(n_replicates = 9950L))
-expect(
+expect_true(
   identical(event_n_replicates(cfg_n, 0L), cfg_n),
-  "0 leaves the template's n_replicates (the default)"
+  info = "0 leaves the template's n_replicates (the default)"
 )
-expect(
+expect_true(
   identical(event_n_replicates(cfg_n, NULL), cfg_n),
-  "NULL leaves the template's n_replicates"
+  info = "NULL leaves the template's n_replicates"
 )
-expect(
+expect_true(
   identical(event_n_replicates(cfg_n, 5000L)$simulator$n_replicates, 5000L),
-  "N sets simulator.n_replicates"
+  info = "N sets simulator.n_replicates"
 )
-expect(
+expect_true(
   inherits(try(event_n_replicates(cfg_n, -1L), silent = TRUE), "try-error"),
-  "a negative count is refused"
+  info = "a negative count is refused"
 )
-expect(
+expect_true(
   inherits(try(event_n_replicates(cfg_n, NA), silent = TRUE), "try-error"),
-  "NA is refused"
+  info = "NA is refused"
 )
 po7 <- optparse::parse_args(
   optparse::OptionParser(option_list = option_list),
   args = character(0)
 )
-expect(
+expect_true(
   identical(po7$n_replicates, 0L) &&
     identical(get_default_options()$deploy$event_attribution$n_replicates, 0L),
-  "CLI --n_replicates default 0 = deploy.event_attribution.n_replicates default"
+  info = "CLI --n_replicates default 0 = deploy.event_attribution.n_replicates default"
 )
 
 # --- 8. season-end options (per-country season ends) -------------
@@ -406,14 +410,14 @@ po <- optparse::parse_args(
   optparse::OptionParser(option_list = option_list),
   args = character(0)
 )
-expect(
+expect_true(
   identical(po$season_end, "by_group") &&
     identical(po$season_min_window_months, 6L),
-  "CLI defaults: --season_end by_group, --season_min_window_months 6"
+  info = "CLI defaults: --season_end by_group, --season_min_window_months 6"
 )
-expect(
+expect_true(
   is.null(list(season_end_by_group = "enso_east=7")[["season_end"]]),
-  "a deploy opt without season_end does not partial-match season_end_by_group ([[ ]] read)"
+  info = "a deploy opt without season_end does not partial-match season_end_by_group ([[ ]] read)"
 )
 w <- event_group_window(
   "2014-09-01",
@@ -421,11 +425,11 @@ w <- event_group_window(
   7L,
   c(occ = 0L, dur = -1L, mon = 2L)
 )
-expect(
+expect_true(
   identical(w, event_window_end(as.Date("2015-12-01"), 7L, c(0L, -1L, 2L))),
-  "event_group_window() is season_calendar.R::event_window_end() + the launch check"
+  info = "event_group_window() is season_calendar.R::event_window_end() + the launch check"
 )
-expect(
+expect_true(
   grepl(
     "by_country_from_panel",
     paste(
@@ -433,10 +437,7 @@ expect(
       collapse = "\n"
     )
   ),
-  "the generator documents by_country_from_panel"
+  info = "the generator documents by_country_from_panel"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

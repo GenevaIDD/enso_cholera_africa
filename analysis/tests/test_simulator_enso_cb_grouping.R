@@ -30,9 +30,6 @@ source("analysis/utils/simulations.R")
 # Test harness
 # ---------------------------------------------------------------------------
 
-.fails <- 0L
-.passes <- 0L
-
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat(
@@ -44,12 +41,7 @@ cat(
 # ---------------------------------------------------------------------------
 
 if (!requireNamespace("dlnm", quietly = TRUE)) {
-  cat("[SKIP] dlnm not available — skipping all tests\n")
-  cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-  if (.fails > 0L) {
-    quit(save = "no", status = 1L)
-  }
-  quit(save = "no", status = 0L)
+  test_skip("dlnm not available — skipping all tests")
 }
 
 # ---------------------------------------------------------------------------
@@ -194,23 +186,23 @@ cat("## 34) .lags_required_from_draws: per-group cb_meta → distinct lag sets\n
 
   expect_true(
     all(c("enso_lag0", "enso_lag1") %in% req_east),
-    "east (max_lag=1): enso_lag0 and enso_lag1 required"
+    info = "east (max_lag=1): enso_lag0 and enso_lag1 required"
   )
   expect_true(
     !("enso_lag2" %in% req_east),
-    "east (max_lag=1): enso_lag2 NOT required"
+    info = "east (max_lag=1): enso_lag2 NOT required"
   )
   expect_true(
     all(sprintf("enso_lag%d", 0:3) %in% req_horn),
-    "horn (max_lag=3): enso_lag0..enso_lag3 required"
+    info = "horn (max_lag=3): enso_lag0..enso_lag3 required"
   )
   expect_true(
     !("enso_lag4" %in% req_horn),
-    "horn (max_lag=3): enso_lag4 NOT required"
+    info = "horn (max_lag=3): enso_lag4 NOT required"
   )
   expect_true(
     !setequal(sort(req_east), sort(req_horn)),
-    "per-group cb_meta → distinct lag column requirement sets"
+    info = "per-group cb_meta → distinct lag column requirement sets"
   )
 }
 
@@ -281,24 +273,27 @@ cat(
   horn_ms <- ms %>% dplyr::filter(gid %in% horn_gids)
   expect_true(
     all(horn_ms$Y == 1L),
-    "horn group (lag-2/3 ENSO=5, max_lag=3): Y=1 in all months/reps"
+    info = "horn group (lag-2/3 ENSO=5, max_lag=3): Y=1 in all months/reps"
   )
 
   # east: enso_lag0/1 both 0 with max_lag=1 → cb=0 → LP=-20 → p≈0 → Y=0 always
   east_ms <- ms %>% dplyr::filter(gid %in% east_gids)
   expect_true(
     all(east_ms$Y == 0L),
-    "east group (lag-0/1 ENSO=0, max_lag=1, intercept=-20): Y=0 in all months/reps"
+    info = "east group (lag-0/1 ENSO=0, max_lag=1, intercept=-20): Y=0 in all months/reps"
   )
 
   # event_table: all rows from horn (east is silent)
   if (nrow(res$event_table) > 0L) {
     expect_true(
       all(res$event_table$gid %in% horn_gids),
-      "event_table: all events in horn group (east produces none)"
+      info = "event_table: all events in horn group (east produces none)"
     )
   } else {
-    expect_true(FALSE, "event_table: expected horn events but table is empty")
+    expect_true(
+      FALSE,
+      info = "event_table: expected horn events but table is empty"
+    )
   }
 }
 
@@ -363,17 +358,15 @@ cat(
   expect_equal(
     res_ug$monthly_summary$Y,
     res_g$monthly_summary$Y,
-    "grouped ENSO cb equiv: Y identical — ungrouped vs single-group grouped"
+    info = "grouped ENSO cb equiv: Y identical — ungrouped vs single-group grouped"
   )
   expect_equal(
     nrow(res_ug$event_table),
     nrow(res_g$event_table),
-    "grouped ENSO cb equiv: event_table row count identical"
+    info = "grouped ENSO cb equiv: event_table row count identical"
   )
 }
 
 # ---------------------------------------------------------------------------
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(save = "no", status = 1L)
-}
+
+test_done()

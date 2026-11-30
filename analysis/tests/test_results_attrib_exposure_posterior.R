@@ -18,8 +18,6 @@ source("analysis/utils/gid.R")
 source("analysis/utils/population.R")
 source("analysis/utils/results_derive.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 cat("# posterior Childs population\n")
 near <- function(a, b, tol) isTRUE(abs(a - b) <= tol)
@@ -115,48 +113,54 @@ out <- suppressMessages(attrib_exposure_posterior_tables(
 ad <- dplyr::filter(out$adm1, metric == "cases")
 p_of <- function(a) ad$p_adj[ad$adm1_unit == a]
 p_true <- mean(sy$spec$AAA_1$af >= M / (1 + M))
-expect(
+expect_true(
   near(p_of("AAA_1"), p_true, 0.10),
-  sprintf(
+  info = sprintf(
     "straddling ADM1: share of draws passing %.2f ~ true %.2f (+/- 0.10)",
     p_of("AAA_1"),
     p_true
   )
 )
-expect(
+expect_true(
   p_of("AAA_2") == 1 && p_of("CCC_1") == 1,
-  "constant strong effects pass on every draw"
+  info = "constant strong effects pass on every draw"
 )
-expect(
+expect_true(
   p_of("BBB_1") == 0,
-  sprintf(
+  info = sprintf(
     "noisy null (noise share %.2f) keeps its pooled class: no draw passes",
     ad$noise_share[ad$adm1_unit == "BBB_1"]
   )
 )
-expect(
+expect_true(
   all(ad$n_draws == 99L) && out$n_min == 50L,
-  "99 draws per ADM1, 50 replicates per (unit, draw)"
+  info = "99 draws per ADM1, 50 replicates per (unit, draw)"
 )
 ex <- dplyr::filter(out$exposure, metric == "cases", variant == "adj")
 af <- dplyr::filter(ex, level == "continent")
-expect(
+expect_true(
   af$pop_lo == 70 && af$pop_hi == 170 && af$pop_med == 170,
-  sprintf(
+  info = sprintf(
     "Africa: 95%% [%g, %g] median %g = AAA_2 + CCC_1 (+ AAA_1 on its passing draws)",
     af$pop_lo,
     af$pop_hi,
     af$pop_med
   )
 )
-expect(
+expect_true(
   near(af$pop_mean, 70 + 100 * p_of("AAA_1"), 3),
-  "Africa mean = fixed part + AAA_1 x its pass share"
+  info = "Africa mean = fixed part + AAA_1 x its pass share"
 )
 rg <- dplyr::filter(ex, level == "region", scope == "G")
-expect(rg$pop_lo == 40 && rg$pop_hi == 140, "region G: 95% [40, 140]")
+expect_true(
+  rg$pop_lo == 40 && rg$pop_hi == 140,
+  info = "region G: 95% [40, 140]"
+)
 rh <- dplyr::filter(ex, level == "region", scope == "H")
-expect(rh$pop_lo == 30 && rh$pop_hi == 30, "region H: no posterior spread")
+expect_true(
+  rh$pop_lo == 30 && rh$pop_hi == 30,
+  info = "region H: no posterior spread"
+)
 x0 <- suppressMessages(attrib_exposure_tables(
   sy$am,
   sy$cm,
@@ -184,12 +188,12 @@ cmp <- dplyr::inner_join(
   dplyr::select(ch, metric, level, scope, analog_set, pop, n_adm1),
   by = c("metric", "level", "scope", "analog_set")
 )
-expect(
+expect_true(
   nrow(cmp) == nrow(ch) &&
     nrow(cmp) > 0L &&
     all(cmp$pop_post == cmp$pop) &&
     all(cmp$n_post == cmp$n_adm1),
-  "pop_point / n_adm1_point = report_attrib_exposure's Childs population"
+  info = "pop_point / n_adm1_point = report_attrib_exposure's Childs population"
 )
 raw_af <- dplyr::filter(
   out$exposure,
@@ -197,9 +201,9 @@ raw_af <- dplyr::filter(
   variant == "raw",
   level == "continent"
 )
-expect(
+expect_true(
   raw_af$pop_lo <= af$pop_lo && raw_af$pop_hi >= af$pop_hi,
-  "raw interval at least as wide as adj"
+  info = "raw interval at least as wide as adj"
 )
 
 # --- [1b] unidentified ADM1s ----------------------------------
@@ -220,14 +224,14 @@ o8 <- suppressMessages(attrib_exposure_posterior_tables(
 ))
 a8 <- dplyr::filter(o8$adm1, metric == "cases")
 id8 <- stats::setNames(a8$identified, a8$adm1_unit)
-expect(
+expect_true(
   isTRUE(id8[["AAA_1"]]) && !any(id8[c("AAA_2", "BBB_1", "CCC_1")]),
-  "threshold 0.8: only AAA_1 (AF varying across draws) is identified; constant effects and the null are noise"
+  info = "threshold 0.8: only AAA_1 (AF varying across draws) is identified; constant effects and the null are noise"
 )
-expect(
+expect_true(
   near(a8$p_adj[a8$adm1_unit == "AAA_1"], p_of("AAA_1"), 1e-12) &&
     all(is.na(a8$p_adj[a8$adm1_unit != "AAA_1"])),
-  "identified ADM1: same adj hit share as without the threshold; unidentified: NA"
+  info = "identified ADM1: same adj hit share as without the threshold; unidentified: NA"
 )
 e8 <- dplyr::filter(o8$exposure, metric == "cases")
 un <- function(v, lv, sc = NULL) {
@@ -237,35 +241,35 @@ un <- function(v, lv, sc = NULL) {
   }
   x
 }
-expect(
+expect_true(
   setequal(
     unique(e8$variant),
     c("adj", "raw", "unidentified", "unidentified_pass")
   ),
-  "variants: adj (identified ADM1s), raw, unidentified, unidentified_pass"
+  info = "variants: adj (identified ADM1s), raw, unidentified, unidentified_pass"
 )
-expect(
+expect_true(
   un("unidentified", "continent")$pop_point == 130 &&
     un("unidentified_pass", "continent")$pop_point == 70 &&
     un("unidentified", "region", "G")$pop_lo == 100,
-  "unidentified = AAA_2 + BBB_1 + CCC_1 (130); on the pooled estimate AAA_2 + CCC_1 pass (70)"
+  info = "unidentified = AAA_2 + BBB_1 + CCC_1 (130); on the pooled estimate AAA_2 + CCC_1 pass (70)"
 )
-expect(
+expect_true(
   un("adj", "continent")$pop_point == 100 &&
     un("adj", "continent")$pop_lo == 0 &&
     un("adj", "continent")$pop_hi == 100,
-  "adj: point and interval over the identified ADM1s (AAA_1)"
+  info = "adj: point and interval over the identified ADM1s (AAA_1)"
 )
-expect(
+expect_true(
   un("adj", "continent")$pop_point +
     un("unidentified_pass", "continent")$pop_point ==
     af$pop_point,
-  "adj point + unidentified_pass point = the Childs point of every ADM1"
+  info = "adj point + unidentified_pass point = the Childs point of every ADM1"
 )
-expect(
+expect_true(
   !"identified" %in% names(out$adm1) &&
     !"unidentified" %in% out$exposure$variant,
-  "noise_share_max = Inf (default of the core): no flag column, no unidentified rows"
+  info = "noise_share_max = Inf (default of the core): no flag column, no unidentified rows"
 )
 oi <- suppressMessages(attrib_exposure_posterior_tables(
   sy$am,
@@ -286,9 +290,9 @@ ai <- dplyr::filter(
   variant == "adj",
   level == "continent"
 )
-expect(
+expect_true(
   ai$pop_lo == af$pop_lo && ai$pop_hi == af$pop_hi,
-  "independent combination (kept side by side): same Africa interval here (one unit per group)"
+  info = "independent combination (kept side by side): same Africa interval here (one unit per group)"
 )
 
 # --- [2] windows and guards ---------------------------------------------------
@@ -313,7 +317,7 @@ w <- suppressMessages(attrib_exposure_posterior_windows(
   sy$draws,
   n_mc = 500L
 ))
-expect(
+expect_true(
   setequal(
     unique(paste(w$exposure$window, w$exposure$explosive_guard)),
     c(
@@ -323,7 +327,7 @@ expect(
       "post_fork FALSE"
     )
   ),
-  "rows per window x explosive guard"
+  info = "rows per window x explosive guard"
 )
 mf <- function(gd) {
   w$adm1$mean_f[
@@ -333,9 +337,9 @@ mf <- function(gd) {
       w$adm1$explosive_guard == gd
   ]
 }
-expect(
+expect_true(
   mf(FALSE) > mf(TRUE) + 50,
-  "the explosive replicate counts only in the unguarded rows"
+  info = "the explosive replicate counts only in the unguarded rows"
 )
 w2 <- suppressMessages(attrib_exposure_posterior_windows(
   am2,
@@ -348,7 +352,7 @@ w2 <- suppressMessages(attrib_exposure_posterior_windows(
   sy$draws,
   n_mc = 500L
 ))
-expect(identical(w, w2), "same seed: identical output")
+expect_true(identical(w, w2), info = "same seed: identical output")
 
 # --- [3] refusals -------------------------------------------------------------
 # [3] refusals: replicates without a posterior draw, too few replicates per
@@ -357,7 +361,7 @@ cat("# [3] refusals\n")
 err <- function(e) {
   inherits(try(suppressMessages(e), silent = TRUE), "try-error")
 }
-expect(
+expect_true(
   err(attrib_exposure_posterior_tables(
     sy$am,
     sy$cm,
@@ -370,9 +374,9 @@ expect(
     dplyr::filter(sy$draws, replicate_id != 5L),
     n_mc = 10L
   )),
-  "refused: a replicate without a posterior draw"
+  info = "refused: a replicate without a posterior draw"
 )
-expect(
+expect_true(
   err(attrib_exposure_posterior_tables(
     sy$am,
     sy$cm,
@@ -386,10 +390,7 @@ expect(
     min_reps = 60L,
     n_mc = 10L
   )),
-  "refused: fewer than min_reps replicates per draw"
+  info = "refused: fewer than min_reps replicates per draw"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

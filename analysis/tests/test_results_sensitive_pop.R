@@ -18,12 +18,7 @@ source("analysis/utils/gid.R") # flatten_gid
 source("analysis/utils/population.R") # resolve_gid_population
 source("analysis/utils/results_derive.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
-expect_equal <- function(a, b, label, tol = 1e-9) {
-  expect(isTRUE(all.equal(a, b, tolerance = tol)), label)
-}
 
 cat("# phase-09 per-draw population + incidence helpers\n")
 
@@ -35,21 +30,24 @@ old_lit <- c(
   "El Niño (+1.0)" = 1,
   "El Niño (+2.0)" = 2
 )
-expect(
+expect_true(
   identical(enso_conds_named(c(-2, -1, 1, 2)), old_lit),
-  "enso_conds_named(c(-2,-1,1,2)) equals the former COMPOSITE_CONDS literal"
+  info = "enso_conds_named(c(-2,-1,1,2)) equals the former COMPOSITE_CONDS literal"
 )
-expect(identical(COMPOSITE_CONDS, old_lit), "COMPOSITE_CONDS unchanged")
-expect(
+expect_true(
+  identical(COMPOSITE_CONDS, old_lit),
+  info = "COMPOSITE_CONDS unchanged"
+)
+expect_true(
   identical(
     names(enso_conds_named(list(0.5, 0))),
     c("El Niño (+0.5)", "Neutral (0.0)")
   ),
-  "enso_conds_named() accepts a YAML list, labels 0 as neutral, keeps order"
+  info = "enso_conds_named() accepts a YAML list, labels 0 as neutral, keeps order"
 )
-expect(
+expect_true(
   inherits(try(enso_conds_named(c(1, 1)), silent = TRUE), "try-error"),
-  "duplicate conditions are refused"
+  info = "duplicate conditions are refused"
 )
 
 # sensitive_mask() is symmetric and strict at log(1 + thr).
@@ -57,9 +55,9 @@ expect(
 thr <- 0.10
 b <- log1p(thr)
 x <- c(b, -b, b + 1e-9, -b - 1e-9, 0)
-expect(
+expect_true(
   identical(sensitive_mask(x, thr), c(FALSE, FALSE, TRUE, TRUE, FALSE)),
-  "sensitive_mask: strict at +/- log(1+thr), symmetric"
+  info = "sensitive_mask: strict at +/- log(1+thr), symmetric"
 )
 
 # pop_mass_by_draw() equals the former per-ADM1 dir_pop_ci() loop exactly.
@@ -82,9 +80,9 @@ for (i in 1:3) {
   }
   old_inc <- old_inc + (arr[i, , ] > 0) * p_i
 }
-expect(
+expect_true(
   identical(pop_mass_by_draw(arr > 0, unname(pops)), unname(old_inc)),
-  "pop_mass_by_draw() == former per-ADM1 loop (identical doubles, dimnames aside), NA pop -> 0"
+  info = "pop_mass_by_draw() == former per-ADM1 loop (identical doubles, dimnames aside), NA pop -> 0"
 )
 
 # align_adm1_array() re-indexes onto a universe, absent ADM1 -> FALSE.
@@ -94,12 +92,12 @@ al <- align_adm1_array(
   dimnames(arr)[[1]],
   c("UGA_1", "TZA_9", "KEN_1")
 )
-expect(
+expect_true(
   identical(dim(al), c(3L, 2L, 4L)) &&
     !any(al["TZA_9", , ]) &&
     identical(al["UGA_1", , ], arr["UGA_1", , ] > 0) &&
     identical(al["KEN_1", , ], arr["KEN_1", , ] > 0),
-  "align_adm1_array(): universe order, absent ADM1 all FALSE"
+  info = "align_adm1_array(): universe order, absent ADM1 all FALSE"
 )
 m1 <- align_adm1_array(
   sensitive_mask(arr, thr),
@@ -111,9 +109,9 @@ m2 <- align_adm1_array(
   "KEN_1",
   c("KEN_1", "UGA_1")
 )
-expect(
+expect_true(
   identical(Reduce(`|`, list(m1, m2)), m1),
-  "union with an all-FALSE track is a no-op"
+  info = "union with an all-FALSE track is a no-op"
 )
 
 # dir_pop_ci() on a cached draw array gives region/country sums by hand;
@@ -135,52 +133,56 @@ draws <- bind_adm1_draws(list(
   NULL,
   part("UGA_1", "enso_horn")
 ))
-expect(
+expect_true(
   identical(unname(draws$logrr), unname(arr)) &&
     identical(dimnames(draws$logrr)[[1]], rownames(arr)),
-  "bind_adm1_draws(): groups stacked along the ADM1 dimension, NULL parts dropped"
+  info = "bind_adm1_draws(): groups stacked along the ADM1 dimension, NULL parts dropped"
 )
 dp <- dir_pop_ci(draws, "enso_east", pops, conds)
-expect(
+expect_true(
   identical(
     dp$region_inc,
     pop_mass_by_draw(arr[1:2, , , drop = FALSE] > 0, unname(pops[1:2]))
   ),
-  "dir_pop_ci(): region_inc is the group's population mass per draw"
+  info = "dir_pop_ci(): region_inc is the group's population mass per draw"
 )
-expect(
+expect_true(
   nrow(dp$region_ci) == 4L &&
     all(dp$region_ci$region == "East") &&
     identical(sort(unique(dp$country_ci$country)), "KEN"),
-  "dir_pop_ci(): one row per condition x direction, country rows"
+  info = "dir_pop_ci(): one row per condition x direction, country rows"
 )
-expect(
+expect_true(
   is.null(dir_pop_ci(draws, "enso_west", pops, conds)),
-  "dir_pop_ci(): absent group -> NULL"
+  info = "dir_pop_ci(): absent group -> NULL"
 )
 
 # .pop_summary_rows() / .q_mean95().
 # ---- summaries --------------------------------------------------------------
 mat <- matrix(c(1, 2, 3, 4, 10, 20, 30, 40), 2, byrow = TRUE)
 ps <- .pop_summary_rows(mat, conds)
-expect_equal(ps$pop_mean, c(2.5, 25), ".pop_summary_rows(): mean across draws")
+expect_equal(
+  ps$pop_mean,
+  c(2.5, 25),
+  info = ".pop_summary_rows(): mean across draws"
+)
 expect_equal(
   ps$pop_hi,
   unname(apply(mat, 1, quantile, 0.975)),
-  ".pop_summary_rows(): q975"
+  info = ".pop_summary_rows(): q975"
 )
-expect(
+expect_true(
   identical(
     names(.pop_ci_rows(mat, "increase", conds)),
     c("enso_label", "enso_val", "direction", "pop_lo", "pop_med", "pop_hi")
   ),
-  ".pop_ci_rows() keeps the report_effects column contract"
+  info = ".pop_ci_rows() keeps the report_effects column contract"
 )
 qm <- .q_mean95(c(1, 2, 3, NA))
 expect_equal(
   c(qm$mean, qm$med),
   c(2, 2),
-  ".q_mean95(): mean + median, NA dropped"
+  info = ".q_mean95(): mean + median, NA dropped"
 )
 
 sh <- add_pop_shares(tibble::tibble(
@@ -189,20 +191,20 @@ sh <- add_pop_shares(tibble::tibble(
   pop_hi = c(90, 0),
   pop_universe = c(100, 0)
 ))
-expect(
+expect_true(
   identical(sh$pct, c(0.5, NA)) &&
     identical(sh$pct_lo, c(0.1, NA)) &&
     identical(sh$pct_hi, c(0.9, NA)) &&
     !"pct_mean" %in% names(sh),
-  "add_pop_shares(): pct* = pop* / pop_universe for the columns present, NA on an empty scope"
+  info = "add_pop_shares(): pct* = pop* / pop_universe for the columns present, NA on an empty scope"
 )
 
 # ---- shared per-draw machinery: universe scopes, mask reductions, grid -------
-expect(
+expect_true(
   identical(names(TRACK_ADVERSE_SIGN), names(TRACK_CODE)) &&
     TRACK_ADVERSE_SIGN[["duration"]] == -1 &&
     all(TRACK_ADVERSE_SIGN[c("occurrence", "monthly")] == 1),
-  "TRACK_ADVERSE_SIGN covers every track; duration's adverse direction is negative"
+  info = "TRACK_ADVERSE_SIGN covers every track; duration's adverse direction is negative"
 )
 # A 3-ADM1 universe over two tracks: UGA_1 is missing from track b.
 uni <- tibble::tibble(
@@ -229,58 +231,58 @@ dr <- list(
   pop0 = c(100, 0, 50),
   logrr = list(a = la, b = lb)
 )
-expect(
+expect_true(
   all(is.na(lb["UGA_1", , ])),
-  "align_adm1_array(fill = NA) marks an absent ADM1 NA"
+  info = "align_adm1_array(fill = NA) marks an absent ADM1 NA"
 )
 sc <- enso_scopes(uni)
-expect(
+expect_true(
   identical(sc$level, c("continent", "region", "country", "country")) &&
     identical(sc$idx[[4]], 3L) &&
     identical(sc$idx[[1]], 1:3),
-  "enso_scopes(): Africa, one region, two countries with their ADM1 indices"
+  info = "enso_scopes(): Africa, one region, two countries with their ADM1 indices"
 )
 mk <- enso_track_masks(dr, function(x, t) x > 0)
-expect(
+expect_true(
   identical(dim(mk$a), c(3L, 2L, 4L)) &&
     !any(mk$b["UGA_1", , ]) &&
     identical(mk$a["KEN_1", , ], arr["KEN_1", , ] > 0),
-  "enso_track_masks(): applies the test per track, absent ADM1 -> FALSE"
+  info = "enso_track_masks(): applies the test per track, absent ADM1 -> FALSE"
 )
 cm <- enso_combine_masks(mk)
-expect(
+expect_true(
   identical(cm$any, mk$a | mk$b) &&
     identical(cm$concordant2, mk$a & mk$b) &&
     identical(names(cm), c("a", "b", "any", "concordant2")),
-  "enso_combine_masks(): any = union, concordant2 = both of two tracks"
+  info = "enso_combine_masks(): any = union, concordant2 = both of two tracks"
 )
 rows <- mask_pop_rows(cm, dr)
 afr_a <- dplyr::filter(rows, track == "a", level == "continent")
-expect(
+expect_true(
   nrow(rows) == 4L * 4L * 2L &&
     identical(afr_a$pop_mean, rowMeans(pop_mass_by_draw(mk$a, dr$pop0))) &&
     all(afr_a$pop_universe == 150) &&
     all(afr_a$n_pop_missing == 1L) &&
     isTRUE(all.equal(afr_a$pct_mean, afr_a$pop_mean / 150)),
-  "mask_pop_rows(): one row per mask x scope x condition; population per draw, shares of the scope"
+  info = "mask_pop_rows(): one row per mask x scope x condition; population per draw, shares of the scope"
 )
 uga <- dplyr::filter(rows, track == "a", scope == "UGA")
-expect(
+expect_true(
   isTRUE(all.equal(
     unname(uga$pop_mean),
     unname(50 * rowMeans(mk$a["UGA_1", , , drop = FALSE][1, , ]))
   )),
-  "mask_pop_rows(): a one-ADM1 country scope is that ADM1's population times its hit rate"
+  info = "mask_pop_rows(): a one-ADM1 country scope is that ADM1's population times its hit rate"
 )
 g <- prob_grid_rows(cm, dr, cutoffs = c(0.5, 1))
 pa <- apply(mk$a, c(1, 2), mean)
 g1 <- dplyr::filter(g, track == "a", level == "continent", cutoff == 1)
-expect(
+expect_true(
   nrow(g) == 4L * 4L * 2L * 2L &&
     identical(g1$n_adm1, unname(colSums(pa >= 1))) &&
     identical(g1$pop, unname(colSums((pa >= 1) * dr$pop0))) &&
     isTRUE(all.equal(g1$pct, g1$pop / 150)),
-  "prob_grid_rows(): population of ADM1s whose hit probability >= cutoff, with shares"
+  info = "prob_grid_rows(): population of ADM1s whose hit probability >= cutoff, with shares"
 )
 
 # ---- report_enso_exposure directions (exposure_mask) ------------------------
@@ -307,22 +309,22 @@ pc <- c(
   "pct_med",
   "pct_hi"
 )
-expect(
+expect_true(
   identical(
     mask_pop_rows(old_m, dr)[, pc],
     dplyr::filter(mask_pop_rows(new_m, dr), track != "concordant2")[, pc]
   ),
-  "exposure_mask(either, m = sensitive_irr) reproduces the report_sensitive_pop rows"
+  info = "exposure_mask(either, m = sensitive_irr) reproduces the report_sensitive_pop rows"
 )
-expect(
+expect_true(
   identical(
     exposure_mask(arr, 1, "either", thr),
     exposure_mask(arr, -1, "either", thr)
   ),
-  "exposure_mask(either) ignores the adverse sign"
+  info = "exposure_mask(either) ignores the adverse sign"
 )
 # adverse with the duration flip (sign -1) = a negative log IRR, i.e. dir_pop_ci()'s decrease mass
-expect(
+expect_true(
   identical(
     exposure_mask(arr, TRACK_ADVERSE_SIGN[["duration"]], "adverse", 0),
     arr < 0
@@ -332,7 +334,7 @@ expect(
       arr > 0
     ) &&
     identical(exposure_mask(arr, 1, "protective", 0), arr < 0),
-  "exposure_mask(adverse/protective, m = 0) follows TRACK_ADVERSE_SIGN"
+  info = "exposure_mask(adverse/protective, m = 0) follows TRACK_ADVERSE_SIGN"
 )
 dpc <- dir_pop_ci(
   list(
@@ -348,19 +350,19 @@ dpc <- dir_pop_ci(
   enso_conds = conds,
   group_short = c(enso_east = "East")
 )
-expect(
+expect_true(
   identical(
     pop_mass_by_draw(exposure_mask(arr, -1, "adverse", 0), unname(pops)),
     dpc$region_dec
   ),
-  "adverse duration mass at m = 0 == dir_pop_ci() decrease mass"
+  info = "adverse duration mass at m = 0 == dir_pop_ci() decrease mass"
 )
-expect(
+expect_true(
   inherits(
     try(exposure_mask(arr, 1, "sideways", 0), silent = TRUE),
     "try-error"
   ),
-  "exposure_mask(): an unknown direction stops"
+  info = "exposure_mask(): an unknown direction stops"
 )
 # concordant2 under `either`: two tracks beyond m in opposite directions count
 opp <- list(
@@ -373,9 +375,9 @@ co_e <- enso_combine_masks(enso_track_masks(opp, function(x, t) {
 co_a <- enso_combine_masks(enso_track_masks(opp, function(x, t) {
   exposure_mask(x, 1, "adverse", 0.1)
 }))
-expect(
+expect_true(
   isTRUE(co_e$concordant2[1, 1, 1]) && !isTRUE(co_a$concordant2[1, 1, 1]),
-  "concordant2 under `either` counts opposite-direction tracks; under `adverse` it does not"
+  info = "concordant2 under `either` counts opposite-direction tracks; under `adverse` it does not"
 )
 # any_credible: the track-wise union of the per-track certain sets
 gc <- prob_grid_rows(cm, dr, cutoffs = c(0.5, 1), credible_union = c("a", "b"))
@@ -386,11 +388,11 @@ gca <- dplyr::filter(
   level == "continent",
   cutoff == 0.5
 )
-expect(
+expect_true(
   identical(dplyr::filter(gc, track != "any_credible"), g) &&
     identical(gca$n_adm1, unname(colSums(pa >= 0.5 | pb >= 0.5))) &&
     identical(gca$pop, unname(colSums((pa >= 0.5 | pb >= 0.5) * dr$pop0))),
-  "prob_grid_rows(credible_union): any_credible = some single track has P >= p; other rows unchanged"
+  info = "prob_grid_rows(credible_union): any_credible = some single track has P >= p; other rows unchanged"
 )
 # three independent tracks at P = 0.65 each: the union passes 0.95, no track does
 w <- array(rep(c(rep(TRUE, 13), rep(FALSE, 7)), 1), c(1, 1, 20))
@@ -410,23 +412,23 @@ tm <- list(
 tm$any <- Reduce(`|`, tm)
 gt <- prob_grid_rows(tm, tri, cutoffs = 0.95, credible_union = c("a", "b", "c"))
 gtc <- dplyr::filter(gt, level == "continent")
-expect(
+expect_true(
   gtc$n_adm1[gtc$track == "any"] == 1L &&
     gtc$n_adm1[gtc$track == "any_credible"] == 0L,
-  "union certainty inflates (three tracks at 0.65 -> any >= 0.95); any_credible does not"
+  info = "union certainty inflates (three tracks at 0.65 -> any >= 0.95); any_credible does not"
 )
-expect(
+expect_true(
   identical(ENSO_EXPOSURE_DIRECTIONS, c("adverse", "protective", "either")),
-  "ENSO_EXPOSURE_DIRECTIONS: adverse, protective, either"
+  info = "ENSO_EXPOSURE_DIRECTIONS: adverse, protective, either"
 )
 
 # window_n_months(), per_rep_totals() annualisation, build_sim_scope_pop().
 # ---- incidence helpers ------------------------------------------------------
-expect(
+expect_true(
   window_n_months("2026-06-01", "2026-06-01") == 1L &&
     window_n_months("2026-06-01", "2027-10-01") == 17L &&
     window_n_months("2026-12-15", "2027-01-01") == 2L,
-  "window_n_months(): inclusive, year wrap"
+  info = "window_n_months(): inclusive, year wrap"
 )
 toy <- tibble::tibble(
   replicate_id = c(1L, 1L, 2L),
@@ -442,13 +444,13 @@ pr <- per_rep_totals(toy, character(0))
 expect_equal(
   pr$inc_ann_100k,
   c(30, 6) / 2 * 12 / 1e6 * 1e5,
-  "per_rep_totals(): annualised incidence over the calendar window, not the rows present"
+  info = "per_rep_totals(): annualised incidence over the calendar window, not the rows present"
 )
-expect(
+expect_true(
   all(is.na(
     per_rep_totals(dplyr::mutate(toy, pop = 0), character(0))$inc_ann_100k
   )),
-  "per_rep_totals(): zero population -> NA incidence"
+  info = "per_rep_totals(): zero population -> NA incidence"
 )
 
 gid_pop <- tibble::tibble(
@@ -465,20 +467,17 @@ gids <- tibble::tibble(
 )
 sp <- build_sim_scope_pop(gids, gid_pop, 2025L)
 afr <- sp[sp$level == "continent", ]
-expect(
+expect_true(
   afr$pop == 1900 &&
     afr$n_gid == 4L &&
     afr$n_gid_pop_missing == 1L &&
     afr$n_gid_adm1_overlap == 1L,
-  "build_sim_scope_pop(): dotted gids flattened, missing pop counted, ADM1/ADM2 overlap counted"
+  info = "build_sim_scope_pop(): dotted gids flattened, missing pop counted, ADM1/ADM2 overlap counted"
 )
-expect(
+expect_true(
   identical(sp$pop[sp$level == "country" & sp$scope == "KEN"], 1400) &&
     identical(sp$region[sp$level == "region"], "East"),
-  "build_sim_scope_pop(): country + region rows"
+  info = "build_sim_scope_pop(): country + region rows"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

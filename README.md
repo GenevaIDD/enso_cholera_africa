@@ -168,6 +168,12 @@ them (`report_software`).
   section per step).
 - Both are HARD gates: `analysis/tests/test_style_air.R` (skipped when air is
   not installed) and `analysis/tests/test_script_header_layout.R`.
+- Tests assert with [testthat](https://testthat.r-lib.org/) (edition 3)
+  through `analysis/tests/helpers.R`: a failed expectation prints its diff and
+  the file runs on, each test file ends with `test_done()` (exit 1 on any
+  failure) and stops early with `test_skip()`. `run_all.R` runs every file in
+  its own R process and sorts them into HARD and SOFT gates. HARD gate:
+  `analysis/tests/test_no_homemade_assertions.R`.
 
 ## License
 

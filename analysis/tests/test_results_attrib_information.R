@@ -12,8 +12,6 @@
 suppressPackageStartupMessages({
   library(dplyr)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/results_core.R")
 source("analysis/utils/gid.R")
@@ -106,16 +104,16 @@ t1 <- suppressWarnings(attrib_information_tables(
   n_mc = 200L
 ))
 dec <- filter(t1$decomposition, explosive_guard, metric == "cases")
-expect(
+expect_true(
   nrow(dec) > 0L && all(c("continent", "region", "country") %in% dec$level),
-  "decomposition rows at every level"
+  info = "decomposition rows at every level"
 )
-expect(
+expect_true(
   near(dec$gap, rep(0, nrow(dec)), 1e-6),
-  "pooled AN: total = information + enso (gap 0) at every scope"
+  info = "pooled AN: total = information + enso (gap 0) at every scope"
 )
 reg <- filter(dec, level == "region", key == "g")
-expect(
+expect_true(
   near(
     reg$total,
     mean(
@@ -128,7 +126,7 @@ expect(
     ),
     1e-9
   ),
-  "region g total AN = mean over draws of the summed per-draw mean differences"
+  info = "region g total AN = mean over draws of the summed per-draw mean differences"
 )
 dr <- filter(
   t1$draws,
@@ -142,25 +140,25 @@ w <- tidyr::pivot_wider(
   names_from = component,
   values_from = an
 )
-expect(
+expect_true(
   near(w$total, w$information + w$enso, 1e-9),
-  "per draw: AN_total = AN_information + AN_enso"
+  info = "per draw: AN_total = AN_information + AN_enso"
 )
 
 # ---------------------------------------------------------------- [2]
 # [2] the pairs: total = S vs C, information = S vs M (analog set
 #     "information"), enso = M vs C; components and AF rows present;
 cat("[2] pairs\n")
-expect(
+expect_true(
   setequal(unique(t1$scope$component), c("total", "information", "enso")),
-  "three components"
+  info = "three components"
 )
-expect(
+expect_true(
   all(
     t1$scope$analog_set[t1$scope$component == "information"] == "information"
   ) &&
     all(t1$scope$analog_set[t1$scope$component != "information"] == "neutral"),
-  "information rows carry analog set 'information', the others the counterfactual set"
+  info = "information rows carry analog set 'information', the others the counterfactual set"
 )
 pr <- attrib_information_pairs(
   x$reps_s,
@@ -170,20 +168,20 @@ pr <- attrib_information_pairs(
   "neutral"
 )
 s1 <- function(d, rn) sum(d$cases[d$run == rn])
-expect(
+expect_true(
   s1(pr$total$reps, "forecast") == sum(x$p$S) &&
     s1(pr$total$reps, "counterfactual") == sum(x$p$C),
-  "total = S vs C"
+  info = "total = S vs C"
 )
-expect(
+expect_true(
   s1(pr$information$reps, "forecast") == sum(x$p$S) &&
     s1(pr$information$reps, "counterfactual") == sum(x$p$M),
-  "information = S vs M"
+  info = "information = S vs M"
 )
-expect(
+expect_true(
   s1(pr$enso$reps, "forecast") == sum(x$p$M) &&
     s1(pr$enso$reps, "counterfactual") == sum(x$p$C),
-  "enso = M vs C"
+  info = "enso = M vs C"
 )
 afg <- filter(
   t1$scope,
@@ -192,9 +190,9 @@ afg <- filter(
   level == "region",
   key == "g"
 )
-expect(
+expect_true(
   all(is.finite(afg$af_adj_med)) && all(afg$af_adj_lo <= afg$af_adj_hi),
-  "AF rows with finite intervals"
+  info = "AF rows with finite intervals"
 )
 
 # ---------------------------------------------------------------- [3]
@@ -233,9 +231,9 @@ d3u <- filter(
   level == "region",
   key == "g"
 )
-expect(
+expect_true(
   abs(d3$gap) > 0 && near(d3u$gap, 0, 1e-6),
-  "a replicate explosive in S leaves the guarded gap non-zero, the unguarded one 0"
+  info = "a replicate explosive in S leaves the guarded gap non-zero, the unguarded one 0"
 )
 
 # ---------------------------------------------------------------- [4]
@@ -296,7 +294,7 @@ ok <- tryCatch(
   },
   error = function(e) FALSE
 )
-expect(ok, "equal handoff maps pass")
+expect_true(ok, info = "equal handoff maps pass")
 e <- tryCatch(
   {
     attrib_information_check_handoff(
@@ -310,9 +308,9 @@ e <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   !is.null(e) && grepl("2 of 4 replicates differ", e, fixed = TRUE),
-  "a replicate starting from another smoothing replicate is refused"
+  info = "a replicate starting from another smoothing replicate is refused"
 )
 e <- tryCatch(
   {
@@ -327,12 +325,9 @@ e <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   !is.null(e) && grepl("no handoff_map.csv", e, fixed = TRUE),
-  "a run without the handoff map is refused"
+  info = "a run without the handoff map is refused"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

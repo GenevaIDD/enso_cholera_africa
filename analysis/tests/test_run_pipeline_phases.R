@@ -12,8 +12,6 @@
 
 suppressPackageStartupMessages(library(yaml))
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 cat("# run_pipeline.sh: event attribution chained\n")
@@ -69,18 +67,21 @@ cat(
   "\n[1] prod_run --plan: gen_events + 07_event_attribution.sh in the sim phase\n"
 )
 r19 <- plan("--deploy", DEP, "--results-config", RES)
-expect(r19$status == 0L, sprintf("--plan on %s exits 0", basename(DEP)))
+expect_true(
+  r19$status == 0L,
+  info = sprintf("--plan on %s exits 0", basename(DEP))
+)
 sim19 <- line(r19, "  sim     :")
-expect(
+expect_true(
   length(sim19) == 1L &&
     grepl(
       "gen_hindcast, gen_events (-> analysis/configs/event_attribution_horizons_prod_run.yml)",
       sim19,
       fixed = TRUE
     ),
-  "sim runs gen_events after gen_hindcast, naming the deploy's event manifest"
+  info = "sim runs gen_events after gen_hindcast, naming the deploy's event manifest"
 )
-expect(
+expect_true(
   has(
     r19,
     sprintf(
@@ -88,27 +89,27 @@ expect(
       DEP
     )
   ),
-  "sim preflights the event configs with 07_event_attribution.sh --list"
+  info = "sim preflights the event configs with 07_event_attribution.sh --list"
 )
-expect(
+expect_true(
   has(r19, sprintf("then stages/07_event_attribution.sh --deploy %s", DEP)) &&
     has(r19, "events elnino_2015,lanina_2020_23,elnino_2023"),
-  "sim submits 07_event_attribution.sh on the deploy's events"
+  info = "sim submits 07_event_attribution.sh on the deploy's events"
 )
-expect(
+expect_true(
   has(r19, "event replicates: each event config's simulator.n_replicates"),
-  "without --event-replicates the plan says the configs' simulator.n_replicates is used"
+  info = "without --event-replicates the plan says the configs' simulator.n_replicates is used"
 )
-expect(
+expect_true(
   !any(grepl("--n_replicates", r19$out, fixed = TRUE)),
-  "without --event-replicates no --n_replicates is passed"
+  info = "without --event-replicates no --n_replicates is passed"
 )
-expect(
+expect_true(
   has(
     r19,
     "results waits afterok on the forecast arrays, the hindcast postprocess and the event arrays"
   ),
-  "results waits on the event arrays too"
+  info = "results waits on the event arrays too"
 )
 
 cat("\n[1b] --event-replicates / --concurrency reach the event stage driver\n")
@@ -122,9 +123,9 @@ r18 <- plan(
   "--concurrency",
   "7"
 )
-expect(
+expect_true(
   r18$status == 0L,
-  sprintf("--plan on %s --from sim exits 0", basename(DEP))
+  info = sprintf("--plan on %s --from sim exits 0", basename(DEP))
 )
 ev18 <- grep(
   "then stages/07_event_attribution.sh",
@@ -132,26 +133,26 @@ ev18 <- grep(
   fixed = TRUE,
   value = TRUE
 )
-expect(
+expect_true(
   length(ev18) == 1L &&
     grepl("--concurrency 7 --n_replicates 9950", ev18, fixed = TRUE),
-  "--event-replicates 9950 --concurrency 7 -> 07_event_attribution.sh --concurrency 7 --n_replicates 9950"
+  info = "--event-replicates 9950 --concurrency 7 -> 07_event_attribution.sh --concurrency 7 --n_replicates 9950"
 )
-expect(
+expect_true(
   has(r18, "event replicates: 9950 (--event-replicates)"),
-  "the plan names the explicit replicate count"
+  info = "the plan names the explicit replicate count"
 )
 rbad <- plan("--deploy", DEP, "--event-replicates", "0")
-expect(
+expect_true(
   rbad$status != 0L &&
     has(rbad, "--event-replicates must be a positive integer"),
-  "--event-replicates 0 is refused"
+  info = "--event-replicates 0 is refused"
 )
 
 # Static: the executed sim phase submits what the plan prints, and the relay
 # carries --event-replicates to the next phases.
 src <- readLines(DRIVER, warn = FALSE)
-expect(
+expect_true(
   any(grepl(
     '07_event_attribution.sh --deploy "$DEPLOY" "${EVENT_PASS[@]}"',
     src,
@@ -162,19 +163,19 @@ expect(
       src,
       fixed = TRUE
     )),
-  "run_phase sim calls 07_event_attribution.sh (--list preflight, then the submit with EVENT_PASS)"
+  info = "run_phase sim calls 07_event_attribution.sh (--list preflight, then the submit with EVENT_PASS)"
 )
-expect(
+expect_true(
   any(grepl('echo "$ev" | grep -E', src, fixed = TRUE)),
-  "run_phase sim collects the event array ids for the results relay"
+  info = "run_phase sim collects the event array ids for the results relay"
 )
-expect(
+expect_true(
   any(grepl(
     'args+=(--event-replicates "$EVENT_REPLICATES")',
     src,
     fixed = TRUE
   )),
-  "relay() forwards --event-replicates"
+  info = "relay() forwards --event-replicates"
 )
 
 # [2] a deploy without events (the block absent, or events "") plans no event
@@ -183,9 +184,9 @@ expect(
 cat("\n[2] a deploy without events plans no event step\n")
 d19_lines <- readLines(DEP, warn = FALSE)
 ev_idx <- grep("^\\s+events:\\s", d19_lines)
-expect(
+expect_true(
   length(ev_idx) == 1L,
-  "prod_run.yml has one event_attribution.events line"
+  info = "prod_run.yml has one event_attribution.events line"
 )
 off_cfg <- file.path(TMP, "prod_runX_events_off.yml")
 writeLines(sub("^(\\s+events:\\s+).*$", "\\1\"\"", d19_lines), off_cfg)
@@ -196,14 +197,14 @@ yaml::write_yaml(raw, absent_cfg)
 for (cfg in c(off_cfg, absent_cfg)) {
   r <- plan("--deploy", cfg, "--from", "sim", "--results-config", RES)
   lbl <- basename(cfg)
-  expect(r$status == 0L, sprintf("%s: --plan exits 0", lbl))
-  expect(
+  expect_true(r$status == 0L, info = sprintf("%s: --plan exits 0", lbl))
+  expect_true(
     has(r, "events: (skipped: deploy.event_attribution.events is unset)"),
-    sprintf("%s: the plan reports the event step skipped", lbl)
+    info = sprintf("%s: the plan reports the event step skipped", lbl)
   )
-  expect(
+  expect_true(
     !any(grepl("gen_events|07_event_attribution", r$out)),
-    sprintf("%s: no gen_events, no 07_event_attribution.sh", lbl)
+    info = sprintf("%s: no gen_events, no 07_event_attribution.sh", lbl)
   )
 }
 
@@ -295,39 +296,39 @@ ev_cfg("event_ev3_uA", "tagD")
 sentinel("tagD", "tu=KEN")
 
 rl <- run_in(EVR, EV_DRIVER, c("--config-dir", "configs", "--list"))
-expect(rl$status == 0L, "--list exits 0")
-expect(
+expect_true(rl$status == 0L, info = "--list exits 0")
+expect_true(
   has(rl, "[skip] spev_ev1_uA: run complete") &&
     has(rl, "[skip] spev_ev2_uA_cf-neutral: run complete"),
-  "--list marks the two complete runs [skip] (the complete counterfactual despite its missing cache)"
+  info = "--list marks the two complete runs [skip] (the complete counterfactual despite its missing cache)"
 )
-expect(
+expect_true(
   has(rl, "[list] spev_ev1_uA_cf-neutral") && has(rl, "[list] spev_ev3_uA"),
-  "--list lists the incomplete runs (a missing repoff chunk; a missing country dir)"
+  info = "--list lists the incomplete runs (a missing repoff chunk; a missing country dir)"
 )
-expect(
+expect_true(
   has(rl, "[list] 2 complete run(s) would be skipped.") &&
     length(ok_calls()) == 0L,
-  "--list reports the skip count and calls no sbatch"
+  info = "--list reports the skip count and calls no sbatch"
 )
 
 rs <- run_in(EVR, EV_DRIVER, c("--config-dir", "configs"))
 calls <- ok_calls()
-expect(
+expect_true(
   rs$status == 0L &&
     has(rs, "Submitted 2 array job(s); skipped 2 complete run(s)."),
-  "submit: 2 incomplete runs submitted, 2 complete runs skipped"
+  info = "submit: 2 incomplete runs submitted, 2 complete runs skipped"
 )
-expect(
+expect_true(
   length(calls) == 2L &&
     any(grepl("event_ev1_uA_cf-neutral.yml", calls, fixed = TRUE)) &&
     any(grepl("event_ev3_uA.yml", calls, fixed = TRUE)) &&
     !any(grepl("event_ev1_uA.yml|event_ev2_uA_cf-neutral.yml", calls)),
-  "sbatch (stub) called only for the two incomplete configs"
+  info = "sbatch (stub) called only for the two incomplete configs"
 )
-expect(
+expect_true(
   sum(grepl("array job id: 4242", rs$out, fixed = TRUE)) == 2L,
-  "each submission prints its array job id (what run_pipeline.sh collects)"
+  info = "each submission prints its array job id (what run_pipeline.sh collects)"
 )
 
 ro <- run_in(
@@ -335,16 +336,16 @@ ro <- run_in(
   EV_DRIVER,
   c("--config-dir", "configs", "--event", "ev1", "--overwrite", "--list")
 )
-expect(
+expect_true(
   ro$status == 0L &&
     has(ro, "[list] spev_ev1_uA ") &&
     has(ro, "[list] spev_ev1_uA_cf-neutral") &&
     has(ro, "[list] 0 complete run(s) would be skipped."),
-  "--overwrite lists the complete run too (nothing skipped)"
+  info = "--overwrite lists the complete run too (nothing skipped)"
 )
-expect(
+expect_true(
   length(ok_calls()) == 2L,
-  "--list / --overwrite --list add no sbatch call"
+  info = "--list / --overwrite --list add no sbatch call"
 )
 
 # [6] the attrib phase with no attribution array (fake drivers in a temp copy
@@ -411,40 +412,40 @@ FR_DRIVER <- file.path(FR, DRIVER)
 n0 <- length(ok_calls())
 
 ra <- run_in(FR, FR_DRIVER, fake_args("attrib"))
-expect(
+expect_true(
   ra$status == 0L &&
     has(ra, "chain stops here (no attribution array was needed)"),
-  "no array, --until attrib: reaches the no-array branch and exits 0"
+  info = "no array, --until attrib: reaches the no-array branch and exits 0"
 )
 rr <- run_in(FR, FR_DRIVER, fake_args("results"))
-expect(
+expect_true(
   rr$status == 0L &&
     has(rr, "no attribution array to wait on; running results now") &&
     has(rr, "[fake deploy] stage align_results") &&
     has(rr, "--until results: chain stops here."),
-  "no array, --until results: runs results inline (align_results + 09) and exits 0"
+  info = "no array, --until results: runs results inline (align_results + 09) and exits 0"
 )
-expect(length(ok_calls()) == n0, "no array: no sbatch call")
+expect_true(length(ok_calls()) == n0, info = "no array: no sbatch call")
 rq <- run_in(FR, FR_DRIVER, fake_args("results"), extra_env = "FAKE_ARRAY=555")
 new_calls <- setdiff(ok_calls(), ok_calls()[seq_len(n0)])
-expect(
+expect_true(
   rq$status == 0L &&
     has(rq, "phase 'results' queued as job 4242 (afterok:555)") &&
     length(new_calls) == 1L &&
     grepl("--dependency=afterok:555", new_calls, fixed = TRUE),
-  "with an array id: results is relayed afterok on it"
+  info = "with an array id: results is relayed afterok on it"
 )
 src2 <- readLines(DRIVER, warn = FALSE)
 caps <- grep("^\\s+(ids|id)=\\$\\(", src2, value = TRUE)
 multi <- grep("collect_ids \\|\\| true\\)$", src2, value = TRUE)
-expect(
+expect_true(
   length(caps) >= 8L &&
     all(
       grepl("\\|\\| true\\)$", caps) |
         grepl("^\\s+ids=\\$\\( \\{ echo \"\\$fc\"", caps)
     ) &&
     length(multi) >= 6L,
-  sprintf("every id capture (%d) ends in || true", length(caps))
+  info = sprintf("every id capture (%d) ends in || true", length(caps))
 )
 
 # [3b] --after queues the first phase as a relay job; bad ids and --phase
@@ -452,18 +453,18 @@ expect(
 # --- [3b] --after ----------------------------------------------------------------
 cat("\n[3b] --after: the first phase is queued on the given jobs\n")
 ra <- plan("--deploy", DEP, "--results-config", RES, "--after", "123:456")
-expect(
+expect_true(
   ra$status == 0L &&
     any(grepl(
       "^  start   : phase '(classes|fits)' queued as a relay job, afterok:123:456$",
       ra$out
     )),
-  "--after plans the first phase as a relay job on those ids"
+  info = "--after plans the first phase as a relay job on those ids"
 )
 rb <- plan("--deploy", DEP, "--results-config", RES, "--after", "12,34")
-expect(
+expect_true(
   rb$status != 0L,
-  "--after refuses ids that are not colon-joined integers"
+  info = "--after refuses ids that are not colon-joined integers"
 )
 rc <- plan(
   "--deploy",
@@ -475,30 +476,27 @@ rc <- plan(
   "--phase",
   "fits"
 )
-expect(rc$status != 0L, "--after and --phase are refused together")
+expect_true(rc$status != 0L, info = "--after and --phase are refused together")
 src_a <- readLines(DRIVER, warn = FALSE)
-expect(
+expect_true(
   any(grepl('^elif \\[\\[ -n "\\$AFTER" \\]\\]; then$', src_a)) &&
     any(grepl('^  relay "\\$FROM" "\\$AFTER"$', src_a)),
-  "with --after the driver relays the first phase instead of running it"
+  info = "with --after the driver relays the first phase instead of running it"
 )
 
 # --- [4] nothing submitted ------------------------------------------------------
 cat("\n[4] nothing submitted\n")
-expect(
+expect_true(
   file.exists(file.path(STUB_DIR, "sbatch")),
-  "the failing sbatch stub was in place throughout"
+  info = "the failing sbatch stub was in place throughout"
 )
-expect(
+expect_true(
   !file.exists(MARKER),
-  if (file.exists(MARKER)) {
+  info = if (file.exists(MARKER)) {
     paste("sbatch was called:", paste(readLines(MARKER), collapse = " | "))
   } else {
     "no sbatch call across every --plan / --dry-run above"
   }
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

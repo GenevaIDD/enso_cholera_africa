@@ -20,8 +20,6 @@ source("analysis/utils/provenance.R")
 source("analysis/utils/paths.R")
 source("analysis/utils/loo_lags.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 cat(
@@ -65,28 +63,28 @@ Sys.setFileTime(f_new, Sys.time() - 86400 * 30)
 Sys.setFileTime(f_old, Sys.time())
 
 lf <- loo_compare_ranking_files(batch, group = "enso_east", opt = opt)
-expect(
+expect_true(
   nrow(lf) == 1L && basename(lf$file) == basename(f_new),
-  "latest ranking is picked by filename date, not mtime"
+  info = "latest ranking is picked by filename date, not mtime"
 )
-expect(
+expect_true(
   identical(latest_ranking_file(batch, group = "enso_east", opt = opt), f_new),
-  "latest_ranking_file() agrees"
+  info = "latest_ranking_file() agrees"
 )
 
 # best_lags_by_group == select_best_lag() on the latest ranking
 bl <- best_lags_by_group(batch, "enso_east", "occurrence", opt = opt)
-expect(
+expect_true(
   identical(unname(bl), select_best_lag(rk_b, "occurrence")$lag),
-  "best_lags_by_group() == select_best_lag() on the latest ranking"
+  info = "best_lags_by_group() == select_best_lag() on the latest ranking"
 )
 
 # the canonical rule differs from the raw rank-1 row (ranking$single_lag[1]) on rk_a
 invisible(save_rk(rk_a, "enso_west", "20260301"))
 bl_w <- best_lags_by_group(batch, "enso_west", "occurrence", opt = opt)
-expect(
+expect_true(
   unname(bl_w) == 3L && rk_a$single_lag[1L] == 1L,
-  "SE-window lag (3) differs from raw rank-1 lag (1)"
+  info = "SE-window lag (3) differs from raw rank-1 lag (1)"
 )
 bl_w0 <- best_lags_by_group(
   batch,
@@ -95,7 +93,10 @@ bl_w0 <- best_lags_by_group(
   se_mult = 0,
   opt = opt
 )
-expect(unname(bl_w0) == 1L, "se_mult = 0 reproduces the raw rank-1 lag")
+expect_true(
+  unname(bl_w0) == 1L,
+  info = "se_mult = 0 reproduces the raw rank-1 lag"
+)
 
 # overrides win and need no file; a group with no cache is dropped with a warning
 bl_o <- best_lags_by_group(
@@ -105,9 +106,9 @@ bl_o <- best_lags_by_group(
   overrides = c(enso_horn = 7L),
   opt = opt
 )
-expect(
+expect_true(
   identical(bl_o, c(enso_west = 3L, enso_horn = 7L)),
-  "overrides win, no file needed"
+  info = "overrides win, no file needed"
 )
 warned <- FALSE
 bl_m <- withCallingHandlers(
@@ -122,9 +123,9 @@ bl_m <- withCallingHandlers(
     invokeRestart("muffleWarning")
   }
 )
-expect(
+expect_true(
   warned && identical(names(bl_m), "enso_west"),
-  "missing group dropped with a warning"
+  info = "missing group dropped with a warning"
 )
 
 # downstream track honours the occurrence floor when asked
@@ -136,9 +137,9 @@ bl_s <- best_lags_by_group(
   enforce_occ_floor = TRUE,
   opt = opt
 )
-expect(
+expect_true(
   unname(bl_s) >= 4L,
-  "enforce_occ_floor lifts a downstream lag to the occurrence floor"
+  info = "enforce_occ_floor lifts a downstream lag to the occurrence floor"
 )
 
 # ENSO leads: ranked, never selected (min_lag = 0) ---------------------------
@@ -161,26 +162,29 @@ mk_lead_ranking <- function() {
 }
 rk_lead <- mk_lead_ranking()
 sel_lead <- select_best_lag(rk_lead, "occurrence")
-expect(sel_lead$lag >= 0L, "a lead at rank 1 is never selected (min_lag = 0)")
-expect(
+expect_true(
+  sel_lead$lag >= 0L,
+  info = "a lead at rank 1 is never selected (min_lag = 0)"
+)
+expect_true(
   identical(sel_lead$lag, 2L),
-  "with a lead at rank 1, the longest eligible lag within SE is picked"
+  info = "with a lead at rank 1, the longest eligible lag within SE is picked"
 )
-expect(
+expect_true(
   identical(select_best_lag(rk_lead, "occurrence", min_lag = -Inf)$lag, 2L),
-  "min_lag = -Inf: the SE-window rule over all lags (max lag in window) is unchanged"
+  info = "min_lag = -Inf: the SE-window rule over all lags (max lag in window) is unchanged"
 )
-expect(
+expect_true(
   select_best_lag(rk_lead, "duration", enforce_occ_floor = FALSE)$lag >= 0L,
-  "downstream tracks honour min_lag too"
+  info = "downstream tracks honour min_lag too"
 )
 # the window stays anchored on the lead rank-1 fit (paired SEs), filtered to
 # lags >= 0 -- not the wide quadrature-SE fallback, which picked the max lag
 rk_wide <- rk_lead
 rk_wide$se_elpd <- 100 # total se_elpd >> paired se_diff
-expect(
+expect_true(
   identical(select_best_lag(rk_wide, "occurrence")$lag, 2L),
-  "a wide total se_elpd does not widen the window (lag 3, outside it, is not picked)"
+  info = "a wide total se_elpd does not widen the window (lag 3, outside it, is not picked)"
 )
 # no lag >= 0 within the window of a lead: the best-ranked eligible lag
 rk_far <- rk_lead
@@ -189,30 +193,30 @@ rk_far$se_diff[rk_far$single_lag >= 0] <- 2
 rk_far$elpd_diff[rk_far$single_lag == 1] <- -40
 rk_far$elpd_loo <- -100 + rk_far$elpd_diff
 rk_far$rank <- rank(-rk_far$elpd_loo, ties.method = "first")
-expect(
+expect_true(
   identical(select_best_lag(rk_far, "occurrence")$lag, 1L),
-  "no eligible lag in the lead's window: the best-ranked eligible lag"
+  info = "no eligible lag in the lead's window: the best-ranked eligible lag"
 )
 # min_lag = 0 is a no-op on every lead-free ranking
 for (rk in list(rk_a, rk_b)) {
-  expect(
+  expect_true(
     identical(
       select_best_lag(rk, "occurrence")$lag,
       select_best_lag(rk, "occurrence", min_lag = -Inf)$lag
     ),
-    "min_lag = 0 is a no-op on a ranking without leads"
+    info = "min_lag = 0 is a no-op on a ranking without leads"
   )
 }
 writeLines(
   "occurrence:\n  backend: brms_cb",
   file.path(tmp, "fake_occ_grouped_enso_singlelag_sl-m3_grp-ensowest.yml")
 )
-expect(
+expect_true(
   grepl(
     "_sl-m3_grp-ensowest\\.yml$",
     grouped_lag_config_path(tmp, "enso_west", -3L) %||% ""
   ),
-  "grouped_lag_config_path resolves a lead config (_sl-m3_)"
+  info = "grouped_lag_config_path resolves a lead config (_sl-m3_)"
 )
 
 # grouped_lag_config_path / detect_model_from_yaml
@@ -228,33 +232,32 @@ writeLines(
 )
 writeLines("batch: x", file.path(cdir, "manifest.yml"))
 p <- grouped_lag_config_path(cdir, "enso_west", 3L)
-expect(
+expect_true(
   !is.null(p) && grepl("_sl-3_grp-ensowest\\.yml$", p),
-  "grouped_lag_config_path finds the config"
+  info = "grouped_lag_config_path finds the config"
 )
-expect(
+expect_true(
   is.null(suppressWarnings(grouped_lag_config_path(cdir, "enso_west", 9L))),
-  "grouped_lag_config_path returns NULL (warns) for a missing lag"
+  info = "grouped_lag_config_path returns NULL (warns) for a missing lag"
 )
-expect(
+expect_true(
   identical(detect_model_from_yaml(p), "occurrence"),
-  "detect_model_from_yaml: occurrence"
+  info = "detect_model_from_yaml: occurrence"
 )
-expect(
+expect_true(
   identical(
     detect_model_from_yaml(grouped_lag_config_path(cdir, "enso_east", 3L)),
     "size"
   ),
-  "detect_model_from_yaml: size"
+  info = "detect_model_from_yaml: size"
 )
-expect(
+expect_true(
   inherits(
     try(detect_model_from_yaml(file.path(cdir, "manifest.yml")), silent = TRUE),
     "try-error"
   ),
-  "detect_model_from_yaml stops on a config with no model block"
+  info = "detect_model_from_yaml stops on a config with no model block"
 )
-
 
 # best_elpd rule + lag_selection_cfg()
 cat(
@@ -266,36 +269,36 @@ rk_b <- data.frame(
   elpd_diff = c(0, -3, -5, -7, -9, -12),
   se_diff = c(0, 5, 5, 5, 5, 5)
 )
-expect(
+expect_true(
   identical(select_best_lag_best_elpd(rk_b)$lag, -6L),
-  "occurrence: rank-1 lead selected"
+  info = "occurrence: rank-1 lead selected"
 )
-expect(
+expect_true(
   identical(select_best_lag_best_elpd(rk_b, min_lag = 0)$lag, 7L),
-  "min_lag = 0: best non-negative lag"
+  info = "min_lag = 0: best non-negative lag"
 )
-expect(
+expect_true(
   identical(
     select_best_lag_best_elpd(rk_b, occ_lag = -6L, occ_floor_offset = 4)$lag,
     -6L
   ),
-  "downstream floor occ - 4 = -10 keeps -6"
+  info = "downstream floor occ - 4 = -10 keeps -6"
 )
-expect(
+expect_true(
   identical(
     select_best_lag_best_elpd(rk_b, occ_lag = 9L, occ_floor_offset = 4)$lag,
     7L
   ),
-  "downstream floor 9 - 4 = 5 -> best lag >= 5 is 7"
+  info = "downstream floor 9 - 4 = 5 -> best lag >= 5 is 7"
 )
-expect(
+expect_true(
   identical(
     select_best_lag_best_elpd(rk_b, occ_lag = 9L, occ_floor_offset = NULL)$lag,
     -6L
   ),
-  "no offset: no occurrence floor"
+  info = "no offset: no occurrence floor"
 )
-expect(
+expect_true(
   identical(
     select_best_lag(
       rk_b,
@@ -307,22 +310,22 @@ expect(
     )$lag,
     7L
   ),
-  "select_best_lag(rule = best_elpd) dispatches"
+  info = "select_best_lag(rule = best_elpd) dispatches"
 )
-expect(
+expect_true(
   identical(
     select_best_lag(rk_b, "occurrence", rule = "longest_within_se")$lag,
     select_best_lag(rk_b, "occurrence")$lag
   ),
-  "default rule unchanged"
+  info = "default rule unchanged"
 )
 c0 <- lag_selection_cfg(NULL)
-expect(
+expect_true(
   identical(c0$rule, "longest_within_se") &&
     identical(c0$min_lag, 0L) &&
     is.null(c0$occ_floor_offset) &&
     identical(c0$se_mult, 2),
-  "lag_selection_cfg(NULL) = the current rule"
+  info = "lag_selection_cfg(NULL) = the current rule"
 )
 c1 <- lag_selection_cfg(list(
   rule = "best_elpd",
@@ -330,25 +333,25 @@ c1 <- lag_selection_cfg(list(
   min_lag = "rule_default",
   occ_floor_offset = 4
 ))
-expect(
+expect_true(
   identical(c1$min_lag, -Inf) && identical(c1$occ_floor_offset, 4),
-  "best_elpd defaults: min_lag -Inf, offset kept"
+  info = "best_elpd defaults: min_lag -Inf, offset kept"
 )
-expect(
+expect_true(
   is.null(
     lag_selection_cfg(list(
       rule = "longest_within_se",
       occ_floor_offset = "none"
     ))$occ_floor_offset
   ),
-  "occ_floor_offset 'none' = no floor"
+  info = "occ_floor_offset 'none' = no floor"
 )
-expect(
+expect_true(
   inherits(
     try(lag_selection_cfg(list(rule = "rank1")), silent = TRUE),
     "try-error"
   ),
-  "unknown rule refused"
+  info = "unknown rule refused"
 )
 
 # Pareto-k columns: a ranking cache that carries them (as 05
@@ -361,7 +364,7 @@ k_cols <- as.data.frame(setNames(
 invisible(save_rk(dplyr::bind_cols(rk_a, k_cols), "enso_south", "20260301"))
 invisible(save_rk(rk_a, "enso_nga", "20260301"))
 for (rl in c("longest_within_se", "best_elpd")) {
-  expect(
+  expect_true(
     identical(
       unname(best_lags_by_group(
         batch,
@@ -380,19 +383,19 @@ for (rl in c("longest_within_se", "best_elpd")) {
         min_lag = -Inf
       ))
     ),
-    sprintf(
+    info = sprintf(
       "best_lags_by_group(rule = %s): same lag with and without the Pareto-k columns",
       rl
     )
   )
 }
 rk_k <- read_latest_ranking(batch, "enso_south", opt = opt)
-expect(
+expect_true(
   all(PARETO_K_COLS %in% names(rk_k)) &&
     identical(attr(ranking_pareto(rk_k), "pareto_source"), "ranking"),
-  "read_latest_ranking() keeps the k columns; ranking_pareto() passes them through"
+  info = "read_latest_ranking() keeps the k columns; ranking_pareto() passes them through"
 )
-expect(
+expect_true(
   identical(
     attr(
       ranking_pareto(read_latest_ranking(batch, "enso_nga", opt = opt)),
@@ -400,10 +403,7 @@ expect(
     ),
     "none"
   ),
-  "an older ranking without them reads as NA columns (pareto_source 'none')"
+  info = "an older ranking without them reads as NA columns (pareto_source 'none')"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

@@ -16,18 +16,7 @@
 suppressPackageStartupMessages(library(lubridate))
 source("analysis/utils/base.R") # enso_lag_col_name() (call-time dependency of the samplers)
 source("analysis/utils/enso.R")
-
-pass <- 0L
-fail <- 0L
-ok <- function(label, cond) {
-  if (isTRUE(cond)) {
-    pass <<- pass + 1L
-    cat("  [PASS]", label, "\n")
-  } else {
-    fail <<- fail + 1L
-    cat("  [FAIL]", label, "\n")
-  }
-}
+source("analysis/tests/helpers.R")
 
 # --- synthetic records -------------------------------------------------------
 # ONI to T (Aug-2026), Niño 3.4 to T-2 (Jun-2026), CFSv2 init T-10 with targets
@@ -93,25 +82,28 @@ for (d in as.list(months_(T_n34 %m-% months(1L), T_oni %m+% months(3L)))) {
 #    seam-rebased CFSv2 ensemble (2.3 rebased onto the Jun-2026 raw value),
 #    i.e. a value of the same order as its neighbours, not 0.
 nxt <- at(T_oni %m+% months(1L))
-ok("month after ONI end is not 0.0", all(nxt != 0) && all(abs(nxt) > 0.5))
+expect_true(
+  all(nxt != 0) && all(abs(nxt) > 0.5),
+  info = "month after ONI end is not 0.0"
+)
 # 2. No exact zero anywhere inside the CFSv2 span.
 in_span <- sim_months[sim_months <= max(cfs_targets) %m-% months(1L)]
-ok(
-  "no exact 0.0 inside the CFSv2 span",
-  !any(lag0[as.character(in_span), ] == 0)
+expect_true(
+  !any(lag0[as.character(in_span), ] == 0),
+  info = "no exact 0.0 inside the CFSv2 span"
 )
 # 3. Months with published ONI reproduce it exactly, including the two months
 #    whose raw Niño 3.4 is missing (T-1, T).
 for (d in as.list(months_(T_n34 %m-% months(2L), T_oni))) {
-  ok(
-    sprintf("published ONI preferred at %s", format(d)),
-    isTRUE(all.equal(unname(at(d)), rep(oni_vals[match(d, oni_dates)], 20L)))
+  expect_true(
+    isTRUE(all.equal(unname(at(d)), rep(oni_vals[match(d, oni_dates)], 20L))),
+    info = sprintf("published ONI preferred at %s", format(d))
   )
 }
 # 4. Replicates differ past the ONI end (CFSv2 members are sampled, not a scalar).
-ok(
-  "replicates spread past the ONI end",
-  length(unique(at(T_oni %m+% months(2L)))) > 1
+expect_true(
+  length(unique(at(T_oni %m+% months(2L)))) > 1,
+  info = "replicates spread past the ONI end"
 )
 # 5. Beyond the CFSv2 span the documented neutral fallback still applies
 #    (first month whose whole 3-month window is past the last CFSv2 target).
@@ -122,15 +114,18 @@ cat(sprintf(
   min(beyond),
   max(beyond)
 ))
-ok("neutral fallback beyond the CFSv2 span", all(abs(beyond) < 1e-9)) # rollmean is cumsum-based: ~1e-17 residue
+expect_true(
+  all(abs(beyond) < 1e-9),
+  info = "neutral fallback beyond the CFSv2 span"
+) # rollmean is cumsum-based: ~1e-17 residue
 # 6. Lagged views are consistent with lag0 (lag 3 at m == lag0 at m-3).
 m <- T_oni %m+% months(4L)
-ok(
-  "enso_lag3 is lag0 shifted by three months",
+expect_true(
   isTRUE(all.equal(
     res$enso_lag3[match(m, sim_months), ],
     lag0[as.character(m %m-% months(3L)), ]
-  ))
+  )),
+  info = "enso_lag3 is lag0 shifted by three months"
 )
 
 # --- numeric rebase given as a string (the CLI's --cfsv2_rebase 0.3) ----------
@@ -152,40 +147,40 @@ r_num <- samp(0.3)
 r_str <- samp("0.3")
 r_none <- samp("none")
 r_zero <- samp(0)
-ok("rebase '0.3' (string) == rebase 0.3 (numeric)", identical(r_str, r_num))
-ok(
-  "rebase 0.3 shifts the forecast (differs from 'none')",
-  !identical(r_num, r_none)
+expect_true(
+  identical(r_str, r_num),
+  info = "rebase '0.3' (string) == rebase 0.3 (numeric)"
 )
-ok("rebase 0 == 'none'", identical(r_zero, r_none))
-ok(
-  ".rebase_offset(): numbers and numeric strings, NULL otherwise",
+expect_true(
+  !identical(r_num, r_none),
+  info = "rebase 0.3 shifts the forecast (differs from 'none')"
+)
+expect_true(identical(r_zero, r_none), info = "rebase 0 == 'none'")
+expect_true(
   identical(.rebase_offset("0.3"), 0.3) &&
     identical(.rebase_offset(-1L), -1) &&
     is.null(.rebase_offset("seam")) &&
-    is.null(.rebase_offset("none"))
+    is.null(.rebase_offset("none")),
+  info = ".rebase_offset(): numbers and numeric strings, NULL otherwise"
 )
-ok(
-  "cfsv2_correction_provenance(): default sd + seam adds nothing",
+expect_true(
   identical(cfsv2_correction_provenance("sd", "seam"), list()) &&
-    identical(cfsv2_correction_provenance(NA_character_, "seam"), list())
+    identical(cfsv2_correction_provenance(NA_character_, "seam"), list()),
+  info = "cfsv2_correction_provenance(): default sd + seam adds nothing"
 )
-ok(
-  "cfsv2_correction_provenance(): calibration records the effective rebase 'none'",
+expect_true(
   identical(
     cfsv2_correction_provenance("calibration", "seam"),
     list(cfsv2_correction = "calibration", cfsv2_rebase_effective = "none")
-  )
+  ),
+  info = "cfsv2_correction_provenance(): calibration records the effective rebase 'none'"
 )
-ok(
-  "cfsv2_correction_provenance(): a string offset is recorded as a number",
+expect_true(
   identical(
     cfsv2_correction_provenance("sd", "0.3")$cfsv2_rebase_effective,
     0.3
-  )
+  ),
+  info = "cfsv2_correction_provenance(): a string offset is recorded as a number"
 )
 
-cat(sprintf("\n[test_enso_cfsv2_seam] %d passed, %d failed\n", pass, fail))
-if (fail > 0L) {
-  quit(status = 1L)
-}
+test_done()

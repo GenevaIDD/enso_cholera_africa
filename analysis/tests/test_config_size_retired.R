@@ -14,8 +14,6 @@ suppressPackageStartupMessages(library(yaml))
 source("analysis/utils/base.R")
 source("analysis/utils/config.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 cat("# size track retired downstream: config surface\n")
@@ -68,45 +66,45 @@ for (src in list(
   list(name = "config_defaults.yml", x = yml)
 )) {
   s <- src$x$simulator
-  expect(
+  expect_true(
     !any(c("size_fit", "size_cb_meta", "size") %in% names(s)) &&
       !"mean_rate_table_path" %in% names(s$location_frame),
-    sprintf(
+    info = sprintf(
       "%s: no simulator.size_fit / size_cb_meta / size / location_frame.mean_rate_table_path",
       src$name
     )
   )
   r <- src$x$results
-  expect(
+  expect_true(
     !"size" %in% unlist(r$scope$fig1_tracks) &&
       setequal(
         unlist(r$scope$fig1_tracks),
         c("occurrence", "duration", "monthly")
       ),
-    sprintf(
+    info = sprintf(
       "%s: results.scope.fig1_tracks = occurrence/duration/monthly",
       src$name
     )
   )
-  expect(
+  expect_true(
     identical(
       sort(names(r$inputs$lag_loo_batch)),
       sort(c("default", "occurrence", "duration", "monthly"))
     ),
-    sprintf(
+    info = sprintf(
       "%s: results.inputs.lag_loo_batch = {default, occurrence, duration, monthly}",
       src$name
     )
   )
 }
-expect(
+expect_true(
   !"siz_dir" %in% names(d$deploy$fits) &&
     all(c("occ_dir", "dur_dir", "mon_dir") %in% names(d$deploy$fits)),
-  "get_default_options()$deploy$fits: occ_dir / dur_dir / mon_dir, no siz_dir"
+  info = "get_default_options()$deploy$fits: occ_dir / dur_dir / mon_dir, no siz_dir"
 )
-expect(
+expect_true(
   identical(d$simulator$posterior_strategy, "paired"),
-  "simulator.posterior_strategy defaults to \"paired\""
+  info = "simulator.posterior_strategy defaults to \"paired\""
 )
 
 # --- [2] refusals ----------------------------------------------------------------
@@ -125,24 +123,24 @@ cases <- list(
 )
 for (k in names(cases)) {
   e <- resolve(cases[[k]])
-  expect(
+  expect_true(
     !is.null(e) &&
       grepl(k, e, fixed = TRUE) &&
       grepl("retired", e, fixed = TRUE),
-    sprintf("%s set -> refused, naming it", k)
+    info = sprintf("%s set -> refused, naming it", k)
   )
 }
 e <- resolve(sim_cfg(size_fit = "size.rds", size = list(admin_level = "ADM1")))
-expect(
+expect_true(
   !is.null(e) && grepl("simulator.size_fit, simulator.size", e, fixed = TRUE),
-  "several retired keys are all named in one error"
+  info = "several retired keys are all named in one error"
 )
 e <- resolve(sim_cfg(posterior_strategy = "independent"))
-expect(
+expect_true(
   !is.null(e) &&
     grepl("posterior_strategy", e, fixed = TRUE) &&
     grepl("paired", e, fixed = TRUE),
-  "posterior_strategy: independent -> refused (only \"paired\" remains)"
+  info = "posterior_strategy: independent -> refused (only \"paired\" remains)"
 )
 
 # --- [3] what still resolves -------------------------------------------------------
@@ -163,26 +161,26 @@ e <- resolve(
     "    mean_rate_table_path: ~"
   )
 )
-expect(
+expect_true(
   is.null(e),
-  sprintf(
+  info = sprintf(
     "YAML `~` for the retired keys reads as NULL and passes (%s)",
     e %||% "ok"
   )
 )
 e <- resolve(sim_cfg(posterior_strategy = "paired"))
-expect(
+expect_true(
   is.null(e),
-  sprintf("posterior_strategy: paired passes (%s)", e %||% "ok")
+  info = sprintf("posterior_strategy: paired passes (%s)", e %||% "ok")
 )
 e <- resolve(sim_cfg(
   monthly_fit = "mon.rds",
   duration_fit = "dur.rds",
   location_frame = list(size_data_path = "size_data.rds")
 ))
-expect(
+expect_true(
   is.null(e),
-  sprintf(
+  info = sprintf(
     "a mon/dur simulator config with a size_data_path passes (%s)",
     e %||% "ok"
   )
@@ -197,7 +195,7 @@ if (!length(siz_cfgs) && file.exists("analysis/RELEASE")) {
   cat("  SKIP  release checkout: no fit-side size batch config\n")
 }
 if (!length(siz_cfgs) && !file.exists("analysis/RELEASE")) {
-  expect(FALSE, "fit-side size batch configs exist to check")
+  expect_true(FALSE, info = "fit-side size batch configs exist to check")
 }
 if (length(siz_cfgs)) {
   e <- errmsg(invisible(capture.output(
@@ -207,9 +205,9 @@ if (length(siz_cfgs)) {
       model = "size"
     )
   )))
-  expect(
+  expect_true(
     is.null(e),
-    sprintf(
+    info = sprintf(
       "a fit-side size config (%s) still resolves (%s)",
       basename(siz_cfgs[[1L]]),
       e %||% "ok"
@@ -217,7 +215,4 @@ if (length(siz_cfgs)) {
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

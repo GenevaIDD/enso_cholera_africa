@@ -11,13 +11,10 @@
 #   real 00 ingest, 01, 02 population / crosswalk / climate and every 03 panel;
 #   ~2 min, no fit, no network), then checks with the pipeline's own readers.
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 for (p in c("taxdat", "sf", "arrow", "terra", "giscoR", "OutbreakExtractR")) {
   if (!requireNamespace(p, quietly = TRUE)) {
-    cat(sprintf("SKIP: package %s not installed\n", p))
-    quit(status = 0)
+    test_skip(sprintf("package %s not installed", p))
   }
 }
 
@@ -40,12 +37,12 @@ st <- system2(
   stderr = TRUE
 )
 cat(paste(st, collapse = "\n"), "\n")
-expect(
+expect_true(
   is.null(attr(st, "status")),
-  "run_synthetic_pipeline.sh --until data exits 0"
+  info = "run_synthetic_pipeline.sh --until data exits 0"
 )
 if (!is.null(attr(st, "status"))) {
-  quit(status = 1)
+  fail("run_synthetic_pipeline.sh --until data failed")
 }
 
 setwd(sandbox)
@@ -85,17 +82,20 @@ gadm1 <- sf::st_drop_geometry(sf::st_read(
 who <- readRDS("data/who_annual_report_africa/who_annual_report_africa.rds")
 seas <- read.csv("data/best_seasonality_estimates.csv")
 all_iso <- unique(c(iso_db, gadm1$GID_0, who$iso3, seas$country))
-expect(
+expect_true(
   all(all_iso %in% reg$iso3) && !any(all_iso %in% real_iso3),
-  sprintf("every ISO3 is synthetic (%s)", paste(all_iso, collapse = ", "))
+  info = sprintf(
+    "every ISO3 is synthetic (%s)",
+    paste(all_iso, collapse = ", ")
+  )
 )
 tokens <- unique(tolower(unlist(strsplit(
   c(db$location, gadm1$NAME_1, gadm1$COUNTRY),
   "[: ]+"
 ))))
-expect(
+expect_true(
   !any(tokens %in% real_names[nchar(real_names) > 3]),
-  "no real country name in locations or GADM names"
+  info = "no real country name in locations or GADM names"
 )
 
 # [2] national-zero stamp ----------------------------------------------------
@@ -103,14 +103,14 @@ expect(
 cat("\n[2] national-zero months\n")
 nz <- make_national_zero_months_file(60L, "r3")
 stamp <- read_prep_policy_stamp(nz)
-expect(
+expect_true(
   file.exists(nz) &&
     identical(stamp$rule, "r3") &&
     identical(
       stamp$rule_params_digest,
       national_zero_rule_digest(national_zero_rule_params("r3"))
     ),
-  "national_zero_months_t60_r3 carries the r3 rule digest"
+  info = "national_zero_months_t60_r3 carries the r3 rule digest"
 )
 
 # [3] one episode definition -------------------------------------------------
@@ -129,9 +129,9 @@ preps <- list(
   mon = panel("^outbreaks_monthly_data_base-1990_2019_ep-gs.*\\.rds$"),
   sim = panel("^sim_climate_panel_base-1990_2019_ep-gs\\.rds$")
 )
-expect(
+expect_true(
   all(vapply(preps, function(p) !is.na(p) && file.exists(p), TRUE)),
-  sprintf(
+  info = sprintf(
     "the four gid_season panels exist (%s)",
     paste(basename(unlist(preps)), collapse = ", ")
   )
@@ -146,9 +146,9 @@ ok <- tryCatch(
     FALSE
   }
 )
-expect(
+expect_true(
   ok,
-  "sim_episode_check(): the panels share one gid_season episode definition"
+  info = "sim_episode_check(): the panels share one gid_season episode definition"
 )
 
 # [4] occurrence panel -------------------------------------------------------
@@ -157,19 +157,19 @@ expect(
 #     synthetic partition without NA, onsets present.
 cat("\n[4] occurrence panel\n")
 occ <- readRDS(preps$occ)
-expect(
+expect_true(
   setequal(unique(as.character(occ$country)), reg$iso3),
-  "all four synthetic countries"
+  info = "all four synthetic countries"
 )
-expect(!anyNA(occ$AFRO_region), "AFRO_region filled for every row")
+expect_true(!anyNA(occ$AFRO_region), info = "AFRO_region filled for every row")
 nbr <- nbr_covariate_name(500L, "rownorm", "registry", "hmm_clusters_synth")
-expect(
+expect_true(
   nbr %in% names(occ) && !anyNA(occ[[nbr]]),
-  sprintf("%s present, no NA", nbr)
+  info = sprintf("%s present, no NA", nbr)
 )
-expect(
+expect_true(
   sum(occ$outbreak, na.rm = TRUE) > 50,
-  sprintf(
+  info = sprintf(
     "onsets in the panel (%d)",
     as.integer(sum(occ$outbreak, na.rm = TRUE))
   )
@@ -184,19 +184,20 @@ cl <- intersect(
   c("mean_precip", "dev_precip", "mean_temp_daymean", "dev_temp_daymean"),
   names(sp)
 )
-expect(length(cl) == 4L && !anyNA(sp[win, cl]), "no NA climate in 2010-2024")
+expect_true(
+  length(cl) == 4L && !anyNA(sp[win, cl]),
+  info = "no NA climate in 2010-2024"
+)
 
 # [6] no download ------------------------------------------------------------
 # [6] nothing was downloaded (ENSO caches are the synthetic ones).
 cat("\n[6] offline\n")
 meta <- yaml::read_yaml("generated_data/enso_oni_download_meta.yml")
-expect(
+expect_true(
   grepl("synthetic", meta$url %||% ""),
-  "the ONI cache is still the synthetic one"
+  info = "the ONI cache is still the synthetic one"
 )
 
 setwd(repo)
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+
+test_done()

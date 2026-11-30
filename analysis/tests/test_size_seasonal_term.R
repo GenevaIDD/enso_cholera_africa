@@ -21,8 +21,6 @@ source("analysis/utils/base.R") # transitive dependency of paths.R (utils/README
 source("analysis/utils/paths.R") # make_size_run_file() -- used directly
 source("analysis/utils/provenance.R") # transitive dependency of paths.R (utils/README.md)
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 TERMS <- c("none", "factor_month", "cyclic", "harmonic2")
@@ -95,21 +93,21 @@ paths <- vapply(
   character(1)
 )
 
-expect(
+expect_true(
   length(unique(paths)) == length(TERMS),
-  "all four seasonal_term values produce distinct paths"
+  info = "all four seasonal_term values produce distinct paths"
 )
 
 # "none" is the default — its path must NOT carry the seas- token.
-expect(
+expect_true(
   !grepl("seas-none", paths[["none"]], fixed = TRUE),
-  "seasonal_term='none' omits the seas- suffix (default)"
+  info = "seasonal_term='none' omits the seas- suffix (default)"
 )
 
 for (t in setdiff(TERMS, "none")) {
-  expect(
+  expect_true(
     grepl(paste0("seas-", t), paths[[t]], fixed = TRUE),
-    sprintf("seasonal_term='%s' adds 'seas-%s' to path", t, t)
+    info = sprintf("seasonal_term='%s' adds 'seas-%s' to path", t, t)
   )
 }
 
@@ -130,32 +128,32 @@ for (t in TERMS) {
     build_size_formula(mk_opt(t, "brms"), dat),
     error = function(e) e
   )
-  expect(
+  expect_true(
     !inherits(bf_obj, "error"),
-    sprintf("build_size_formula(seasonal_term='%s') does not error", t)
+    info = sprintf("build_size_formula(seasonal_term='%s') does not error", t)
   )
   if (!inherits(bf_obj, "error")) {
     rhs_str <- paste(deparse(bf_obj$formula[[3L]]), collapse = " ")
     rhs_str <- gsub("\\s+", " ", rhs_str)
     if (t == "none") {
-      expect(
+      expect_true(
         !grepl("month", rhs_str, fixed = TRUE),
-        "none: no 'month' term in formula RHS"
+        info = "none: no 'month' term in formula RHS"
       )
     } else if (t == "factor_month") {
-      expect(
+      expect_true(
         grepl("factor(month)", rhs_str, fixed = TRUE),
-        "factor_month: factor(month) in formula RHS"
+        info = "factor_month: factor(month) in formula RHS"
       )
     } else if (t == "cyclic") {
-      expect(
+      expect_true(
         grepl("s(month", rhs_str, fixed = TRUE),
-        "cyclic: s(month, ...) cyclic spline in formula RHS"
+        info = "cyclic: s(month, ...) cyclic spline in formula RHS"
       )
     } else if (t == "harmonic2") {
-      expect(
+      expect_true(
         grepl("sin_month", rhs_str, fixed = TRUE),
-        "harmonic2: sin_month harmonic term in formula RHS"
+        info = "harmonic2: sin_month harmonic term in formula RHS"
       )
     }
   }
@@ -172,12 +170,18 @@ cat("\n[4] BATCH_REGISTRY$size_seasonal_sensitivity covers all four terms\n")
 .local_env <- new.env()
 sys.source("analysis/utils/make_batch_configs.R", envir = .local_env)
 spec <- .local_env$BATCH_REGISTRY[["size_seasonal_sensitivity"]]
-expect(!is.null(spec), "BATCH_REGISTRY contains 'size_seasonal_sensitivity'")
+expect_true(
+  !is.null(spec),
+  info = "BATCH_REGISTRY contains 'size_seasonal_sensitivity'"
+)
 if (!is.null(spec)) {
   grid_terms <- spec$grid[["size.seasonal_term"]]
-  expect(
+  expect_true(
     setequal(grid_terms, TERMS),
-    sprintf("grid$size.seasonal_term == {%s}", paste(TERMS, collapse = ", "))
+    info = sprintf(
+      "grid$size.seasonal_term == {%s}",
+      paste(TERMS, collapse = ", ")
+    )
   )
 }
 
@@ -191,9 +195,9 @@ batch_dir <- "analysis/configs/size_seasonal_sensitivity"
 if (dir.exists(batch_dir)) {
   yml_files <- list.files(batch_dir, pattern = "\\.yml$", full.names = TRUE)
   yml_files <- setdiff(yml_files, file.path(batch_dir, "manifest.yml"))
-  expect(
+  expect_true(
     length(yml_files) == length(TERMS),
-    sprintf(
+    info = sprintf(
       "%d YAMLs in size_seasonal_sensitivity (one per term)",
       length(TERMS)
     )
@@ -207,9 +211,9 @@ if (dir.exists(batch_dir)) {
     # The DIM_ABBREV makes "factor_month" -> "factormonth" (underscore
     # stripped); normalise back for comparison.
     fn_norm <- gsub("[^A-Za-z0-9]", "", as.character(term_in_cfg))
-    expect(
+    expect_true(
       identical(fn_token, fn_norm),
-      sprintf(
+      info = sprintf(
         "%s: filename token '%s' matches cfg$size$seasonal_term '%s'",
         basename(f),
         fn_token,
@@ -218,9 +222,9 @@ if (dir.exists(batch_dir)) {
     )
     seen <- c(seen, term_in_cfg)
   }
-  expect(
+  expect_true(
     setequal(seen, TERMS),
-    sprintf(
+    info = sprintf(
       "committed batch covers all four terms: %s",
       paste(sort(seen), collapse = ", ")
     )
@@ -229,8 +233,4 @@ if (dir.exists(batch_dir)) {
   cat("  SKIP  analysis/configs/size_seasonal_sensitivity not present\n")
 }
 
-cat(sprintf("\n=== %d passed, %d failed ===\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(save = "no", status = 1)
-}
-message("PASS  test_size_seasonal_term")
+test_done()

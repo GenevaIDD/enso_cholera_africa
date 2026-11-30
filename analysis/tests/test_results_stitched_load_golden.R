@@ -17,8 +17,6 @@ suppressPackageStartupMessages({
   library(tibble)
   library(qs2)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 for (m in c("base", "gid", "paths", "sim_io", "results_core")) {
   source(sprintf("analysis/utils/%s.R", m))
@@ -157,22 +155,21 @@ if (sys.nframe() == 0L) {
     }
     saveRDS(L, GOLDEN)
     cat("captured", GOLDEN, "\n")
-    quit(status = 0)
+    test_skip(paste("golden captured:", GOLDEN))
   }
   cat("# stitched / smoothing-as-factual loads vs the pre-speed-up capture\n")
   gold <- readRDS(GOLDEN)
-  expect(identical(names(gold), names(L)), "same set of loads")
+  expect_true(identical(names(gold), names(L)), info = "same set of loads")
   for (nm in names(gold)) {
     ok <- identical(gold[[nm]], L[[nm]])
-    expect(ok, sprintf("%s: identical to the golden", nm))
+    expect_true(ok, info = sprintf("%s: identical to the golden", nm))
     if (!ok) print(all.equal(gold[[nm]], L[[nm]], tolerance = 0))
   }
-  expect(
+  expect_true(
     sum(L$stitched$country_month$month < as.Date("2027-01-01")) ==
       20L * 2L * 4L,
-    "prefix is a full replicate x country x month grid (zero-filled)"
+    info = "prefix is a full replicate x country x month grid (zero-filled)"
   )
   unlink(td, recursive = TRUE)
-  cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-  if (FAIL > 0) quit(status = 1)
+  test_done()
 }

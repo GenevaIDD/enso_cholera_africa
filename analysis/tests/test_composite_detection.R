@@ -19,8 +19,6 @@ suppressPackageStartupMessages({
 
 source("analysis/utils/population_core.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 near <- function(a, b, tol = 1e-8) {
   isTRUE(length(a) == length(b)) && all(is.finite(a)) && all(abs(a - b) <= tol)
@@ -41,20 +39,23 @@ cat("## A) singleton LP -- unaffiliated gid, maps to itself\n")
   out <- compute_gid_cover(xw)
   r <- row_for(out, "lp_single")
 
-  expect(
+  expect_true(
     nrow(out) == 1L,
-    "one summary row for one (lctn_pr, gadm_level, year) group"
+    info = "one summary row for one (lctn_pr, gadm_level, year) group"
   )
-  expect(
+  expect_true(
     near(r$gid_cover, 1),
-    "singleton gid_cover == 1 (all mass in the one gid it maps to)"
+    info = "singleton gid_cover == 1 (all mass in the one gid it maps to)"
   )
-  expect(
+  expect_true(
     near(r$n_gid_eff, 1),
-    "singleton n_gid_eff == 1 (inverse-Simpson of a point mass)"
+    info = "singleton n_gid_eff == 1 (inverse-Simpson of a point mass)"
   )
-  expect(r$n_gid == 1L, "singleton n_gid == 1")
-  expect(!isTRUE(r$is_composite), "singleton is never flagged composite")
+  expect_true(r$n_gid == 1L, info = "singleton n_gid == 1")
+  expect_true(
+    !isTRUE(r$is_composite),
+    info = "singleton is never flagged composite"
+  )
 }
 
 # --- B. K-way composites, equal split ---------------------------------------
@@ -75,19 +76,31 @@ cat("\n## B) K-way composites (equal split)\n")
   r2 <- row_for(out, "lp_2way")
   r7 <- row_for(out, "lp_7way")
 
-  expect(near(r2$gid_cover, 0.5), "2-way equal split -> gid_cover == 1/2")
-  expect(near(r2$n_gid_eff, 2), "2-way equal split -> n_gid_eff == 2")
-  expect(
+  expect_true(
+    near(r2$gid_cover, 0.5),
+    info = "2-way equal split -> gid_cover == 1/2"
+  )
+  expect_true(
+    near(r2$n_gid_eff, 2),
+    info = "2-way equal split -> n_gid_eff == 2"
+  )
+  expect_true(
     isTRUE(r2$is_composite),
-    "2-way equal split flagged composite at default threshold 0.90"
+    info = "2-way equal split flagged composite at default threshold 0.90"
   )
 
-  expect(near(r7$gid_cover, 1 / 7), "7-way equal split -> gid_cover ~= 1/7")
-  expect(
-    near(r7$n_gid_eff, 7),
-    "7-way equal split -> n_gid_eff ~= 7 (matches SDN_3_1-style composite)"
+  expect_true(
+    near(r7$gid_cover, 1 / 7),
+    info = "7-way equal split -> gid_cover ~= 1/7"
   )
-  expect(isTRUE(r7$is_composite), "7-way equal split flagged composite")
+  expect_true(
+    near(r7$n_gid_eff, 7),
+    info = "7-way equal split -> n_gid_eff ~= 7 (matches SDN_3_1-style composite)"
+  )
+  expect_true(
+    isTRUE(r7$is_composite),
+    info = "7-way equal split flagged composite"
+  )
 }
 
 # --- C. cover_threshold boundary behaviour ----------------------------------
@@ -113,25 +126,28 @@ cat("\n## C) cover_threshold boundary\n")
   r_at <- row_for(out, "lp_at_thr")
   r_below <- row_for(out, "lp_below_thr")
 
-  expect(near(r_at$gid_cover, 0.90), "boundary LP gid_cover == 0.90 exactly")
-  expect(
+  expect_true(
+    near(r_at$gid_cover, 0.90),
+    info = "boundary LP gid_cover == 0.90 exactly"
+  )
+  expect_true(
     !isTRUE(r_at$is_composite),
-    "gid_cover == cover_threshold is NOT composite (strict '<', boundary inclusive on the clean side)"
+    info = "gid_cover == cover_threshold is NOT composite (strict '<', boundary inclusive on the clean side)"
   )
-  expect(
+  expect_true(
     near(r_below$gid_cover, 0.89),
-    "just-below-threshold LP gid_cover == 0.89"
+    info = "just-below-threshold LP gid_cover == 0.89"
   )
-  expect(
+  expect_true(
     isTRUE(r_below$is_composite),
-    "gid_cover just under cover_threshold IS flagged composite"
+    info = "gid_cover just under cover_threshold IS flagged composite"
   )
 
   # A stricter caller-supplied threshold reclassifies the same LP.
   out_strict <- compute_gid_cover(xw, cover_threshold = 0.95)
-  expect(
+  expect_true(
     isTRUE(row_for(out_strict, "lp_at_thr")$is_composite),
-    "the same 0.90-cover LP becomes composite under a stricter cover_threshold = 0.95"
+    info = "the same 0.90-cover LP becomes composite under a stricter cover_threshold = 0.95"
   )
 }
 
@@ -148,14 +164,14 @@ cat("\n## D) zero-mass group\n")
   out <- compute_gid_cover(xw)
   r <- row_for(out, "lp_zero")
 
-  expect(
+  expect_true(
     is.na(r$gid_cover),
-    "zero total mass -> gid_cover is NA, not 0/undefined-composite"
+    info = "zero total mass -> gid_cover is NA, not 0/undefined-composite"
   )
-  expect(is.na(r$n_gid_eff), "zero total mass -> n_gid_eff is NA")
-  expect(
+  expect_true(is.na(r$n_gid_eff), info = "zero total mass -> n_gid_eff is NA")
+  expect_true(
     !isTRUE(r$is_composite),
-    "NA gid_cover -> is_composite FALSE, not NA (guarded by is.na())"
+    info = "NA gid_cover -> is_composite FALSE, not NA (guarded by is.na())"
   )
 }
 
@@ -190,21 +206,21 @@ cat("\n## E) grouping is independent per (lctn_pr, gadm_level, year)\n")
   )
   out <- compute_gid_cover(xw)
 
-  expect(
+  expect_true(
     nrow(out) == 3L,
-    "three independent groups: ADM1/2020, ADM2/2020, ADM1/2021"
+    info = "three independent groups: ADM1/2020, ADM2/2020, ADM1/2021"
   )
   r_adm1_2020 <- out %>%
     filter(lctn_pr == "lp_mixed", gadm_level == "ADM1", year == 2020L)
   r_adm2_2020 <- out %>%
     filter(lctn_pr == "lp_mixed", gadm_level == "ADM2", year == 2020L)
-  expect(
+  expect_true(
     near(r_adm1_2020$gid_cover, 1) && !isTRUE(r_adm1_2020$is_composite),
-    "ADM1 tiling of lp_mixed/2020 is clean (cover=1)"
+    info = "ADM1 tiling of lp_mixed/2020 is clean (cover=1)"
   )
-  expect(
+  expect_true(
     near(r_adm2_2020$gid_cover, 0.6) && isTRUE(r_adm2_2020$is_composite),
-    "ADM2 tiling of the SAME lp_mixed/2020 is composite (cover=0.6) -- tiling-dependent, correctly independent"
+    info = "ADM2 tiling of the SAME lp_mixed/2020 is composite (cover=0.6) -- tiling-dependent, correctly independent"
   )
 }
 
@@ -219,8 +235,11 @@ cat("\n## F) empty crosswalk\n")
     gid = character(0)
   )
   out <- compute_gid_cover(xw_empty)
-  expect(nrow(out) == 0L, "empty crosswalk -> zero-row result, not an error")
-  expect(
+  expect_true(
+    nrow(out) == 0L,
+    info = "empty crosswalk -> zero-row result, not an error"
+  )
+  expect_true(
     all(
       c(
         "lctn_pr",
@@ -234,7 +253,7 @@ cat("\n## F) empty crosswalk\n")
       ) %in%
         names(out)
     ),
-    "empty result still has the full expected column set"
+    info = "empty result still has the full expected column set"
   )
 }
 
@@ -248,9 +267,9 @@ cat("\n## G) required-columns guard\n")
     },
     error = function(e) TRUE
   )
-  expect(
+  expect_true(
     ok,
-    "missing required columns (gadm_level, H) -> stopifnot() error, not a silent NA result"
+    info = "missing required columns (gadm_level, H) -> stopifnot() error, not a silent NA result"
   )
 }
 
@@ -295,22 +314,25 @@ lvl_for <- function(tbl, lp) tbl[tbl$lctn_pr == lp, , drop = FALSE]
   out <- derive_lp_tiling_level(xw, cover_threshold = 0.90)
   r <- lvl_for(out, "lp_mwi_district")
 
-  expect(nrow(out) == 1L, "one decision row per LP, not one per (level, year)")
-  expect(
+  expect_true(
+    nrow(out) == 1L,
+    info = "one decision row per LP, not one per (level, year)"
+  )
+  expect_true(
     identical(r$lp_level, "ADM1"),
-    "a district shattered into 25 TAs at GADM ADM2 is read at GADM ADM1"
+    info = "a district shattered into 25 TAs at GADM ADM2 is read at GADM ADM1"
   )
-  expect(
+  expect_true(
     near(r$pcov_ADM2, 0.394, tol = 1e-3),
-    "the ADM2 reading reproduces the reported gid_cover = 0.394"
+    info = "the ADM2 reading reproduces the reported gid_cover = 0.394"
   )
-  expect(
+  expect_true(
     near(r$pcov_ADM1, 1),
-    "the ADM1 reading owns the whole LP (pcov = 1) -- NOT composite"
+    info = "the ADM1 reading owns the whole LP (pcov = 1) -- NOT composite"
   )
-  expect(
+  expect_true(
     identical(r$lp_level_reason, "only_adm1_admissible"),
-    "reason records that ADM2 failed the dominance test, ADM1 passed"
+    info = "reason records that ADM2 failed the dominance test, ADM1 passed"
   )
 }
 
@@ -343,13 +365,13 @@ lvl_for <- function(tbl, lp) tbl[tbl$lctn_pr == lp, , drop = FALSE]
     "lp_concentrated"
   )
 
-  expect(
+  expect_true(
     identical(r$lp_level, "ADM1"),
-    "both levels admissible -> area tie-break keeps the province at ADM1"
+    info = "both levels admissible -> area tie-break keeps the province at ADM1"
   )
-  expect(
+  expect_true(
     identical(r$lp_level_reason, "both_admissible_area_tiebreak"),
-    "reason records that the area tie-break, not dominance, made the call"
+    info = "reason records that the area tie-break, not dominance, made the call"
   )
 }
 
@@ -377,9 +399,9 @@ lvl_for <- function(tbl, lp) tbl[tbl$lctn_pr == lp, , drop = FALSE]
     )
   )
   r <- lvl_for(derive_lp_tiling_level(xw), "lp_city")
-  expect(
+  expect_true(
     identical(r$lp_level, "ADM2"),
-    "an LP wholly inside one unit at both levels keeps the FINER tiling"
+    info = "an LP wholly inside one unit at both levels keeps the FINER tiling"
   )
 }
 
@@ -406,17 +428,17 @@ lvl_for <- function(tbl, lp) tbl[tbl$lctn_pr == lp, , drop = FALSE]
     )
   )
   r <- lvl_for(derive_lp_tiling_level(xw), "lp_sdn7")
-  expect(
+  expect_true(
     identical(r$lp_level, "ADM1"),
-    "a true multi-unit aggregate is read at ADM1, where dominance is maximal"
+    info = "a true multi-unit aggregate is read at ADM1, where dominance is maximal"
   )
-  expect(
+  expect_true(
     identical(r$lp_level_reason, "none_admissible_composite"),
-    "no level owns the LP -> flagged as a genuine composite, not rescued"
+    info = "no level owns the LP -> flagged as a genuine composite, not rescued"
   )
-  expect(
+  expect_true(
     near(r$pcov_ADM1, 1 / 7),
-    "its ADM1 cover is 1/7 -- far under any sane threshold"
+    info = "its ADM1 cover is 1/7 -- far under any sane threshold"
   )
 }
 
@@ -453,17 +475,17 @@ lvl_for <- function(tbl, lp) tbl[tbl$lctn_pr == lp, , drop = FALSE]
   )
   out <- derive_lp_tiling_level(xw, cover_threshold = 0.90)
 
-  expect(
+  expect_true(
     nrow(out) == 1L,
-    "an LP whose per-year cover straddles the threshold still gets ONE level"
+    info = "an LP whose per-year cover straddles the threshold still gets ONE level"
   )
-  expect(
+  expect_true(
     near(out$pcov_ADM1, 0.89),
-    "the level is decided on the MEDIAN year, not the first or the best one"
+    info = "the level is decided on the MEDIAN year, not the first or the best one"
   )
-  expect(
+  expect_true(
     identical(out$lp_level, "ADM2"),
-    "median ADM1 cover 0.89 < 0.90 is inadmissible; ADM2 at 0.95 is chosen"
+    info = "median ADM1 cover 0.89 < 0.90 is inadmissible; ADM2 at 0.95 is chosen"
   )
 }
 
@@ -476,7 +498,10 @@ lvl_for <- function(tbl, lp) tbl[tbl$lctn_pr == lp, , drop = FALSE]
     },
     error = function(e) TRUE
   )
-  expect(ok, "missing required columns -> error, not a silent NA level")
+  expect_true(
+    ok,
+    info = "missing required columns -> error, not a silent NA level"
+  )
   ok2 <- tryCatch(
     {
       derive_lp_tiling_level(
@@ -487,20 +512,20 @@ lvl_for <- function(tbl, lp) tbl[tbl$lctn_pr == lp, , drop = FALSE]
     },
     error = function(e) TRUE
   )
-  expect(ok2, "cover_threshold outside [0, 1] is an error -- it is a share")
+  expect_true(
+    ok2,
+    info = "cover_threshold outside [0, 1] is an error -- it is a share"
+  )
   empty <- derive_lp_tiling_level(tibble(
     lctn_pr = character(0),
     gid = character(0),
     gadm_level = character(0),
     H = numeric(0)
   ))
-  expect(
+  expect_true(
     nrow(empty) == 0L && "lp_level" %in% names(empty),
-    "empty crosswalk -> zero-row result with the full column set"
+    info = "empty crosswalk -> zero-row result with the full column set"
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

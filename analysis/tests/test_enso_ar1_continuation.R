@@ -12,8 +12,6 @@ suppressPackageStartupMessages({
   library(lubridate)
   library(dplyr)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/base.R")
 source("analysis/utils/config.R")
@@ -109,9 +107,9 @@ cat("\n[1] legacy_seam reproduces the previous sampler\n")
 leg <- run(legacy_seam = TRUE)
 if (have_old) {
   old <- run(old_env$sample_enso_cfsv2_trajectories)
-  expect(
+  expect_true(
     identical(leg, old),
-    "legacy_seam = TRUE == previous sampler, every lag matrix"
+    info = "legacy_seam = TRUE == previous sampler, every lag matrix"
   )
 } else {
   cat("  SKIP  previous enso.R not found in git history\n")
@@ -124,10 +122,10 @@ cat("\n[2] neutral (default)\n")
 neu <- run()
 last <- which(sim_m == as.Date("2026-12-01"))
 after <- which(sim_m > as.Date("2026-12-01"))
-expect(all(neu$enso_lag0[after, ] == 0), "lag0 past the span = 0")
-expect(
+expect_true(all(neu$enso_lag0[after, ] == 0), info = "lag0 past the span = 0")
+expect_true(
   all(leg$enso_lag0[after[1], ] != 0),
-  "legacy lag0 one month past the span was not 0 (mixed mean)"
+  info = "legacy lag0 one month past the span was not 0 (mixed mean)"
 )
 cfs_w <- tidyr::pivot_wider(
   cfs,
@@ -139,21 +137,21 @@ mem_of <- match(
   round(leg$enso_lag0[last - 1L, ], 8),
   round(leg$enso_lag0[last - 1L, ], 8)
 )
-expect(
+expect_true(
   all(abs(neu$enso_lag0[last, ] - leg$enso_lag0[last, ]) > 0),
-  "last span month differs from legacy"
+  info = "last span month differs from legacy"
 )
-expect(
+expect_true(
   identical(
     neu$enso_lag0[seq_len(last - 1L), ],
     leg$enso_lag0[seq_len(last - 1L), ]
   ),
-  "months before the last span month identical to legacy"
+  info = "months before the last span month identical to legacy"
 )
 # lag-L track at the month L after the span end reads the last-span ONI
-expect(
+expect_true(
   identical(neu$enso_lag3[last + 3L, ], neu$enso_lag0[last, ]),
-  "lag3 at span end + 3 reads the last-span ONI"
+  info = "lag3 at span end + 3 reads the last-span ONI"
 )
 
 # The first continued raw month equals phi x the member's last CFSv2 value; the
@@ -162,41 +160,41 @@ expect(
 cat("\n[3] ar1\n")
 phi <- 0.8
 ar <- run(beyond_cfsv2 = "ar1", ar1_phi = phi)
-expect(
+expect_true(
   identical(
     ar$enso_lag0[seq_len(last - 1L), ],
     neu$enso_lag0[seq_len(last - 1L), ]
   ),
-  "months before the last span month identical to neutral"
+  info = "months before the last span month identical to neutral"
 )
 v <- ar$enso_lag0[after, , drop = FALSE]
-expect(
+expect_true(
   all(apply(v, 2, function(x) all(diff(x) < 0) && all(x > 0))),
-  "continuation decays monotonically towards 0"
+  info = "continuation decays monotonically towards 0"
 )
 ar2 <- run(beyond_cfsv2 = "ar1", ar1_phi = phi)
-expect(identical(ar, ar2), "deterministic under the seed")
+expect_true(identical(ar, ar2), info = "deterministic under the seed")
 # raw continuity: first continued raw month = phi * last raw value; recover from ONI
 # ONI(after1) = (raw[last] + phi raw[last] + phi^2 raw[last]) / 3
 raw_last <- 3 * ar$enso_lag0[after[1], ] / (1 + phi + phi^2)
-expect(
+expect_true(
   isTRUE(all.equal(
     ar$enso_lag0[after[2], ],
     raw_last * (phi + phi^2 + phi^3) / 3
   )),
-  "ONI past the span follows phi^k x the member's last raw value"
+  info = "ONI past the span follows phi^k x the member's last raw value"
 )
 raw_prev <- 2 * neu$enso_lag0[last, ] - raw_last # neutral: (prev + last) / 2
-expect(
+expect_true(
   isTRUE(all.equal(
     ar$enso_lag0[last, ],
     (raw_prev + raw_last + phi * raw_last) / 3
   )),
-  "last span month: centred mean over (prev, last, phi x last)"
+  info = "last span month: centred mean over (prev, last, phi x last)"
 )
-expect(
+expect_true(
   !is.null(err_of(run(beyond_cfsv2 = "lenssen"))),
-  "unknown continuation method refused"
+  info = "unknown continuation method refused"
 )
 
 # fit_oni_ar1() recovers phi from a simulated AR(1) series; continue_enso_ar1()
@@ -212,19 +210,22 @@ xs <- stats::setNames(
   format(seq(as.Date("1971-01-01"), by = "month", length.out = 600))
 )
 f <- fit_oni_ar1(xs, "1971_2020")
-expect(
+expect_true(
   abs(f$phi - 0.9) < 0.05 && f$n == 600L,
-  sprintf("phi recovered (%.3f)", f$phi)
+  info = sprintf("phi recovered (%.3f)", f$phi)
 )
-expect(!is.null(err_of(fit_oni_ar1(xs, "2030_2040"))), "empty window refused")
+expect_true(
+  !is.null(err_of(fit_oni_ar1(xs, "2030_2040"))),
+  info = "empty window refused"
+)
 m <- continue_enso_ar1(c(1, -2), 3, 0.5)
-expect(
+expect_true(
   identical(dim(m), c(3L, 2L)) && isTRUE(all.equal(m[, 2], c(-1, -0.5, -0.25))),
-  "shape and values"
+  info = "shape and values"
 )
-expect(!is.null(err_of(continue_enso_ar1(1, 2, 1.0))), "|phi| >= 1 refused")
+expect_true(
+  !is.null(err_of(continue_enso_ar1(1, 2, 1.0))),
+  info = "|phi| >= 1 refused"
+)
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

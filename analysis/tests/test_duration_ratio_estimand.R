@@ -18,11 +18,6 @@ suppressPackageStartupMessages({
 
 source("analysis/utils/dur_post.R") # duration_ratio_draws(), duration_ratio_summary()
 
-# expect()/fail() use PASS/FAIL; expect_equal()->expect_true() use .passes/.fails.
-PASS <- 0L
-FAIL <- 0L
-.passes <- 0L
-.fails <- 0L
 source("analysis/tests/helpers.R")
 
 cat("# duration RMD-ratio estimand\n")
@@ -31,12 +26,10 @@ cat("# duration RMD-ratio estimand\n")
 # S3 dispatch onto our stub. Skip cleanly (status 0) if brms is not installed --
 # this is a pure-math identity check, not a modelling-stack gate.
 if (!requireNamespace("brms", quietly = TRUE)) {
-  cat(
-    "SKIP: brms not installed; duration_ratio_draws() needs the ",
-    "brms::posterior_linpred generic for S3 dispatch\n",
-    sep = ""
-  )
-  quit(status = 0)
+  test_skip(paste0(
+    "brms not installed; duration_ratio_draws() needs the ",
+    "brms::posterior_linpred generic for S3 dispatch"
+  ))
 }
 
 # --- stub fit: constant per-month cessation rate, read straight off newdata ---
@@ -80,20 +73,20 @@ dr1 <- suppressWarnings(
 expect_equal(
   dr1$rmd_hi[1],
   rmd_closed(mu_hi, K1),
-  "RMD(hi) equals 1 + sum exp(-mu t) over 1..K-1",
-  tol = 1e-9
+  info = "RMD(hi) equals 1 + sum exp(-mu t) over 1..K-1",
+  tolerance = 1e-9
 )
 expect_equal(
   dr1$rmd_lo[1],
   rmd_closed(mu_lo, K1),
-  "RMD(lo) equals 1 + sum exp(-mu t) over 1..K-1",
-  tol = 1e-9
+  info = "RMD(lo) equals 1 + sum exp(-mu t) over 1..K-1",
+  tolerance = 1e-9
 )
 expect_equal(
   dr1$ratio[1],
   rmd_closed(mu_hi, K1) / rmd_closed(mu_lo, K1),
-  "ratio is the per-draw RMD ratio, not a ratio of summaries",
-  tol = 1e-9
+  info = "ratio is the per-draw RMD ratio, not a ratio of summaries",
+  tolerance = 1e-9
 )
 
 # --- 2. RMD ratio -> 1/HR only as the horizon grows --------------------------
@@ -107,15 +100,15 @@ drB <- duration_ratio_draws(
 )
 sumB <- duration_ratio_summary(drB)
 
-expect(
+expect_true(
   drB$tail_mass < 1e-3,
-  sprintf("tail mass negligible at K = %d (%.2e)", Kbig, drB$tail_mass)
+  info = sprintf("tail mass negligible at K = %d (%.2e)", Kbig, drB$tail_mass)
 )
 expect_equal(
   sumB$ratio_med,
   inv_HR,
-  "RMD ratio at long horizon equals 1/HR",
-  tol = 1e-3
+  info = "RMD ratio at long horizon equals 1/HR",
+  tolerance = 1e-3
 )
 
 # --- 3. the estimand DISAGREES with 1/HR at a short horizon -------------------
@@ -127,9 +120,9 @@ K3 <- 3L
 dr3 <- suppressWarnings(
   duration_ratio_draws(fit, nd(mu_hi, K3), nd(mu_lo, K3), horizon = K3)
 )
-expect(
+expect_true(
   abs(dr3$ratio[1] - inv_HR) > 1e-2,
-  sprintf(
+  info = sprintf(
     "short-horizon RMD ratio (%.4f) differs from 1/HR (%.4f)",
     dr3$ratio[1],
     inv_HR
@@ -152,13 +145,13 @@ invisible(withCallingHandlers(
     invokeRestart("muffleWarning")
   }
 ))
-expect(
+expect_true(
   warned,
-  "duration_ratio_draws warns that the mean is only restricted here"
+  info = "duration_ratio_draws warns that the mean is only restricted here"
 )
-expect(
+expect_true(
   dr1$tail_mass > 0.05,
-  sprintf(
+  info = sprintf(
     "tail mass at K = %d exceeds tail_tol (%.3f > 0.05)",
     K1,
     dr1$tail_mass
@@ -169,13 +162,13 @@ expect(
 # mu_hi > mu_lo => the hi arm cesses faster => shorter outbreaks => RMD ratio < 1
 # and P(ratio > 1) = 0. A flipped sign convention would trip here.
 cat("\n[5] summary orientation: faster hazard => shorter, ratio < 1\n")
-expect(
+expect_true(
   sumB$ratio_med < 1,
-  "hi-hazard arm yields a shorter restricted mean duration (ratio < 1)"
+  info = "hi-hazard arm yields a shorter restricted mean duration (ratio < 1)"
 )
-expect(
+expect_true(
   sumB$prob_longer == 0,
-  "prob_longer = P(RMD ratio > 1) is 0 when the hi arm cesses faster"
+  info = "prob_longer = P(RMD ratio > 1) is 0 when the hi arm cesses faster"
 )
 
 # --- 6. onset-month average for a fit with duration.seasonal_term harmonics ---
@@ -217,19 +210,19 @@ d_old <- suppressWarnings(duration_ratio_draws(
   rd$build_dur_newdata(plain, NULL, 0, K6, NULL),
   horizon = K6
 ))
-expect(
+expect_true(
   identical(d_new, d_old),
-  "a fit without harmonics gives exactly duration_ratio_draws() on build_dur_newdata()"
+  info = "a fit without harmonics gives exactly duration_ratio_draws() on build_dur_newdata()"
 )
 
 nd11 <- rd$set_dur_onset_month(
   rd$build_dur_newdata(plain, NULL, 0, 3L, NULL),
   11L
 )
-expect(
+expect_true(
   isTRUE(all.equal(nd11$sin_month, sin(2 * pi * c(11, 12, 1) / 12))) &&
     isTRUE(all.equal(nd11$cos2_month, cos(4 * pi * c(11, 12, 1) / 12))),
-  "onset month 11: rows sit in calendar months 11, 12, 1"
+  info = "onset month 11: rows sit in calendar months 11, 12, 1"
 )
 
 seas <- structure(
@@ -258,29 +251,24 @@ d_seas <- withCallingHandlers(
     invokeRestart("muffleWarning")
   }
 )
-expect(
+expect_true(
   abs(d_seas$rmd_hi - want_hi) < 1e-12 && abs(d_seas$rmd_lo - want_lo) < 1e-12,
-  sprintf(
+  info = sprintf(
     "RMDs are the equal-weight onset-month means (hi %.4f, lo %.4f)",
     want_hi,
     want_lo
   )
 )
-expect(
+expect_true(
   abs(d_seas$ratio - want_hi / want_lo) < 1e-12,
-  "ratio is taken on the averaged RMDs"
+  info = "ratio is taken on the averaged RMDs"
 )
-expect(
+expect_true(
   n_warn == 1L,
-  sprintf(
+  info = sprintf(
     "one restricted-mean warning, not one per onset month (got %d)",
     n_warn
   )
 )
 
-tot_pass <- PASS + .passes
-tot_fail <- FAIL + .fails
-cat(sprintf("\n%d pass, %d fail\n", tot_pass, tot_fail))
-if (tot_fail > 0) {
-  quit(status = 1)
-}
+test_done()

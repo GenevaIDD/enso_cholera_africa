@@ -19,8 +19,6 @@ source("analysis/utils/provenance.R")
 source("analysis/tests/helpers.R")
 source("analysis/tests/helpers_parse.R")
 
-PASS <- 0L
-FAIL <- 0L
 errmsg <- function(expr) {
   tryCatch(
     {
@@ -100,18 +98,18 @@ legacy <- list(
   list(baseline = "1990_2019")
 )
 for (o in legacy) {
-  expect(
+  expect_true(
     identical(
       .occ_panel_variant_token(o),
       paste0(.episode_key_path_token(o), old_nz_token(o))
     ),
-    sprintf(
+    info = sprintf(
       "legacy spec %s: token == pre-P1 '_ep-gs' + '_nz' composition",
       deparse(o$episodes, width.cutoff = 500L)
     )
   )
 }
-expect(
+expect_true(
   identical(
     .occ_panel_variant_token(ep(
       key = "gid_season",
@@ -123,9 +121,9 @@ expect(
     )),
     "_ep-gs_nz60-r2_ae_a1c"
   ),
-  "headline token _ep-gs_nz60-r2_ae_a1c (fixed order)"
+  info = "headline token _ep-gs_nz60-r2_ae_a1c (fixed order)"
 )
-expect(
+expect_true(
   identical(
     .occ_panel_variant_token(ep(
       key = "gid_season",
@@ -134,9 +132,9 @@ expect(
     )),
     "_ep-gs_nz-r2"
   ),
-  "threshold 0 + rule -> _nz-r2"
+  info = "threshold 0 + rule -> _nz-r2"
 )
-expect(
+expect_true(
   identical(
     .occ_panel_variant_token(ep(
       key = "gid_season",
@@ -144,9 +142,9 @@ expect(
     )),
     "_ep-gs_ae"
   ),
-  "at_risk_start alone -> _ep-gs_ae"
+  info = "at_risk_start alone -> _ep-gs_ae"
 )
-expect(
+expect_true(
   identical(
     .occ_panel_variant_token(ep(
       key = "gid_season",
@@ -156,9 +154,9 @@ expect(
     )),
     "_ep-gs_nz60"
   ),
-  "rule 'legacy' normalises to '' (no token)"
+  info = "rule 'legacy' normalises to '' (no token)"
 )
-expect(
+expect_true(
   identical(
     as.character(make_surv_dat_file(ep(
       key = "gid_season",
@@ -167,9 +165,9 @@ expect(
     ))),
     "generated_data/outbreaks_survival_data_base-1990_2019_ep-gs_nz60.rds"
   ),
-  "make_surv_dat_file: the _nz60 panel name (no rule tokens) is unchanged"
+  info = "make_surv_dat_file: the _nz60 panel name (no rule tokens) is unchanged"
 )
-expect(
+expect_true(
   identical(
     as.character(make_surv_dat_file(ep(
       key = "gid_season",
@@ -181,45 +179,45 @@ expect(
     ))),
     "generated_data/outbreaks_survival_data_base-1990_2019_ep-gs_nz60-r2_ae_a1c.rds"
   ),
-  "make_surv_dat_file: the headline panel name"
+  info = "make_surv_dat_file: the headline panel name"
 )
 
 # validation
-expect(
+expect_true(
   grepl(
     "requires episodes.national_zero_fill",
     errmsg(occ_panel_spec_of(
       ep(key = "gid_season", national_zero_rule = "r2")
     ))
   ),
-  "rule without the fill is refused"
+  info = "rule without the fill is refused"
 )
-expect(
+expect_true(
   grepl(
     "requires episodes.key = 'gid_season'",
     errmsg(occ_panel_spec_of(
       ep(key = "lp_season", at_risk_start = "after_episode")
     ))
   ),
-  "at_risk_start needs gid_season"
+  info = "at_risk_start needs gid_season"
 )
-expect(
+expect_true(
   grepl(
     "requires episodes.key = 'gid_season'",
     errmsg(occ_panel_spec_of(
       ep(key = "lp_season", adm1_overlap = "censor_orphan")
     ))
   ),
-  "adm1_overlap needs gid_season"
+  info = "adm1_overlap needs gid_season"
 )
-expect(
+expect_true(
   grepl(
     "is not one of",
     errmsg(occ_panel_spec_of(ep(key = "gid_season", at_risk_start = "x")))
   ),
-  "unknown at_risk_start refused"
+  info = "unknown at_risk_start refused"
 )
-expect(
+expect_true(
   grepl(
     "lowercase name",
     errmsg(occ_panel_spec_of(
@@ -230,9 +228,9 @@ expect(
       )
     ))
   ),
-  "malformed rule name refused"
+  info = "malformed rule name refused"
 )
-expect(
+expect_true(
   identical(
     errmsg(occ_panel_spec_of(ep(key = "lp_season", national_zero_fill = TRUE))),
     errmsg(national_zero_fill_of(ep(
@@ -240,7 +238,7 @@ expect(
       national_zero_fill = TRUE
     )))
   ),
-  "fill-without-gid_season message unchanged"
+  info = "fill-without-gid_season message unchanged"
 )
 
 # every config in the repo: the survival-panel name is the frozen code's name
@@ -286,9 +284,9 @@ for (f in cfgs) {
     }
   }
 }
-expect(
+expect_true(
   length(n_bad) == 0L && n_ok > 0L,
-  sprintf(
+  info = sprintf(
     "every episodes / deploy.episodes block in analysis/configs (%d) keeps its token%s",
     n_ok,
     if (length(n_bad)) {
@@ -364,44 +362,44 @@ for (nm in names(specs)) {
   } else {
     names(toks) == nm
   }
-  expect(
+  expect_true(
     identical(m, want),
-    sprintf("spec %-11s matches exactly its own files", nm)
+    info = sprintf("spec %-11s matches exactly its own files", nm)
   )
-  expect(
+  expect_true(
     identical(.occ_panel_variant_token(specs[[nm]]), toks[[nm]]) ||
       nm == "none",
-    sprintf("spec %-11s token == '%s'", nm, toks[[nm]])
+    info = sprintf("spec %-11s token == '%s'", nm, toks[[nm]])
   )
 }
 # the bug the old matcher had (documented, then refused by the wrapper)
-expect(
+expect_true(
   old_file_match(paste0(stem, "_ep-gs_nz60_ae_a1c.rds"), TRUE, 60L),
-  "pre-P1 matcher: a _nz60 lookup matched _nz60_ae_a1c (the bug)"
+  info = "pre-P1 matcher: a _nz60 lookup matched _nz60_ae_a1c (the bug)"
 )
-expect(
+expect_true(
   old_file_match(paste0(stem, "_ep-gs_nz60-r2.rds"), FALSE),
-  "pre-P1 matcher: a no-fill lookup matched _nz60-r2 (the bug)"
+  info = "pre-P1 matcher: a no-fill lookup matched _nz60-r2 (the bug)"
 )
-expect(
+expect_true(
   !.national_zero_fill_file_match(
     paste0(stem, "_ep-gs_nz60_ae_a1c.rds"),
     TRUE,
     60L
   ),
-  "wrapper: _nz60 does NOT match _nz60_ae_a1c"
+  info = "wrapper: _nz60 does NOT match _nz60_ae_a1c"
 )
-expect(
+expect_true(
   !.national_zero_fill_file_match(
     paste0(stem, "_ep-gs_nz60-r2.rds"),
     TRUE,
     60L
   ),
-  "wrapper: _nz60 does NOT match _nz60-r2"
+  info = "wrapper: _nz60 does NOT match _nz60-r2"
 )
-expect(
+expect_true(
   !.national_zero_fill_file_match(paste0(stem, "_ep-gs_nz60-r2.rds"), FALSE),
-  "wrapper: no-fill does NOT match _nz60-r2"
+  info = "wrapper: no-fill does NOT match _nz60-r2"
 )
 # legacy filenames (no rule / _ae / _a1c token): wrapper == frozen old matcher
 legacy_files <- c(
@@ -421,19 +419,19 @@ for (a in list(
   list(TRUE, 60L),
   list(TRUE, 50L)
 )) {
-  expect(
+  expect_true(
     identical(
       .national_zero_fill_file_match(legacy_files, a[[1]], a[[2]]),
       old_file_match(legacy_files, a[[1]], a[[2]])
     ),
-    sprintf(
+    info = sprintf(
       "legacy filenames: wrapper == pre-P1 matcher (fill=%s, thr=%d)",
       a[[1]],
       a[[2]]
     )
   )
 }
-expect(
+expect_true(
   identical(
     .occ_panel_variant_file_match(
       files,
@@ -445,7 +443,7 @@ expect(
     ),
     .occ_panel_variant_file_match(files, specs$nz60)
   ),
-  "matcher accepts an opt list as well as a spec"
+  info = "matcher accepts an opt list as well as a spec"
 )
 
 # ---- [3] .episodes_block() -----------------------------------------------------
@@ -454,7 +452,7 @@ for (s in list(specs$none, specs$gs, specs$nz, specs$nz60)) {
   nzf <- s$national_zero_fill
   nzt <- s$national_zero_threshold
   ek <- s$key
-  expect(
+  expect_true(
     identical(
       .episodes_block(s),
       c(
@@ -463,12 +461,12 @@ for (s in list(specs$none, specs$gs, specs$nz, specs$nz60)) {
         if (nzt > 0L) list(national_zero_threshold = nzt)
       )
     ),
-    sprintf(
+    info = sprintf(
       "%s: default block == provenance/hindcast hand-built list",
       .occ_panel_variant_token(s)
     )
   )
-  expect(
+  expect_true(
     identical(
       .episodes_block(s, always = "national_zero_fill"),
       c(
@@ -476,12 +474,12 @@ for (s in list(specs$none, specs$gs, specs$nz, specs$nz60)) {
         if (nzt > 0L) list(national_zero_threshold = nzt)
       )
     ),
-    sprintf(
+    info = sprintf(
       "%s: always=fill block == deploy_core hand-built list",
       .occ_panel_variant_token(s)
     )
   )
-  expect(
+  expect_true(
     identical(
       .episodes_block(
         s,
@@ -489,13 +487,13 @@ for (s in list(specs$none, specs$gs, specs$nz, specs$nz60)) {
       ),
       list(key = ek, national_zero_fill = nzf, national_zero_threshold = nzt)
     ),
-    sprintf(
+    info = sprintf(
       "%s: always=fill,threshold block == the full triple",
       .occ_panel_variant_token(s)
     )
   )
 }
-expect(
+expect_true(
   identical(
     .episodes_block(specs$nz60r2aea1c),
     list(
@@ -507,14 +505,14 @@ expect(
       adm1_overlap = "censor_orphan"
     )
   ),
-  "non-default fields are written"
+  info = "non-default fields are written"
 )
-expect(
+expect_true(
   identical(
     occ_panel_spec_of(list(episodes = .episodes_block(specs$nz60r2aea1c))),
     specs$nz60r2aea1c
   ),
-  "block -> spec round trip"
+  info = "block -> spec round trip"
 )
 
 # ---- [4] assert_occ_panel_variant() ------------------------------------------------
@@ -532,15 +530,15 @@ o60 <- ep(
   national_zero_fill = TRUE,
   national_zero_threshold = 60L
 )
-expect(
+expect_true(
   identical(errmsg(assert_occ_panel_variant(o60, p)), ""),
-  "a stamp without the new fields reads as the defaults"
+  info = "a stamp without the new fields reads as the defaults"
 )
-expect(
+expect_true(
   identical(errmsg(assert_national_zero_fill(o60, p)), ""),
-  "assert_national_zero_fill wrapper passes"
+  info = "assert_national_zero_fill wrapper passes"
 )
-expect(
+expect_true(
   grepl(
     "national_zero_rule = 'r2'",
     errmsg(assert_occ_panel_variant(
@@ -553,9 +551,9 @@ expect(
       p
     ))
   ),
-  "rule asked, stamp has none -> refused"
+  info = "rule asked, stamp has none -> refused"
 )
-expect(
+expect_true(
   grepl(
     "at_risk_start = 'after_episode'",
     errmsg(assert_occ_panel_variant(
@@ -568,7 +566,7 @@ expect(
       p
     ))
   ),
-  "at_risk_start asked, stamp default -> refused"
+  info = "at_risk_start asked, stamp default -> refused"
 )
 persist_prep_policy_stamp(
   p,
@@ -580,7 +578,7 @@ persist_prep_policy_stamp(
     adm1_overlap = "censor_orphan"
   )
 )
-expect(
+expect_true(
   identical(
     errmsg(assert_occ_panel_variant(
       ep(
@@ -595,9 +593,9 @@ expect(
     )),
     ""
   ),
-  "matching headline stamp passes"
+  info = "matching headline stamp passes"
 )
-expect(
+expect_true(
   grepl(
     "adm1_overlap = 'drop'",
     errmsg(assert_occ_panel_variant(
@@ -611,9 +609,9 @@ expect(
       p
     ))
   ),
-  "default asked, stamp censor_orphan -> refused"
+  info = "default asked, stamp censor_orphan -> refused"
 )
-expect(
+expect_true(
   grepl(
     "national_zero_threshold = 0",
     errmsg(assert_occ_panel_variant(
@@ -621,7 +619,7 @@ expect(
       p
     ))
   ),
-  "threshold message unchanged"
+  info = "threshold message unchanged"
 )
 
 # ---- [5] apply_episode_key_to_sim_config(): byte-identical at the defaults ----------
@@ -650,9 +648,9 @@ for (tp in tpls) {
     }
     new <- apply_episode_key_to_sim_config(tp, k)
     old <- old_apply(tp, k)
-    expect(
+    expect_true(
       identical(yaml::as.yaml(new), yaml::as.yaml(old)),
-      sprintf(
+      info = sprintf(
         "template %s, key '%s': YAML identical to pre-P1",
         deparse(tp$episodes),
         k
@@ -663,7 +661,7 @@ for (tp in tpls) {
         tp$episodes %||% list(),
         list(key = k)
       ))
-      expect(
+      expect_true(
         identical(
           yaml::as.yaml(apply_episode_key_to_sim_config(tp, k, occ_panel = sp)),
           yaml::as.yaml(old_apply(
@@ -673,7 +671,7 @@ for (tp in tpls) {
             national_zero_threshold = sp$national_zero_threshold
           ))
         ),
-        sprintf(
+        info = sprintf(
           "template %s: occ_panel at its own values == pre-P1 pair",
           deparse(tp$episodes)
         )
@@ -687,18 +685,18 @@ cfg19 <- apply_episode_key_to_sim_config(
   "gid_season",
   occ_panel = sp19
 )
-expect(
+expect_true(
   identical(cfg19$episodes, .episodes_block(sp19)),
-  "headline spec written into a config"
+  info = "headline spec written into a config"
 )
-expect(
+expect_true(
   identical(
     apply_episode_key_to_sim_config(cfg19, "gid_season")$episodes,
     cfg19$episodes
   ),
-  "template's own item 11/12 fields kept when no occ_panel is given"
+  info = "template's own item 11/12 fields kept when no occ_panel is given"
 )
-expect(
+expect_true(
   grepl(
     "national_zero_rule",
     errmsg(apply_episode_key_to_sim_config(
@@ -707,7 +705,7 @@ expect(
       occ_panel = specs$nz60
     ))
   ),
-  "template rule vs deploy default -> refused"
+  info = "template rule vs deploy default -> refused"
 )
 
 cat("\n[6] 03 overwrite guard (tier-2 P6)\n")
@@ -720,17 +718,17 @@ st1 <- list(
   n_rows_out = 10L,
   stamped_at = "2026-10-01T00:00:00"
 )
-expect(
+expect_true(
   identical(errmsg(assert_prep_stamp_overwrite(pp, st1)), ""),
-  "no existing panel: nothing to guard"
+  info = "no existing panel: nothing to guard"
 )
 saveRDS(1, pp)
-expect(
+expect_true(
   grepl("no stamp", errmsg(assert_prep_stamp_overwrite(pp, st1))),
-  "an existing panel without a stamp is refused"
+  info = "an existing panel without a stamp is refused"
 )
 persist_prep_policy_stamp(pp, st1)
-expect(
+expect_true(
   identical(
     errmsg(assert_prep_stamp_overwrite(
       pp,
@@ -738,17 +736,17 @@ expect(
     )),
     ""
   ),
-  "same stamp but stamped_at: rebuilding is allowed"
+  info = "same stamp but stamped_at: rebuilding is allowed"
 )
 st2 <- c(st1, list(contagion_coverage_report = TRUE))
-expect(
+expect_true(
   grepl(
     "contagion_coverage_report",
     errmsg(assert_prep_stamp_overwrite(pp, st2))
   ),
-  "a columns-only change (new stamp field) is refused, naming the field"
+  info = "a columns-only change (new stamp field) is refused, naming the field"
 )
-expect(
+expect_true(
   grepl(
     "n_rows_out",
     errmsg(assert_prep_stamp_overwrite(
@@ -756,14 +754,14 @@ expect(
       modifyList(st1, list(n_rows_out = 11L))
     ))
   ),
-  "a changed field is refused"
+  info = "a changed field is refused"
 )
-expect(
+expect_true(
   identical(
     suppressMessages(assert_prep_stamp_overwrite(pp, st2, force = TRUE)),
     "contagion_coverage_report"
   ),
-  "--force overrides (and reports the fields)"
+  info = "--force overrides (and reports the fields)"
 )
 src03 <- joined_source("analysis/03_prepare_occ.R")
 i_guard <- grep("^assert_prep_stamp_overwrite\\(SURV_DAT_PATH", src03)
@@ -771,9 +769,9 @@ i_first_write <- min(grep(
   "^saveRDS\\(surv_dat_all|write\\.csv\\(|^persist_prep_policy_stamp\\(SURV_DAT_PATH",
   src03
 ))
-expect(
+expect_true(
   length(i_guard) == 1L && i_guard < i_first_write,
-  "03 runs the guard before writing the panel, any sidecar or the stamp"
+  info = "03 runs the guard before writing the panel, any sidecar or the stamp"
 )
 unlink(td7, recursive = TRUE)
 
@@ -781,20 +779,20 @@ cat("\n[7] spec defaults == get_default_options()$episodes\n")
 source("analysis/utils/config.R")
 gdo <- get_default_options()
 for (f in names(.OCC_PANEL_SPEC_DEFAULTS)) {
-  expect(
+  expect_true(
     identical(gdo$episodes[[f]], .OCC_PANEL_SPEC_DEFAULTS[[f]]),
-    sprintf(
+    info = sprintf(
       "episodes.%s default: paths.R == config.R (%s)",
       f,
       format(.OCC_PANEL_SPEC_DEFAULTS[[f]])
     )
   )
 }
-expect(
+expect_true(
   identical(occ_panel_spec_of(gdo), .occ_panel_spec(gdo$episodes$key)),
-  "the resolved default opt gives the default spec"
+  info = "the resolved default opt gives the default spec"
 )
-expect(
+expect_true(
   identical(
     gdo$results$inputs[c(
       "episode_national_zero_rule",
@@ -807,14 +805,11 @@ expect(
       episode_adm1_overlap = "drop"
     )
   ),
-  "results.inputs.episode_{national_zero_rule, at_risk_start, adm1_overlap} defaults"
+  info = "results.inputs.episode_{national_zero_rule, at_risk_start, adm1_overlap} defaults"
 )
-expect(
+expect_true(
   identical(gdo$occurrence$ttlo_no_prior_level, FALSE),
-  "occurrence.ttlo_no_prior_level default FALSE"
+  info = "occurrence.ttlo_no_prior_level default FALSE"
 )
 
-cat(sprintf("\n[test_occ_panel_spec] %d passed, %d failed\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

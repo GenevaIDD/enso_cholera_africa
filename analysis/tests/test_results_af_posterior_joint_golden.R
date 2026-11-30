@@ -31,8 +31,6 @@ source("analysis/utils/gid.R")
 source("analysis/utils/population.R")
 source("analysis/utils/results_derive.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 GOLDEN_PATH <- "analysis/tests/golden/af_posterior_joint_golden.rds"
 cat(
@@ -255,7 +253,7 @@ cur <- list(
 if (cli$capture) {
   saveRDS(cur, GOLDEN_PATH)
   cat("captured", GOLDEN_PATH, "\n")
-  quit(status = 0L)
+  test_skip(paste("golden captured:", GOLDEN_PATH))
 }
 gold <- readRDS(GOLDEN_PATH)
 
@@ -274,13 +272,13 @@ for (k in c("af_split", "af_shared")) {
     g <- gold[[k]][[tb]]
     n <- cur[[k]][[tb]]
     keep <- setdiff(names(g), "n_mc")
-    expect(
+    expect_true(
       isTRUE(all.equal(
         non_africa(n, keep),
         non_africa(g, keep),
         tolerance = 0
       )),
-      sprintf(
+      info = sprintf(
         "%s$%s: region and country rows identical to the golden (legacy settings)",
         k,
         tb
@@ -290,34 +288,37 @@ for (k in c("af_split", "af_shared")) {
 }
 ga <- non_africa(gold$ax$adm1, names(gold$ax$adm1))
 na <- non_africa(cur$ax$adm1, names(gold$ax$adm1))
-expect(
+expect_true(
   isTRUE(all.equal(na, ga, tolerance = 0)),
-  "ax$adm1: per-ADM1 table identical to the golden (legacy settings)"
+  info = "ax$adm1: per-ADM1 table identical to the golden (legacy settings)"
 )
 gx <- non_africa(gold$ax$exposure, names(gold$ax$exposure))
 nx <- non_africa(cur$ax$exposure, names(gold$ax$exposure))
-expect(
+expect_true(
   nrow(gx) == nrow(nx) &&
     isTRUE(all.equal(nx$pop_point, gx$pop_point, tolerance = 0)) &&
     isTRUE(all.equal(nx$n_adm1_point, gx$n_adm1_point, tolerance = 0)),
-  "ax$exposure: region / country point populations identical to the golden"
+  info = "ax$exposure: region / country point populations identical to the golden"
 )
-expect(identical(cur$ax$n_min, gold$ax$n_min), "ax: n_min unchanged")
+expect_true(
+  identical(cur$ax$n_min, gold$ax$n_min),
+  info = "ax: n_min unchanged"
+)
 
 # The legacy path ("independent", "group", Inf) is the old code kept side by
 # side: every output, Africa included, must equal the golden exactly.
 for (k in c("af_split", "af_shared")) {
-  expect(
+  expect_true(
     identical(cur[[k]], gold[[k]]),
-    sprintf("%s: legacy path identical to the golden, Africa included", k)
+    info = sprintf(
+      "%s: legacy path identical to the golden, Africa included",
+      k
+    )
   )
 }
-expect(
+expect_true(
   identical(cur$ax, gold$ax),
-  "ax: legacy path identical to the golden, Africa included"
+  info = "ax: legacy path identical to the golden, Africa included"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

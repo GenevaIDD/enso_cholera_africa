@@ -43,9 +43,9 @@ if (args$quick) {
 }
 cases <- strsplit(args$cases, ",")[[1]]
 
+source("analysis/tests/helpers.R")
 if (inherits(try(cmdstanr::cmdstan_version(), silent = TRUE), "try-error")) {
-  message("SKIP test_kl_synthetic_recovery: CmdStan not available")
-  quit(status = 0)
+  test_skip("test_kl_synthetic_recovery: CmdStan not available")
 }
 
 for (m in c(
@@ -60,11 +60,8 @@ for (m in c(
 )) {
   source(sprintf("analysis/utils/%s.R", m))
 }
-source("analysis/tests/helpers.R")
 source("analysis/tests/helpers_synth.R")
 
-PASS <- 0L
-FAIL <- 0L
 report_dir <- "generated_data/test_reports"
 dir.create(report_dir, recursive = TRUE, showWarnings = FALSE)
 con <- file(file.path(report_dir, "kl_synthetic_recovery.md"), "w")
@@ -158,15 +155,18 @@ if ("A" %in% cases) {
     pk$q97.5,
     s$params$mean[s$params$par == "ksd"]
   ))
-  expect(pk$q2.5 <= 3 && pk$q97.5 >= 3, "A: 95% CrI of kmu covers the truth")
-  expect(
+  expect_true(
+    pk$q2.5 <= 3 && pk$q97.5 >= 3,
+    info = "A: 95% CrI of kmu covers the truth"
+  )
+  expect_true(
     abs(pk$mean - 3) <= 1.5,
-    "A: kmu posterior mean within 1.5 lags of the truth"
+    info = "A: kmu posterior mean within 1.5 lags of the truth"
   )
   beta_hat <- s$params$mean[grepl("^kb", s$params$par)]
-  expect(
+  expect_true(
     erf_sign(beta_hat, fr$m$meta) == 1,
-    "A: exposure-response slope sign recovered (+)"
+    info = "A: exposure-response slope sign recovered (+)"
   )
 }
 
@@ -201,7 +201,10 @@ check_partition <- function(tag, fr, truth_z, min_ari = 0.9) {
     paste(part$iso3, part$group, sep = "=", collapse = " "),
     ari
   ))
-  expect(ari >= min_ari, sprintf("%s: MAP partition ARI >= %.1f", tag, min_ari))
+  expect_true(
+    ari >= min_ari,
+    info = sprintf("%s: MAP partition ARI >= %.1f", tag, min_ari)
+  )
   ag <- kl_chain_agreement(fit)
   if (nrow(ag)) {
     rep_line(sprintf(
@@ -209,9 +212,9 @@ check_partition <- function(tag, fr, truth_z, min_ari = 0.9) {
       tag,
       max(ag$max_abs_diff)
     ))
-    expect(
+    expect_true(
       max(ag$max_abs_diff) < 0.25,
-      sprintf("%s: chains agree on co-membership", tag)
+      info = sprintf("%s: chains agree on co-membership", tag)
     )
   }
   part
@@ -240,18 +243,18 @@ if ("B" %in% cases) {
     rh_k[1],
     rh_k[2]
   ))
-  expect(
+  expect_true(
     all(abs(kmu - c(-3, 8)) <= 2),
-    "B: class kmu within 2 lags of the truth (ordered)"
+    info = "B: class kmu within 2 lags of the truth (ordered)"
   )
   for (k in 1:2) {
     b <- colMeans(dm[,
       sprintf("kbeta[%d,%d]", 1:fr$m$meta$df, k),
       drop = FALSE
     ])
-    expect(
+    expect_true(
       erf_sign(b, fr$m$meta) == c(1, -1)[k],
-      sprintf("B: class %d ERF sign recovered", k)
+      info = sprintf("B: class %d ERF sign recovered", k)
     )
   }
   resp <- kl_responsibilities(fit)
@@ -259,11 +262,11 @@ if ("B" %in% cases) {
     resp$class == z2[match(resp$country, sprintf("C%02d", 1:8))]
   ]
   rep_line(sprintf("B: mean true-class responsibility %.3f", mean(truth_resp)))
-  expect(
+  expect_true(
     mean(truth_resp) > 0.8,
-    "B: mean responsibility of the true class > 0.8"
+    info = "B: mean responsibility of the true class > 0.8"
   )
-  expect(max(rh_k) < 1.1, "B: rhat(kmu) < 1.1")
+  expect_true(max(rh_k) < 1.1, info = "B: rhat(kmu) < 1.1")
 }
 
 # C  K = 2 + prior partition wrong for two countries, kappa estimated
@@ -304,11 +307,11 @@ if ("C" %in% cases) {
     quantile(kap, .025),
     quantile(kap, .975)
   ))
-  expect(all(is.finite(kap)), "C: kappa posterior finite")
+  expect_true(all(is.finite(kap)), info = "C: kappa posterior finite")
   part <- kl_map_partition(fr$fit, "argmax")
-  expect(
+  expect_true(
     all(part$group[part$iso3 %in% c("C01", "C02", "C03", "C04")] == "grp_a"),
-    "C: C04 overturned to the data's class (labels anchored by the prior)"
+    info = "C: C04 overturned to the data's class (labels anchored by the prior)"
   )
 }
 
@@ -375,9 +378,9 @@ if ("D" %in% cases) {
         collapse = " "
       )
     ))
-    expect(
+    expect_true(
       length(unique(nb_lab)) == 1L,
-      sprintf("%s: C02's neighbours share a class", tag)
+      info = sprintf("%s: C02's neighbours share a class", tag)
     )
     r_nb <- resp$mean[resp$country == "C02" & resp$label == nb_lab[1]]
     d_r_nb[[sp_prior]] <- r_nb
@@ -387,17 +390,17 @@ if ("D" %in% cases) {
     # the neighbours' field values are weakly informed, so DAGAR's pull is too weak
     # to test. Its numbers are reported, not asserted.
     if (sp_prior == "icar") {
-      expect(
+      expect_true(
         r_nb > 0.5,
-        sprintf(
+        info = sprintf(
           "%s: C02 follows its neighbours' class (responsibility > 0.5)",
           tag
         )
       )
       if (!is.null(d_r_nb$none)) {
-        expect(
+        expect_true(
           r_nb > d_r_nb$none,
-          sprintf(
+          info = sprintf(
             "%s: the field raises C02's neighbour-class responsibility vs no field (%.2f > %.2f)",
             tag,
             r_nb,
@@ -414,9 +417,9 @@ if ("D" %in% cases) {
       sum(dg$num_max_treedepth),
       sum(dg$num_divergent)
     ))
-    expect(
+    expect_true(
       sum(dg$num_max_treedepth) < 0.05 * args$chains * args$sampling,
-      sprintf("%s: < 5%% of transitions at max treedepth", tag)
+      info = sprintf("%s: < 5%% of transitions at max treedepth", tag)
     )
     gl <- summarise_kl_latent(fr$fit, fr$m$meta)$global
     rep_line(paste(
@@ -485,10 +488,10 @@ if ("E" %in% cases) {
     paste(part$iso3, part$group, sep = "=", collapse = " "),
     ari
   ))
-  expect(ari >= 0.9, "E: MAP partition ARI >= 0.9")
-  expect(
+  expect_true(ari >= 0.9, info = "E: MAP partition ARI >= 0.9")
+  expect_true(
     identical(fit$class_labels, c("grp_fall", "grp_rise")),
-    "E: rank-identified classes named from the registry majority (falling = grp_fall)"
+    info = "E: rank-identified classes named from the registry majority (falling = grp_fall)"
   )
   dm <- posterior::as_draws_matrix(fit$draws)
   for (k in 1:2) {
@@ -496,16 +499,16 @@ if ("E" %in% cases) {
       sprintf("kbeta[%d,%d]", 1:fr$m$meta$df, k),
       drop = FALSE
     ])
-    expect(
+    expect_true(
       erf_sign(b, fr$m$meta) == c(-1, 1)[k],
-      sprintf("E: class %d ERF sign recovered (%s)", k, c("-", "+")[k])
+      info = sprintf("E: class %d ERF sign recovered (%s)", k, c("-", "+")[k])
     )
   }
   kmu <- colMeans(dm[, c("kmu[1]", "kmu[2]")])
   rep_line(sprintf("E: kmu means %.2f, %.2f (truth 2, 2)", kmu[1], kmu[2]))
-  expect(
+  expect_true(
     all(abs(kmu - 2) <= 2),
-    "E: both kernel centres within 2 lags of the truth"
+    info = "E: both kernel centres within 2 lags of the truth"
   )
   ch_kmu <- sapply(split(seq_len(nrow(dm)), fit$draws$.chain), function(r) {
     colMeans(dm[r, c("kc[1]", "kc[2]"), drop = FALSE])
@@ -519,9 +522,9 @@ if ("E" %in% cases) {
     "E: chain co-membership max |diff| %.3f",
     max(ag$max_abs_diff)
   ))
-  expect(
+  expect_true(
     max(ag$max_abs_diff) < 0.25,
-    "E: chains agree on co-membership (no label swap)"
+    info = "E: chains agree on co-membership (no label swap)"
   )
   rh <- max(vapply(
     c("kc[1]", "kc[2]", "kmu[1]", "kmu[2]"),
@@ -531,7 +534,7 @@ if ("E" %in% cases) {
     numeric(1)
   ))
   rep_line(sprintf("E: max rhat (kc, kmu) %.3f", rh))
-  expect(rh < 1.1, "E: rhat(kc, kmu) < 1.1")
+  expect_true(rh < 1.1, info = "E: rhat(kc, kmu) < 1.1")
 }
 
 # F  kernel.form dlnm + group horseshoe: one class with a short effect window,
@@ -570,16 +573,16 @@ dlnm_checks <- function(tag, fr, z_true) {
       collapse = " "
     )
   ))
-  expect(ari >= 0.9, sprintf("%s: MAP partition ARI >= 0.9", tag))
+  expect_true(ari >= 0.9, info = sprintf("%s: MAP partition ARI >= 0.9", tag))
   ag <- kl_chain_agreement(fit)
   rep_line(sprintf(
     "%s: chain co-membership max |diff| %.3f",
     tag,
     max(ag$max_abs_diff)
   ))
-  expect(
+  expect_true(
     max(ag$max_abs_diff) < 0.25,
-    sprintf("%s: chains agree on co-membership", tag)
+    info = sprintf("%s: chains agree on co-membership", tag)
   )
   rh <- max(vapply(
     c("kcon[1]", "kcon[2]"),
@@ -596,7 +599,7 @@ dlnm_checks <- function(tag, fr, z_true) {
     sum(dg$num_divergent),
     sum(dg$num_max_treedepth)
   ))
-  expect(rh < 1.1, sprintf("%s: rhat(kcon) < 1.1", tag))
+  expect_true(rh < 1.1, info = sprintf("%s: rhat(kcon) < 1.1", tag))
   summarise_kl_latent(fit, fr$m$meta)$classes
 }
 if ("F" %in% cases) {
@@ -628,9 +631,9 @@ if ("F" %in% cases) {
     pr[[2]]$q2.5[1],
     pr[[2]]$q97.5[1]
   ))
-  expect(
+  expect_true(
     pr[[1]]$q2.5[1] <= 0 && pr[[1]]$q97.5[1] >= 0,
-    "F: null class contrast covers 0"
+    info = "F: null class contrast covers 0"
   )
   lr <- sc[[2]]$lagresp
   peak <- pr[[2]]$mean[pr[[2]]$par == "peak_lag"]
@@ -644,17 +647,17 @@ if ("F" %in% cases) {
     100 * cover0,
     pr[[2]]$mean[pr[[2]]$par == "width_ipr"]
   ))
-  expect(
+  expect_true(
     peak >= 2 && peak <= 4,
-    "F: signal-class lag-response peaks inside the true window (2-4)"
+    info = "F: signal-class lag-response peaks inside the true window (2-4)"
   )
-  expect(
+  expect_true(
     lr$q2.5[lr$lag == 3] > 0,
-    "F: lag-response credibly positive at the true centre (lag 3)"
+    info = "F: lag-response credibly positive at the true centre (lag 3)"
   )
-  expect(
+  expect_true(
     cover0 >= 0.8,
-    "F: >= 80% of lags far from the window have intervals covering 0 (sparsity)"
+    info = "F: >= 80% of lags far from the window have intervals covering 0 (sparsity)"
   )
 }
 if ("G" %in% cases) {
@@ -678,9 +681,9 @@ if ("G" %in% cases) {
       sprintf("kbeta[%d,%d]", 1:frG$m$meta$df, k),
       drop = FALSE
     ])
-    expect(
+    expect_true(
       erf_sign(b, frG$m$meta) == c(-1, 1)[k],
-      sprintf("G: class %d ERF sign recovered (%s)", k, c("-", "+")[k])
+      info = sprintf("G: class %d ERF sign recovered (%s)", k, c("-", "+")[k])
     )
   }
   pk <- vapply(
@@ -689,7 +692,10 @@ if ("G" %in% cases) {
     numeric(1)
   )
   rep_line(sprintf("G: peak lags %.1f, %.1f (truth 2, 2)", pk[1], pk[2]))
-  expect(all(abs(pk - 2) <= 2), "G: both peak lags within 2 of the truth")
+  expect_true(
+    all(abs(pk - 2) <= 2),
+    info = "G: both peak lags within 2 of the truth"
+  )
 }
 
 # H  kernel.form discrete (ordered centres, ties allowed, summed out; default
@@ -717,16 +723,16 @@ disc_checks <- function(tag, fr, z_true, mu_true, signs) {
       collapse = " "
     )
   ))
-  expect(ari >= 0.9, sprintf("%s: MAP partition ARI >= 0.9", tag))
+  expect_true(ari >= 0.9, info = sprintf("%s: MAP partition ARI >= 0.9", tag))
   ag <- kl_chain_agreement(fit)
   rep_line(sprintf(
     "%s: chain co-membership max |diff| %.3f",
     tag,
     max(ag$max_abs_diff)
   ))
-  expect(
+  expect_true(
     max(ag$max_abs_diff) < 0.25,
-    sprintf("%s: chains agree on co-membership", tag)
+    info = sprintf("%s: chains agree on co-membership", tag)
   )
   sc <- summarise_kl_latent(fit, fr$m$meta)$classes
   dm <- posterior::as_draws_matrix(fit$draws)
@@ -747,25 +753,25 @@ disc_checks <- function(tag, fr, z_true, mu_true, signs) {
         collapse = " "
       )
     ))
-    expect(
+    expect_true(
       abs(lp$lag[which.max(lp$prob)] - mu_true[k]) <= 1,
-      sprintf(
+      info = sprintf(
         "%s: class %d most probable centre within 1 lag of the truth",
         tag,
         k
       )
     )
-    expect(
+    expect_true(
       near > 0.8,
-      sprintf("%s: class %d P(|centre - truth| <= 1) > 0.8", tag, k)
+      info = sprintf("%s: class %d P(|centre - truth| <= 1) > 0.8", tag, k)
     )
     b <- colMeans(dm[,
       sprintf("kbeta[%d,%d]", 1:fr$m$meta$df, k),
       drop = FALSE
     ])
-    expect(
+    expect_true(
       erf_sign(b, fr$m$meta) == signs[k],
-      sprintf(
+      info = sprintf(
         "%s: class %d ERF sign recovered (%s)",
         tag,
         k,
@@ -788,7 +794,7 @@ disc_checks <- function(tag, fr, z_true, mu_true, signs) {
     sum(dg$num_divergent),
     sum(dg$num_max_treedepth)
   ))
-  expect(rh < 1.1, sprintf("%s: rhat(kcon) < 1.1", tag))
+  expect_true(rh < 1.1, info = sprintf("%s: rhat(kcon) < 1.1", tag))
   invisible(sc)
 }
 if ("H" %in% cases) {
@@ -918,9 +924,9 @@ if ("J" %in% cases) {
       p$kcon[2],
       p$kcon[3]
     ))
-    expect(
+    expect_true(
       abs(md - truth[[p$group]]) <= 1,
-      sprintf("J: pilot %s lag mode within 1 of the truth", p$group)
+      info = sprintf("J: pilot %s lag mode within 1 of the truth", p$group)
     )
   }
   cand <- kl_pin_arrangements(res$pilots, "pilot", cover = 0.95)
@@ -928,9 +934,9 @@ if ("J" %in% cases) {
     "J: pilot candidate orders %s",
     paste(sprintf("%s (%.3f)", cand$arrangement, cand$prob), collapse = "; ")
   ))
-  expect(
+  expect_true(
     identical(cand$arrangement, "grp_a>grp_b"),
-    "J: pilots leave one candidate order, the true one"
+    info = "J: pilots leave one candidate order, the true one"
   )
   tab <- res$table
   for (i in seq_len(nrow(tab))) {
@@ -946,10 +952,13 @@ if ("J" %in% cases) {
     ))
   }
   ok <- tab$arrangement == "grp_a>grp_b"
-  expect(tab$weight[ok] >= 0.9, "J: true order gets stacking weight >= 0.9")
-  expect(
+  expect_true(
+    tab$weight[ok] >= 0.9,
+    info = "J: true order gets stacking weight >= 0.9"
+  )
+  expect_true(
     res$fits[[res$best]]$arrangement == "grp_a>grp_b",
-    "J: reported (best) run is the true order"
+    info = "J: reported (best) run is the true order"
   )
   for (i in seq_along(res$fits)) {
     f <- res$fits[[i]]
@@ -980,21 +989,19 @@ if ("J" %in% cases) {
     paste(part$iso3, part$group, sep = "=", collapse = " "),
     ari
   ))
-  expect(
+  expect_true(
     ari >= 0.9 &&
       all(
         part$group ==
           c("grp_a", "grp_b")[z2[match(part$iso3, sprintf("C%02d", 1:8))]]
       ),
-    "J: true-order run puts every country in its group's class"
+    info = "J: true-order run puts every country in its group's class"
   )
   disc_checks("J", frJ, z2, mu_true = c(-3, 8), signs = c(1, -1))
 }
 
-rep_line(sprintf("\n%d passed, %d failed", PASS, FAIL))
-if (FAIL > 0L) {
+rep_line(sprintf("\n%d passed, %d failed", .tt$pass, .tt$fail))
+if (.tt$fail > 0L) {
   message("SOFT-FAIL test_kl_synthetic_recovery")
-  quit(status = 1)
 }
-message("PASS  test_kl_synthetic_recovery")
-quit(status = 0)
+test_done()

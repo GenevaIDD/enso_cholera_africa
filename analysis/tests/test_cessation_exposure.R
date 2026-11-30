@@ -19,8 +19,6 @@ suppressPackageStartupMessages({
   library(tidyr)
 })
 source("analysis/utils/smoothing_core.R") # base, simulator_core, spatpomp_core{,_c}
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 err_of <- function(expr) {
   tryCatch(
@@ -183,13 +181,13 @@ for (feed in c("latent", "detected")) {
 if (CAPTURE) {
   saveRDS(cur, GOLDEN_PATH)
   cat("  golden written:", GOLDEN_PATH, "\n")
-  quit(status = 0L)
+  test_skip(paste("golden captured:", GOLDEN_PATH))
 }
 gold <- readRDS(GOLDEN_PATH)
 for (nm in names(gold)) {
-  expect(
+  expect_true(
     identical(cur[[nm]], gold[[nm]]),
-    sprintf("G1 %s identical to golden", nm)
+    info = sprintf("G1 %s identical to golden", nm)
   )
 }
 n_ceased_gold <- sum(gold$v1_latent$event_table$censored == 0L, na.rm = TRUE)
@@ -198,17 +196,20 @@ cat(sprintf(
   n_ceased_gold,
   R_REPS
 ))
-expect(n_ceased_gold >= 10L, "G2 the fixture has short, ceasing episodes")
+expect_true(
+  n_ceased_gold >= 10L,
+  info = "G2 the fixture has short, ceasing episodes"
+)
 if (HAS_KEY) {
   for (feed in c("latent", "detected")) {
     v <- run_v1(feed, "full")
-    expect(
+    expect_true(
       identical(
         list(monthly_summary = v$monthly_summary, event_table = v$event_table),
         gold[[paste0("v1_", feed)]]
       ) &&
         identical(run_c(feed, "full")$sims, gold[[paste0("C_", feed)]]),
-      sprintf("G3 explicit full == golden (%s)", feed)
+      info = sprintf("G3 explicit full == golden (%s)", feed)
     )
   }
 }
@@ -217,13 +218,13 @@ if (HAS_KEY) {
 # H: cessation_exposure_of() / check_cessation_exposure(),
 # .cessation_log_offset_adj().
 cat("\n## H: helpers\n")
-expect(
+expect_true(
   identical(cessation_exposure_of(NULL), "full") &&
     identical(cessation_exposure_of(list()), "full") &&
     identical(cessation_exposure_of(list(cessation_exposure = "half")), "half"),
-  "H1 cessation_exposure_of: default full, half accepted"
+  info = "H1 cessation_exposure_of: default full, half accepted"
 )
-expect(
+expect_true(
   all(vapply(
     list("Half", "", NA_character_, c("full", "half"), TRUE, 0.5),
     function(v) {
@@ -231,9 +232,9 @@ expect(
     },
     logical(1)
   )),
-  "H2 cessation_exposure_of refuses anything else"
+  info = "H2 cessation_exposure_of refuses anything else"
 )
-expect(
+expect_true(
   identical(
     .cessation_log_offset_adj(c(TRUE, FALSE, NA)),
     c(log(0.5), 0, NA_real_)
@@ -242,7 +243,7 @@ expect(
       .cessation_log_offset_adj(c(TRUE, FALSE), use_logoffset = FALSE),
       0
     ),
-  "H3 .cessation_log_offset_adj: log(1/2) on a ceased month, 0 otherwise / without log_offset"
+  info = "H3 .cessation_log_offset_adj: log(1/2) on a ceased month, 0 otherwise / without log_offset"
 )
 
 # ===========================================================================
@@ -275,9 +276,9 @@ for (feed in c("latent", "detected")) {
     },
     logical(1)
   ))
-  expect(
+  expect_true(
     same_traj,
-    sprintf(
+    info = sprintf(
       "C1 %s: Yout / active / mso identical under full and half (no new RNG draw)",
       feed
     )
@@ -301,28 +302,28 @@ for (feed in c("latent", "detected")) {
     n_ceased,
     n_active
   ))
-  expect(
+  expect_true(
     ratio_ok && n_ceased > 0L,
-    sprintf(
+    info = sprintf(
       "C2 %s: mu(half) = mu(full) / 2 on ceased unit-months, unchanged elsewhere, > 0 iff active",
       feed
     )
   )
   if (feed == "latent") {
-    expect(
+    expect_true(
       !grepl("av_act", src_of(cf$obj), fixed = TRUE) &&
         grepl("av_act", src_of(ch$obj), fixed = TRUE) &&
         identical(src_of(cf$obj), src_of(run_c(feed)$obj)),
-      "C3 emitted C: unchanged under full (== default), snapshot block only under half"
+      info = "C3 emitted C: unchanged under full (== default), snapshot block only under half"
     )
-    expect(
+    expect_true(
       is.null(attr(cf$obj, "cessation_exposure")) &&
         identical(attr(ch$obj, "cessation_exposure"), "half"),
-      "C4 object attribute only under half"
+      info = "C4 object attribute only under half"
     )
   }
 }
-expect(
+expect_true(
   !is.null(err_of(build_spatpomp_tu_c(
     frame_tu,
     panel_tu,
@@ -334,7 +335,7 @@ expect(
     measurement = "occurrence_duration_mon_NB",
     cessation_exposure = "quarter"
   ))),
-  "C5 an unknown value is refused by the C builder"
+  info = "C5 an unknown value is refused by the C builder"
 )
 
 # ===========================================================================
@@ -378,26 +379,26 @@ for (feed in c("latent", "detected")) {
     nrow(vh),
     sum(vh$ceased & vh$mso == 1L)
   ))
-  expect(
+  expect_true(
     !anyNA(vf$mso) && isTRUE(all.equal(vf$fac, want_f, tolerance = 1e-12)),
-    sprintf(
+    info = sprintf(
       "V1 %s full: exposure factor 1/2 at onset only (ceased months keep a full month)",
       feed
     )
   )
-  expect(
+  expect_true(
     !anyNA(vh$mso) &&
       sum(vh$ceased) > 0L &&
       isTRUE(all.equal(vh$fac, want_h, tolerance = 1e-12)),
-    sprintf(
+    info = sprintf(
       "V2 %s half: exposure factor 1/2 at onset x 1/2 on the ceased month",
       feed
     )
   )
 }
-expect(
+expect_true(
   !is.null(err_of(run_v1("latent", "quarter"))),
-  "V3 an unknown value is refused by simulate_one_tu"
+  info = "V3 an unknown value is refused by simulate_one_tu"
 )
 
 # ===========================================================================
@@ -437,13 +438,13 @@ p3 <- .make_filter_cache_path(
   "season",
   "half"
 )
-expect(
+expect_true(
   identical(p0, p1) &&
     identical(p2, sub("\\.qs$", "_cessexp-half.qs", p0)) &&
     identical(p3, sub("\\.qs$", "_onset-season_cessexp-half.qs", p0)),
-  "P1 filter cache path: `_cessexp-half` only under half"
+  info = "P1 filter cache path: `_cessexp-half` only under half"
 )
-expect(
+expect_true(
   is.null(
     smoothing_cache_identity(
       list(NP = 10L, N_REPS = 2L),
@@ -459,7 +460,7 @@ expect(
       )$cessation_exposure,
       "half"
     ),
-  "P2 smoothing meta.yml: cessation_exposure written only when not full"
+  info = "P2 smoothing meta.yml: cessation_exposure written only when not full"
 )
 cd <- tempfile("cex_cache_")
 dir.create(cd)
@@ -467,7 +468,7 @@ yaml::write_yaml(
   smoothing_cache_meta("transmission_unit"),
   smoothing_cache_meta_path(cd)
 )
-expect(
+expect_true(
   !is.null(err_of(check_smoothing_cache_meta(
     cd,
     c(
@@ -482,7 +483,7 @@ expect(
         list(cessation_exposure = "full")
       )
     ))),
-  "P3 a legacy (full) cache is refused by a half run, accepted by a full one"
+  info = "P3 a legacy (full) cache is refused by a half run, accepted by a full one"
 )
 
 # ===========================================================================
@@ -510,21 +511,18 @@ for (pp in c(
   cw <- setNames(rr$case_weighted, rr$mode)
   pd <- setNames(rr$person_days, rr$mode)
   if (grepl("_ep-gs", pp)) {
-    expect(
+    expect_true(
       abs(pd[["half"]] - 1) < abs(pd[["full"]] - 1) &&
         abs(cw[["half"]] - 1) < 0.02,
-      "R2 gid_season panel: half moves person-days towards 1, case-weighted stays within 0.02 of 1"
+      info = "R2 gid_season panel: half moves person-days towards 1, case-weighted stays within 0.02 of 1"
     )
   } else {
-    expect(
+    expect_true(
       abs(cw[["half"]] - 1) < abs(cw[["full"]] - 1) &&
         abs(pd[["half"]] - 1) < abs(pd[["full"]] - 1),
-      "R1 base panel: half moves the case-weighted mu ratio and person-days towards 1"
+      info = "R1 base panel: half moves the case-weighted mu ratio and person-days towards 1"
     )
   }
 }
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

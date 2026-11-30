@@ -44,8 +44,6 @@ source("analysis/utils.R")
 source("analysis/utils/simulator_core.R")
 source("analysis/utils/paths.R")
 source("analysis/utils/spatpomp_core_c.R") # also sources spatpomp_core.R
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 GOLDEN_PATH <- "analysis/tests/golden/spatpomp_builder_golden.rds"
@@ -124,23 +122,29 @@ for (nm in names(variants)) {
   ))
   out[[nm]] <- snapshot(o)
 }
-expect(length(out) >= 2L, sprintf("built %d builder variants", length(out)))
+expect_true(
+  length(out) >= 2L,
+  info = sprintf("built %d builder variants", length(out))
+)
 
 if (cli$capture) {
   saveRDS(out, GOLDEN_PATH)
   cat("  captured", length(out), "variants ->", GOLDEN_PATH, "\n")
 } else {
-  expect(file.exists(GOLDEN_PATH), paste("golden file exists:", GOLDEN_PATH))
+  expect_true(
+    file.exists(GOLDEN_PATH),
+    info = paste("golden file exists:", GOLDEN_PATH)
+  )
   if (file.exists(GOLDEN_PATH)) {
     gold <- readRDS(GOLDEN_PATH)
-    expect(
+    expect_true(
       identical(sort(names(gold)), sort(names(out))),
-      "same builder variants as the golden"
+      info = "same builder variants as the golden"
     )
     for (nm in intersect(names(gold), names(out))) {
       for (k in names(gold[[nm]])) {
         ok <- identical(gold[[nm]][[k]], out[[nm]][[k]])
-        expect(ok, sprintf("identical to golden: %s / %s", nm, k))
+        expect_true(ok, info = sprintf("identical to golden: %s / %s", nm, k))
         if (!ok) print(all.equal(gold[[nm]][[k]], out[[nm]][[k]]))
       }
     }
@@ -189,26 +193,27 @@ if (isTRUE(cli$capture_season)) {
     "\n"
   )
 } else {
-  expect(
+  expect_true(
     file.exists(SEASON_GOLDEN_PATH),
-    paste("season golden file exists:", SEASON_GOLDEN_PATH)
+    info = paste("season golden file exists:", SEASON_GOLDEN_PATH)
   )
   if (file.exists(SEASON_GOLDEN_PATH)) {
     gold_s <- readRDS(SEASON_GOLDEN_PATH)
-    expect(
+    expect_true(
       identical(sort(names(gold_s)), sort(names(out_s))),
-      "same season variants as the golden"
+      info = "same season variants as the golden"
     )
     for (nm in intersect(names(gold_s), names(out_s))) {
       for (k in names(gold_s[[nm]])) {
         ok <- identical(gold_s[[nm]][[k]], out_s[[nm]][[k]])
-        expect(ok, sprintf("identical to season golden: %s / %s", nm, k))
+        expect_true(
+          ok,
+          info = sprintf("identical to season golden: %s / %s", nm, k)
+        )
         if (!ok) print(all.equal(gold_s[[nm]][[k]], out_s[[nm]][[k]]))
       }
     }
   }
 }
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+
+test_done()

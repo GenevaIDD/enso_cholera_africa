@@ -19,18 +19,7 @@ suppressPackageStartupMessages({
 source("analysis/utils/base.R")
 source("analysis/utils/enso.R")
 source("analysis/utils/dlnm.R")
-
-pass <- 0L
-fail <- 0L
-ok <- function(label, cond) {
-  if (isTRUE(cond)) {
-    pass <<- pass + 1L
-    cat("  [PASS]", label, "\n")
-  } else {
-    fail <<- fail + 1L
-    cat("  [FAIL]", label, "\n")
-  }
-}
+source("analysis/tests/helpers.R")
 
 # --- synthetic hindcast: model = 1.5 x observed + 0.4 + member noise ---------
 # Observed anomaly y ~ N(0, 1) per (start, lead) target; the model is too
@@ -65,38 +54,38 @@ cal <- fit_cfsv2_calibration(
   list(ersst = obs_tbl),
   window = c(1991L, 2020L)
 )
-ok("fits 12 start months x 3 leads", nrow(cal$clim) == 36L)
-ok(
-  "reference samples per cell: 30 obs years, 600 member values",
+expect_true(nrow(cal$clim) == 36L, info = "fits 12 start months x 3 leads")
+expect_true(
   all(cal$targets$ersst$ref$n_years == 30L) &&
-    all(lengths(cal$targets$ersst$ref$model) == 30L * n_mem)
+    all(lengths(cal$targets$ersst$ref$model) == 30L * n_mem),
+  info = "reference samples per cell: 30 obs years, 600 member values"
 )
-ok(
-  "model climatology ~ 26.4 (warm bias kept in clim)",
-  abs(mean(cal$clim$clim) - 26.4) < 0.1
+expect_true(
+  abs(mean(cal$clim$clim) - 26.4) < 0.1,
+  info = "model climatology ~ 26.4 (warm bias kept in clim)"
 )
 
 cat("\n## .cfsv2_quantile_map()\n")
 r <- cal$targets$ersst$ref[1, ]
 x_mid <- stats::quantile(r$model[[1]], c(0.25, 0.5, 0.75), names = FALSE)
 y_mid <- stats::quantile(r$obs[[1]], c(0.25, 0.5, 0.75), names = FALSE)
-ok(
-  "quartiles map onto observed quartiles (within 0.15)",
-  max(abs(.cfsv2_quantile_map(x_mid, r$model[[1]], r$obs[[1]]) - y_mid)) < 0.15
+expect_true(
+  max(abs(.cfsv2_quantile_map(x_mid, r$model[[1]], r$obs[[1]]) - y_mid)) < 0.15,
+  info = "quartiles map onto observed quartiles (within 0.15)"
 )
 cap <- .cfsv2_quantile_map(c(-99, 99), r$model[[1]], r$obs[[1]])
-ok(
-  "values beyond the reference range are held at the reference extremes",
+expect_true(
   identical(
     cap,
     .cfsv2_quantile_map(range(r$model[[1]]), r$model[[1]], r$obs[[1]])
   ) &&
     cap[1] >= min(r$obs[[1]]) &&
-    cap[2] <= max(r$obs[[1]])
+    cap[2] <= max(r$obs[[1]]),
+  info = "values beyond the reference range are held at the reference extremes"
 )
-ok(
-  "map is monotone",
-  !is.unsorted(.cfsv2_quantile_map(seq(-5, 5, 0.1), r$model[[1]], r$obs[[1]]))
+expect_true(
+  !is.unsorted(.cfsv2_quantile_map(seq(-5, 5, 0.1), r$model[[1]], r$obs[[1]])),
+  info = "map is monotone"
 )
 
 cat("\n## apply_cfsv2_calibration()\n")
@@ -117,32 +106,35 @@ X <- rbind(
 )
 rownames(X) <- as.character(dates)
 Y <- apply_cfsv2_calibration(X, cal, "ersst")
-ok("analysis rows left unchanged", identical(Y[1:2, ], X[1:2, ]))
-ok(
-  "first forecast row detected (row 3)",
-  identical(attr(Y, "first_forecast_row"), 3L)
+expect_true(
+  identical(Y[1:2, ], X[1:2, ]),
+  info = "analysis rows left unchanged"
+)
+expect_true(
+  identical(attr(Y, "first_forecast_row"), 3L),
+  info = "first forecast row detected (row 3)"
 )
 g1 <- cal$targets$ersst$spread$g[
   cal$targets$ersst$spread$sm == 10 & cal$targets$ersst$spread$lead == 0
 ]
-ok(
-  "spread = g x raw spread (lead 0)",
-  abs(sd(Y[3, ]) - g1 * sd(X[3, ])) < 1e-12
+expect_true(
+  abs(sd(Y[3, ]) - g1 * sd(X[3, ])) < 1e-12,
+  info = "spread = g x raw spread (lead 0)"
 )
-ok(
-  "member order preserved (coherent replicates)",
-  identical(order(Y[4, ]), order(X[4, ]))
+expect_true(
+  identical(order(Y[4, ]), order(X[4, ])),
+  info = "member order preserved (coherent replicates)"
 )
-ok(
-  "too-strong model anomaly is shrunk toward obs scale",
-  abs(mean(Y[4, ])) < abs(mean(X[4, ]))
+expect_true(
+  abs(mean(Y[4, ])) < abs(mean(X[4, ])),
+  info = "too-strong model anomaly is shrunk toward obs scale"
 )
-ok(
-  "unknown target stops",
+expect_true(
   inherits(
     try(apply_cfsv2_calibration(X, cal, "oisst"), silent = TRUE),
     "try-error"
-  )
+  ),
+  info = "unknown target stops"
 )
 
 cat("\n## .cfsv2_anchor_analysis_rows()\n")
@@ -155,15 +147,19 @@ Xa[2, ] <- 1.9 # Aug, Sep analysis rows (unobserved)
 an <- .cfsv2_anchor_analysis_rows(Xa, 3L, hist_lkp, oni_lkp)
 # Latest centre with a full window: Aug (Jul obs 0.9, Aug/Sep analysis):
 # shift = (3*1.1 - (0.9 + 1.6 + 1.9)) / 2 = -0.55
-ok(
-  "anchors to latest ONI season (centre Aug)",
-  identical(an$season_centre, as.Date("2026-08-01"))
+expect_true(
+  identical(an$season_centre, as.Date("2026-08-01")),
+  info = "anchors to latest ONI season (centre Aug)"
 )
-ok(
-  "shift reproduces the ONI 3-month mean",
-  abs((0.9 + mean(an$cfs_wide[1, ]) + mean(an$cfs_wide[2, ])) / 3 - 1.1) < 1e-12
+expect_true(
+  abs((0.9 + mean(an$cfs_wide[1, ]) + mean(an$cfs_wide[2, ])) / 3 - 1.1) <
+    1e-12,
+  info = "shift reproduces the ONI 3-month mean"
 )
-ok("forecast rows untouched", identical(an$cfs_wide[3:5, ], Xa[3:5, ]))
+expect_true(
+  identical(an$cfs_wide[3:5, ], Xa[3:5, ]),
+  info = "forecast rows untouched"
+)
 an0 <- .cfsv2_anchor_analysis_rows(
   Xa,
   3L,
@@ -173,9 +169,9 @@ an0 <- .cfsv2_anchor_analysis_rows(
   ),
   oni_lkp
 )
-ok(
-  "no-op when the observed series covers the analysis rows",
-  an0$delta == 0 && identical(an0$cfs_wide, Xa)
+expect_true(
+  an0$delta == 0 && identical(an0$cfs_wide, Xa),
+  info = "no-op when the observed series covers the analysis rows"
 )
 
 cat("\n## sample_enso_cfsv2_trajectories(calibration = ...)\n")
@@ -209,11 +205,11 @@ res <- suppressMessages(sample_enso_cfsv2_trajectories(
   calibration = cal,
   calibration_target = "ersst"
 ))
-ok(
-  "returns enso_lag0/1 matrices [M x n_rep]",
-  all(dim(res$enso_lag0) == c(3L, 50L))
+expect_true(
+  all(dim(res$enso_lag0) == c(3L, 50L)),
+  info = "returns enso_lag0/1 matrices [M x n_rep]"
 )
-ok("no NA in forecast ENSO", !anyNA(res$enso_lag0))
+expect_true(!anyNA(res$enso_lag0), info = "no NA in forecast ENSO")
 # Pin: under calibration the seam rebase is skipped -- the
 # sampler sets rebase <- "none" after anchoring the analysis rows
 # (sample_enso_cfsv2_trajectories(), utils/enso.R) -- so simulator.enso.cfsv2_rebase
@@ -235,23 +231,22 @@ run_rb <- function(rb, cal_arg = cal) {
   ))
 }
 res_rb <- lapply(list(seam = "seam", none = "none", shift = 0.3), run_rb)
-ok(
-  "calibration on: the default call is rebase = 'seam'",
-  identical(res_rb$seam, res)
+expect_true(
+  identical(res_rb$seam, res),
+  info = "calibration on: the default call is rebase = 'seam'"
 )
-ok(
-  "calibration on: identical output under rebase 'seam', 'none' and 0.3",
-  identical(res_rb$seam, res_rb$none) && identical(res_rb$seam, res_rb$shift)
+expect_true(
+  identical(res_rb$seam, res_rb$none) && identical(res_rb$seam, res_rb$shift),
+  info = "calibration on: identical output under rebase 'seam', 'none' and 0.3"
 )
 # Control: without calibration the same numeric shift does move the output,
 # so the identity above is the skip, not an inert argument.
-ok(
-  "calibration off: rebase 0.3 differs from 'none' (control)",
-  !identical(run_rb(0.3, NULL)$enso_lag0, run_rb("none", NULL)$enso_lag0)
+expect_true(
+  !identical(run_rb(0.3, NULL)$enso_lag0, run_rb("none", NULL)$enso_lag0),
+  info = "calibration off: rebase 0.3 differs from 'none' (control)"
 )
 for (args in list(list(sd_correction = TRUE), list(target_peak = 2.5))) {
-  ok(
-    paste("mutually exclusive with", names(args)),
+  expect_true(
     inherits(
       try(
         do.call(
@@ -269,43 +264,37 @@ for (args in list(list(sd_correction = TRUE), list(target_peak = 2.5))) {
         silent = TRUE
       ),
       "try-error"
-    )
+    ),
+    info = paste("mutually exclusive with", names(args))
   )
 }
 
 cat("\n## .clamp_cb_range() (simulator.enso.clamp_to_knots)\n")
-ok(
-  "no-op inside the range",
-  identical(.clamp_cb_range(c(-1, 0, 2.5), c(-1.6, 2.59)), c(-1, 0, 2.5))
+expect_true(
+  identical(.clamp_cb_range(c(-1, 0, 2.5), c(-1.6, 2.59)), c(-1, 0, 2.5)),
+  info = "no-op inside the range"
 )
-ok(
-  "held exactly at the edges",
-  identical(.clamp_cb_range(c(-3, 3), c(-1.6, 2.59)), c(-1.6, 2.59))
+expect_true(
+  identical(.clamp_cb_range(c(-3, 3), c(-1.6, 2.59)), c(-1.6, 2.59)),
+  info = "held exactly at the edges"
 )
-ok(
-  "NULL range is a no-op",
-  identical(.clamp_cb_range(c(-3, 3), NULL), c(-3, 3))
+expect_true(
+  identical(.clamp_cb_range(c(-3, 3), NULL), c(-3, 3)),
+  info = "NULL range is a no-op"
 )
-ok(
-  "margin widens each bound by its own magnitude (25%: -1.6 -> -2, 2.4 -> 3)",
+expect_true(
   isTRUE(all.equal(
     .clamp_cb_range(c(-9, -1.8, 2.9, 9), c(-1.6, 2.4), 0.25),
     c(-2, -1.8, 2.9, 3)
-  ))
+  )),
+  info = "margin widens each bound by its own magnitude (25%: -1.6 -> -2, 2.4 -> 3)"
 )
-ok(
-  "matrix shape preserved",
+expect_true(
   identical(
     dim(.clamp_cb_range(matrix(c(-3, 0, 3, 1), 2), c(-1, 2))),
     c(2L, 2L)
-  )
+  ),
+  info = "matrix shape preserved"
 )
 
-cat(sprintf(
-  "\n[test_enso_cfsv2_calibration] %d passed, %d failed\n",
-  pass,
-  fail
-))
-if (fail > 0L) {
-  quit(status = 1L)
-}
+test_done()

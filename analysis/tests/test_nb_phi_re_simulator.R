@@ -23,27 +23,7 @@ source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() 
 # Test harness (mirrors test_simulator_kernel.R)
 # ---------------------------------------------------------------------------
 
-.fails <- 0L
-.passes <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
-expect_equal <- function(a, b, label, tol = 1e-9) {
-  ok <- isTRUE(all.equal(a, b, tolerance = tol))
-  expect_true(
-    ok,
-    paste0(
-      label,
-      if (!ok) {
-        sprintf(
-          "  [got=%s want=%s]",
-          paste(a, collapse = ","),
-          paste(b, collapse = ",")
-        )
-      } else {
-        ""
-      }
-    )
-  )
-}
 
 # ---------------------------------------------------------------------------
 # Fixtures
@@ -90,10 +70,10 @@ mk_draws_phi_list <- function(
 cat("\n[1] phi_re = constant: scalar broadcast\n")
 ds <- mk_draws_constant(c(2.0, 3.5, 1.0))
 v <- compute_phi_vec(ds, s = 1L, frame_tu)
-expect_true(length(v) == N, "constant: length == N")
-expect_true(all(v == 2.0), "constant: all values = phi[1] = 2.0")
+expect_true(length(v) == N, info = "constant: length == N")
+expect_true(all(v == 2.0), info = "constant: all values = phi[1] = 2.0")
 v2 <- compute_phi_vec(ds, s = 2L, frame_tu)
-expect_true(all(v2 == 3.5), "constant: draw 2 = 3.5")
+expect_true(all(v2 == 3.5), info = "constant: draw 2 = 3.5")
 
 # ---------------------------------------------------------------------------
 # 2. constant phi_re with list-format phi (backward compat branch)
@@ -101,7 +81,7 @@ expect_true(all(v2 == 3.5), "constant: draw 2 = 3.5")
 cat("\n[2] phi_re = constant, phi stored as list (backward compat)\n")
 ds_list <- mk_draws_phi_list("constant", fe = c(2.0, 3.5, 1.0))
 v <- compute_phi_vec(ds_list, s = 1L, frame_tu)
-expect_true(all(v == 2.0), "constant list: phi$fe used as scalar")
+expect_true(all(v == 2.0), info = "constant list: phi$fe used as scalar")
 
 # ---------------------------------------------------------------------------
 # 3. region-level phi RE: FE + region RE, exp()
@@ -128,11 +108,11 @@ v1 <- compute_phi_vec(ds, s = 1L, frame_tu)
 # Draw 1: FE=1.0
 #   Eastern.Africa locations (1,2): log_phi = 1.0 + 0.5 = 1.5  → exp(1.5)
 #   Southern.Africa locations (3,4): log_phi = 1.0 + (-0.5) = 0.5 → exp(0.5)
-expect_equal(v1[1], exp(1.5), "region draw1: Eastern.Africa loc1")
-expect_equal(v1[2], exp(1.5), "region draw1: Eastern.Africa loc2")
-expect_equal(v1[3], exp(0.5), "region draw1: Southern.Africa loc3")
-expect_equal(v1[4], exp(0.5), "region draw1: Southern.Africa loc4")
-expect_true(all(v1 > 0), "region: all phi > 0")
+expect_equal(v1[1], exp(1.5), info = "region draw1: Eastern.Africa loc1")
+expect_equal(v1[2], exp(1.5), info = "region draw1: Eastern.Africa loc2")
+expect_equal(v1[3], exp(0.5), info = "region draw1: Southern.Africa loc3")
+expect_equal(v1[4], exp(0.5), info = "region draw1: Southern.Africa loc4")
+expect_true(all(v1 > 0), info = "region: all phi > 0")
 
 # ---------------------------------------------------------------------------
 # 4. region_country: accumulates region + country contributions
@@ -167,13 +147,13 @@ ds <- mk_draws_phi_list(
 v1 <- compute_phi_vec(ds, s = 1L, frame_tu)
 # Draw 1 / loc 1 (Eastern.Africa, ETH, ETH_1):
 #   log_phi = 1.0 + 0.5 (region) + 0.1 (country ETH) = 1.6 → exp(1.6)
-expect_equal(v1[1], exp(1.6), "region_country draw1: loc1 ETH")
+expect_equal(v1[1], exp(1.6), info = "region_country draw1: loc1 ETH")
 # Draw 1 / loc 3 (Southern.Africa, MOZ, MOZ_1):
 #   log_phi = 1.0 + (-0.5) + (-0.2) = 0.3 → exp(0.3)
-expect_equal(v1[3], exp(0.3), "region_country draw1: loc3 MOZ")
+expect_equal(v1[3], exp(0.3), info = "region_country draw1: loc3 MOZ")
 # Draw 1 / loc 4 (Southern.Africa, ZAF, ZAF_1):
 #   log_phi = 1.0 + (-0.5) + 0.0 = 0.5 → exp(0.5)
-expect_equal(v1[4], exp(0.5), "region_country draw1: loc4 ZAF")
+expect_equal(v1[4], exp(0.5), info = "region_country draw1: loc4 ZAF")
 
 # ---------------------------------------------------------------------------
 # 5. region_country_adm1: accumulates all three levels
@@ -217,11 +197,11 @@ ds <- mk_draws_phi_list(
 v1 <- compute_phi_vec(ds, s = 1L, frame_tu)
 # Draw 1 / loc 1 (Eastern.Africa, ETH, ETH_1):
 #   log_phi = 1.0 + 0.5 + 0.1 + 0.05 = 1.65 → exp(1.65)
-expect_equal(v1[1], exp(1.65), "adm1 draw1: loc1 ETH_1")
+expect_equal(v1[1], exp(1.65), info = "adm1 draw1: loc1 ETH_1")
 # Draw 1 / loc 2 (Eastern.Africa, ETH, ETH_2):
 #   log_phi = 1.0 + 0.5 + 0.1 + (-0.05) = 1.55 → exp(1.55)
-expect_equal(v1[2], exp(1.55), "adm1 draw1: loc2 ETH_2")
-expect_true(all(v1 > 0), "adm1: all phi > 0")
+expect_equal(v1[2], exp(1.55), info = "adm1 draw1: loc2 ETH_2")
+expect_true(all(v1 > 0), info = "adm1: all phi > 0")
 
 # ---------------------------------------------------------------------------
 # 6. Unmatched group key: location not in RE matrix → FE + higher-level RE only
@@ -240,8 +220,12 @@ ds_partial <- mk_draws_phi_list(
 v_unseen <- compute_phi_vec(ds_partial, s = 1L, frame_unseen)
 # Falls back to FE + region + country (no adm1 contribution):
 # Draw 1: 1.0 + 0.5 + 0.1 = 1.6 → exp(1.6)
-expect_equal(v_unseen[1], exp(1.6), "unseen adm1: falls back to region+country")
-expect_true(!is.na(v_unseen[1]), "unseen adm1: no NA produced")
+expect_equal(
+  v_unseen[1],
+  exp(1.6),
+  info = "unseen adm1: falls back to region+country"
+)
+expect_true(!is.na(v_unseen[1]), info = "unseen adm1: no NA produced")
 
 # ---------------------------------------------------------------------------
 # 7. Scale guarantee: exp always produces > 0 (even with negative RE)
@@ -254,14 +238,11 @@ re_extreme <- matrix(
 )
 ds_extreme <- mk_draws_phi_list("region", fe = c(-5), region = re_extreme)
 v_extreme <- compute_phi_vec(ds_extreme, s = 1L, frame_tu)
-expect_true(all(v_extreme > 0), "extreme negative RE: phi still > 0")
-expect_true(all(is.finite(v_extreme)), "extreme negative RE: phi finite")
+expect_true(all(v_extreme > 0), info = "extreme negative RE: phi still > 0")
+expect_true(all(is.finite(v_extreme)), info = "extreme negative RE: phi finite")
 
 # ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
-cat(sprintf("\n=== %d passed, %d failed ===\n", .passes, .fails))
-if (.fails > 0) {
-  quit(save = "no", status = 1)
-}
-message("PASS  test_nb_phi_re_simulator")
+
+test_done()

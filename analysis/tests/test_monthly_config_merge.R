@@ -21,8 +21,6 @@ source("analysis/utils/base.R") # `%||%`
 source("analysis/utils/config.R")
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 defaults <- get_default_options()
@@ -46,11 +44,14 @@ resolve_yaml <- function(yaml_body) {
 cat("\n[1] empty YAML (backend only) -> monthly defaults populated\n")
 
 opt <- resolve_yaml("monthly:\n  backend: brms_cb\n")
-expect(!is.null(opt$monthly), "opt$monthly is present")
-expect(identical(opt$monthly$backend, "brms_cb"), "backend matches YAML value")
-expect(
+expect_true(!is.null(opt$monthly), info = "opt$monthly is present")
+expect_true(
+  identical(opt$monthly$backend, "brms_cb"),
+  info = "backend matches YAML value"
+)
+expect_true(
   !is.null(opt$monthly$brms_cb$sampling),
-  "active backend (brms_cb) sub-block is filled from defaults"
+  info = "active backend (brms_cb) sub-block is filled from defaults"
 )
 
 # --- 2. .fill_model_block(): brms_cb inherits re_uncorrelated from the -----
@@ -66,9 +67,9 @@ opt2a <- resolve_yaml(paste(
   "    re_uncorrelated: true",
   sep = "\n"
 ))
-expect(
+expect_true(
   isTRUE(opt2a$monthly$brms_cb$re_uncorrelated),
-  "value set only on the plain brms sibling reaches monthly$brms_cb$re_uncorrelated"
+  info = "value set only on the plain brms sibling reaches monthly$brms_cb$re_uncorrelated"
 )
 
 opt2b <- resolve_yaml(paste(
@@ -80,9 +81,9 @@ opt2b <- resolve_yaml(paste(
   "    re_uncorrelated: false",
   sep = "\n"
 ))
-expect(
+expect_true(
   identical(opt2b$monthly$brms_cb$re_uncorrelated, FALSE),
-  "explicit brms_cb$re_uncorrelated wins over a conflicting plain-sibling value"
+  info = "explicit brms_cb$re_uncorrelated wins over a conflicting plain-sibling value"
 )
 
 # --- 3. Plain-backend monthly config is unaffected by the _cb-only branch --
@@ -95,17 +96,13 @@ opt3 <- resolve_yaml(paste(
   "    re_uncorrelated: true",
   sep = "\n"
 ))
-expect(
+expect_true(
   isTRUE(opt3$monthly$brms$re_uncorrelated),
-  "plain brms backend: re_uncorrelated set directly on brms is preserved"
+  info = "plain brms backend: re_uncorrelated set directly on brms is preserved"
 )
-expect(
+expect_true(
   is.null(opt3$monthly$brms_cb),
-  "plain brms backend: no brms_cb block materialised"
+  info = "plain brms backend: no brms_cb block materialised"
 )
 
-cat(sprintf("\n=== %d passed, %d failed ===\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(save = "no", status = 1)
-}
-message("PASS  test_monthly_config_merge")
+test_done()

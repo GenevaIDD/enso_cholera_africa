@@ -20,8 +20,6 @@ suppressPackageStartupMessages({
 source("analysis/utils/population.R") # apportion_composite_cases() -- used directly
 source("analysis/utils/composite_lp.R") # collapse_composite_lps()/lp_composite_status() -- used directly
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 near <- function(a, b, tol = 1e-9) {
   isTRUE(length(a) == length(b)) && all(is.finite(a)) && all(abs(a - b) <= tol)
@@ -110,61 +108,61 @@ cat("\n[1] lp_composite_status: one row per input row, dominance criterion\n")
 
 st <- lp_composite_status(dat, xwalk)
 
-expect(
+expect_true(
   nrow(st) == nrow(dat) && identical(st$.row, seq_len(nrow(dat))),
-  "one status row per input row, in input order"
+  info = "one status row per input row, in input order"
 )
-expect(
+expect_true(
   near(st$gid_cover[st$lctn_pr == "lp_true_comp"], 0.40) &&
     near(st$gid_cover[st$lctn_pr == "lp_dominant"], 0.97) &&
     near(st$gid_cover[st$lctn_pr == "lp_single"], 1.00),
-  "gid_cover == max_g w, not 1/K and not the input row's own share"
+  info = "gid_cover == max_g w, not 1/K and not the input row's own share"
 )
-expect(
+expect_true(
   identical(st$is_composite, c(TRUE, FALSE, FALSE, FALSE, FALSE)),
-  "ONLY lp_true_comp is composite — lp_dominant is multi-member but NOT"
+  info = "ONLY lp_true_comp is composite — lp_dominant is multi-member but NOT"
 )
-expect(
+expect_true(
   identical(st$n_member, c(3L, 2L, 1L, 2L, 1L)),
-  "n_member is multiplicity and is reported separately from dominance"
+  info = "n_member is multiplicity and is reported separately from dominance"
 )
-expect(
+expect_true(
   near(
     st$n_gid_eff[st$lctn_pr == "lp_true_comp"],
     1 / (0.40^2 + 0.35^2 + 0.25^2)
   ),
-  "n_gid_eff is inverse-Simpson over the surviving pieces"
+  info = "n_gid_eff is inverse-Simpson over the surviving pieces"
 )
-expect(
+expect_true(
   isFALSE(st$matched[st$lctn_pr == "lp_absent"]) &&
     isFALSE(st$is_composite[st$lctn_pr == "lp_absent"]),
-  "an LP the crosswalk never saw is NOT declared composite — never drop on an absent measurement"
+  info = "an LP the crosswalk never saw is NOT declared composite — never drop on an absent measurement"
 )
 
 # ===========================================================================
 cat("\n[2] the threshold is `<`, evaluated at run time\n")
 
-expect(
+expect_true(
   isFALSE(lp_composite_status(dat, xwalk, cover_threshold = 0.90)$is_composite[
     st$lctn_pr == "lp_boundary"
   ]),
-  "gid_cover EXACTLY 0.90 is NOT composite — the test is strict `<`"
+  info = "gid_cover EXACTLY 0.90 is NOT composite — the test is strict `<`"
 )
-expect(
+expect_true(
   isTRUE(lp_composite_status(dat, xwalk, cover_threshold = 0.95)$is_composite[
     st$lctn_pr == "lp_boundary"
   ]),
-  "...and raising the threshold to 0.95 flips it, so the knob is live"
+  info = "...and raising the threshold to 0.95 flips it, so the knob is live"
 )
-expect(
+expect_true(
   sum(lp_composite_status(dat, xwalk, cover_threshold = 0.99)$is_composite) ==
     3L,
-  "threshold 0.99 catches true_comp + dominant + boundary, never single"
+  info = "threshold 0.99 catches true_comp + dominant + boundary, never single"
 )
-expect(
+expect_true(
   sum(lp_composite_status(dat, xwalk, cover_threshold = 0.0)$is_composite) ==
     0L,
-  "threshold 0 catches nothing — `<` cannot fire on a share"
+  info = "threshold 0 catches nothing — `<` cannot fire on a share"
 )
 
 # ===========================================================================
@@ -173,38 +171,38 @@ cat("\n[3] collapse: at most one row per input row, NEVER more\n")
 col_all <- collapse_composite_lps(dat, xwalk, drop_composites = FALSE)
 rep_all <- attr(col_all, "collapse_report")
 
-expect(
+expect_true(
   nrow(col_all) == nrow(dat),
-  "drop_composites = FALSE keeps every input row — 5 in, 5 out"
+  info = "drop_composites = FALSE keeps every input row — 5 in, 5 out"
 )
-expect(
+expect_true(
   nrow(col_all) <= nrow(dat),
-  "the invariant: output rows never exceed input rows"
+  info = "the invariant: output rows never exceed input rows"
 )
-expect(
+expect_true(
   rep_all$n_rows_if_keep == 3L + 2L + 1L + 2L + 1L,
-  "the report carries the `keep` counterfactual (9 rows) without a second run"
+  info = "the report carries the `keep` counterfactual (9 rows) without a second run"
 )
-expect(
+expect_true(
   all(table(col_all$location_period_id) == 1L),
-  "exactly one row per retained LP-event"
+  info = "exactly one row per retained LP-event"
 )
 
 # ===========================================================================
 cat("\n[4] the dominant member is chosen by max H, not by input order\n")
 
-expect(
+expect_true(
   col_all$gid[col_all$location_period_id == "lp_true_comp"] == "AAA.2_1",
-  "lp_true_comp collapses onto AAA.2_1 (H = 4000), not the first-listed AAA.1_1"
+  info = "lp_true_comp collapses onto AAA.2_1 (H = 4000), not the first-listed AAA.1_1"
 )
-expect(
+expect_true(
   col_all$gid[col_all$location_period_id == "lp_dominant"] == "BBB.2_1",
-  "lp_dominant collapses onto BBB.2_1 (H = 9700), not the incoming centroid BBB.1_1"
+  info = "lp_dominant collapses onto BBB.2_1 (H = 9700), not the incoming centroid BBB.1_1"
 )
-expect(
+expect_true(
   col_all$gid_centroid[col_all$location_period_id == "lp_dominant"] ==
     "BBB.1_1",
-  "...and the incoming centroid gid is preserved as gid_centroid"
+  info = "...and the incoming centroid gid is preserved as gid_centroid"
 )
 tie_xw <- mk_xw("lp_tie", c("TTT.2_1", "TTT.1_1"), c(5000, 5000), 2015)
 tie_in <- tibble(
@@ -215,38 +213,38 @@ tie_in <- tibble(
   suspected_cases = 100,
   pop = 10000
 )
-expect(
+expect_true(
   collapse_composite_lps(tie_in, tie_xw, drop_composites = FALSE)$gid ==
     "TTT.1_1",
-  "an exact H tie breaks on gid string order — deterministic, not join-order"
+  info = "an exact H tie breaks on gid string order — deterministic, not join-order"
 )
 
 # ===========================================================================
 cat("\n[5] NOTHING is scaled — the whole point of collapse vs apportion\n")
 
-expect(
+expect_true(
   near(sort(col_all$suspected_cases), sort(dat$suspected_cases)),
-  "case counts pass through untouched — no multiplication by w"
+  info = "case counts pass through untouched — no multiplication by w"
 )
-expect(
+expect_true(
   all(col_all$outbreak == 1L),
-  "the occurrence indicator passes through untouched"
+  info = "the occurrence indicator passes through untouched"
 )
-expect(
+expect_true(
   near(sum(col_all$suspected_cases), sum(dat$suspected_cases)),
-  "so total case mass is conserved trivially, not by a rounding accident"
+  info = "so total case mass is conserved trivially, not by a rounding accident"
 )
 
 # ===========================================================================
 cat("\n[6] the denominator is P_l, so the attack rate stays Y_l / P_l\n")
 
-expect(
+expect_true(
   near(col_all$pop[col_all$location_period_id == "lp_true_comp"], 10000),
-  "pop == P_l = sum_g H (10000), NOT the dominant member's H = 4000"
+  info = "pop == P_l = sum_g H (10000), NOT the dominant member's H = 4000"
 )
-expect(
+expect_true(
   near(col_all$pop[col_all$location_period_id == "lp_dominant"], 10000),
-  "...same for lp_dominant: 10000, not 9700"
+  info = "...same for lp_dominant: 10000, not 9700"
 )
 ap <- apportion_composite_cases(dat, xwalk)
 ar_ap <- ap$suspected_cases[ap$location_period_id == "lp_true_comp"] /
@@ -255,20 +253,20 @@ ar_col <- col_all$suspected_cases[
   col_all$location_period_id == "lp_true_comp"
 ] /
   col_all$pop[col_all$location_period_id == "lp_true_comp"]
-expect(
+expect_true(
   near(ar_col, unique(round(ar_ap, 12))) &&
     length(unique(round(ar_ap, 12))) == 1L,
-  "the collapsed row's attack rate EQUALS every apportioned sibling's — w cancels"
+  info = "the collapsed row's attack rate EQUALS every apportioned sibling's — w cancels"
 )
-expect(
+expect_true(
   near(col_all$pop_lp[col_all$location_period_id == "lp_true_comp"], 10000),
-  "the incoming pop is preserved as pop_lp, same convention as apportion"
+  info = "the incoming pop is preserved as pop_lp, same convention as apportion"
 )
 
 # ===========================================================================
 cat("\n[7] schema parity with the expansion path\n")
 
-expect(
+expect_true(
   all(
     c(
       "gid_centroid",
@@ -281,30 +279,30 @@ expect(
     ) %in%
       names(col_all)
   ),
-  "every column apportion_composite_cases() emits is present"
+  info = "every column apportion_composite_cases() emits is present"
 )
-expect(
+expect_true(
   near(col_all$apportion_w, rep(1, nrow(col_all))) &&
     all(col_all$n_apportion_members == 1L) &&
     !any(col_all$apportioned),
-  "apportion_w == 1, n_apportion_members == 1, apportioned == FALSE"
+  info = "apportion_w == 1, n_apportion_members == 1, apportioned == FALSE"
 )
-expect(
+expect_true(
   all(
     col_all$pop_tier[col_all$location_period_id != "lp_absent"] ==
       "lp_collapsed"
   ) &&
     col_all$pop_tier[col_all$location_period_id == "lp_absent"] ==
       "unmatched_lp",
-  "pop_tier distinguishes a collapsed row from an unmatched passthrough"
+  info = "pop_tier distinguishes a collapsed row from an unmatched passthrough"
 )
-expect(
+expect_true(
   identical(col_all$n_member_orig, c(3L, 2L, 1L, 2L, 1L)),
-  "n_member_orig records the multiplicity that WOULD have been created"
+  info = "n_member_orig records the multiplicity that WOULD have been created"
 )
-expect(
+expect_true(
   identical(col_all$collapsed, c(TRUE, TRUE, TRUE, TRUE, FALSE)),
-  "`collapsed` flags the reduced rows; the unmatched passthrough is not one"
+  info = "`collapsed` flags the reduced rows; the unmatched passthrough is not one"
 )
 
 # ===========================================================================
@@ -313,29 +311,29 @@ cat("\n[8] drop_collapse: true composites removed, the rest collapsed\n")
 dc <- collapse_composite_lps(dat, xwalk, drop_composites = TRUE)
 rdc <- attr(dc, "collapse_report")
 
-expect(
+expect_true(
   nrow(dc) == 4L && !("lp_true_comp" %in% dc$location_period_id),
-  "lp_true_comp is dropped; the other four survive"
+  info = "lp_true_comp is dropped; the other four survive"
 )
-expect(
+expect_true(
   "lp_dominant" %in% dc$location_period_id,
-  "lp_dominant SURVIVES — dropping keys on dominance, not multiplicity"
+  info = "lp_dominant SURVIVES — dropping keys on dominance, not multiplicity"
 )
-expect(
+expect_true(
   identical(attr(dc, "collapse_dropped_lp"), "lp_true_comp"),
-  "the dropped LP ids are returned, so callers can restate their gates"
+  info = "the dropped LP ids are returned, so callers can restate their gates"
 )
-expect(
+expect_true(
   rdc$n_lp_dropped == 1L &&
     rdc$n_rows_dropped == 1L &&
     rdc$n_rows_in - rdc$n_rows_dropped == rdc$n_rows_out,
-  "rows_out + rows_dropped == rows_in — the reporting block reconciles"
+  info = "rows_out + rows_dropped == rows_in — the reporting block reconciles"
 )
-expect(
+expect_true(
   near(sum(dc$suspected_cases), sum(dat$suspected_cases) - 1000),
-  "dropped case mass equals exactly the dropped LP's cases (1000)"
+  info = "dropped case mass equals exactly the dropped LP's cases (1000)"
 )
-expect(
+expect_true(
   identical(
     attr(
       collapse_composite_lps(dat, xwalk, drop_composites = FALSE),
@@ -343,7 +341,7 @@ expect(
     ),
     character(0)
   ),
-  "drop_composites = FALSE reports nothing dropped"
+  info = "drop_composites = FALSE reports nothing dropped"
 )
 
 # ===========================================================================
@@ -353,17 +351,17 @@ cat("\n[9] drop (without collapse) = filter on dominance, then expand\n")
 keep_rows <- !lp_composite_status(dat, xwalk)$is_composite
 dr <- apportion_composite_cases(dat[keep_rows, , drop = FALSE], xwalk)
 
-expect(
+expect_true(
   nrow(dr) == 2L + 1L + 2L + 1L,
-  "drop leaves 6 rows: the 3-way composite is gone, the 2-way fringe is NOT"
+  info = "drop leaves 6 rows: the 3-way composite is gone, the 2-way fringe is NOT"
 )
-expect(
+expect_true(
   nrow(dr) > nrow(dc),
-  "drop still carries the multiplicity that drop_collapse removes"
+  info = "drop still carries the multiplicity that drop_collapse removes"
 )
-expect(
+expect_true(
   near(sum(dr$suspected_cases), sum(dat$suspected_cases) - 1000),
-  "drop conserves cases among RETAINED LPs — same mass as drop_collapse"
+  info = "drop conserves cases among RETAINED LPs — same mass as drop_collapse"
 )
 
 # ===========================================================================
@@ -371,12 +369,15 @@ cat(
   "\n[10] keep is untouched — the .match_lp_members() extraction is behaviour-free\n"
 )
 
-expect(nrow(ap) == 3L + 2L + 1L + 2L + 1L, "keep still expands to 9 rows")
-expect(
-  near(sum(ap$suspected_cases), sum(dat$suspected_cases)),
-  "keep still conserves cases across the expansion"
+expect_true(
+  nrow(ap) == 3L + 2L + 1L + 2L + 1L,
+  info = "keep still expands to 9 rows"
 )
-expect(
+expect_true(
+  near(sum(ap$suspected_cases), sum(dat$suspected_cases)),
+  info = "keep still conserves cases across the expansion"
+)
+expect_true(
   all(
     c(
       "apportion_w",
@@ -390,27 +391,27 @@ expect(
       names(ap)
   ) &&
     !any(c("gid_cover", "collapsed", "n_member_orig") %in% names(ap)),
-  "keep's schema is unchanged — collapse-only columns did not leak into it"
+  info = "keep's schema is unchanged — collapse-only columns did not leak into it"
 )
 
 # ===========================================================================
 cat("\n[11] silent-corruption guards fire\n")
 
-expect(
+expect_true(
   inherits(
     try(collapse_composite_lps(dat, xwalk %>% select(-H)), silent = TRUE),
     "try-error"
   ),
-  "a crosswalk missing H is an error, not a silent no-op"
+  info = "a crosswalk missing H is an error, not a silent no-op"
 )
-expect(
+expect_true(
   inherits(
     try(collapse_composite_lps(dat, xwalk, lp_col = "nope"), silent = TRUE),
     "try-error"
   ),
-  "an absent lp_col is an error, not zero matches"
+  info = "an absent lp_col is an error, not zero matches"
 )
-expect(
+expect_true(
   inherits(
     try(
       collapse_composite_lps(dat, xwalk, cover_threshold = 1.5),
@@ -418,13 +419,13 @@ expect(
     ),
     "try-error"
   ),
-  "a cover_threshold outside [0, 1] is an error — it is a share, not a count"
+  info = "a cover_threshold outside [0, 1] is an error — it is a share, not a count"
 )
-expect(
+expect_true(
   nrow(collapse_composite_lps(dat[0, ], xwalk)) == 0L,
-  "an empty input returns empty, without erroring"
+  info = "an empty input returns empty, without erroring"
 )
-expect(
+expect_true(
   nrow(collapse_composite_lps(
     dat,
     xwalk,
@@ -432,14 +433,14 @@ expect(
     keep_unmatched = FALSE
   )) ==
     4L,
-  "keep_unmatched = FALSE drops the crosswalk-absent LP"
+  info = "keep_unmatched = FALSE drops the crosswalk-absent LP"
 )
 zero_xw <- xwalk %>% mutate(H = if_else(gid == "AAA.2_1", 0, H))
 z <- collapse_composite_lps(dat, zero_xw, drop_composites = FALSE)
-expect(
+expect_true(
   z$gid[z$location_period_id == "lp_true_comp"] == "AAA.1_1" &&
     near(z$pop[z$location_period_id == "lp_true_comp"], 6000),
-  "a zero-mass piece is excluded from BOTH the argmax and P_l"
+  info = "a zero-mass piece is excluded from BOTH the argmax and P_l"
 )
 
 # ===========================================================================
@@ -483,17 +484,17 @@ cat(
   st_derived <- lp_composite_status(dat_mwi, xw_mwi) # default
   st_label <- lp_composite_status(dat_mwi, xw_mwi, tiling = "corpus_label")
 
-  expect(
+  expect_true(
     !isTRUE(st_derived$is_composite) && near(st_derived$gid_cover, 1),
-    "derived tiling reads the district at GADM ADM1: cover 1, NOT composite"
+    info = "derived tiling reads the district at GADM ADM1: cover 1, NOT composite"
   )
-  expect(
+  expect_true(
     st_derived$n_member == 1L,
-    "derived tiling sees ONE member, not the 25 TAs inside the district"
+    info = "derived tiling sees ONE member, not the 25 TAs inside the district"
   )
-  expect(
+  expect_true(
     isTRUE(st_label$is_composite) && near(st_label$gid_cover, 0.394, 1e-3),
-    "corpus_label reproduces the bug exactly (cover 0.394, composite) -- side-by-side, not deleted"
+    info = "corpus_label reproduces the bug exactly (cover 0.394, composite) -- side-by-side, not deleted"
   )
 
   # The consequence the whole fix exists for.
@@ -508,42 +509,42 @@ cat(
     drop_composites = TRUE,
     tiling = "corpus_label"
   )
-  expect(
+  expect_true(
     nrow(keep_derived) == 1L && keep_derived$gid == "MWI.11_1",
-    "drop_collapse RETAINS the district and puts it on its own GADM ADM1 gid"
+    info = "drop_collapse RETAINS the district and puts it on its own GADM ADM1 gid"
   )
-  expect(
+  expect_true(
     nrow(keep_label) == 0L,
-    "under corpus_label the same district is dropped -- the 256-LP data loss"
+    info = "under corpus_label the same district is dropped -- the 256-LP data loss"
   )
-  expect(
+  expect_true(
     near(keep_derived$pop, 2585480),
-    "the retained row carries the WHOLE district population, not one TA's"
+    info = "the retained row carries the WHOLE district population, not one TA's"
   )
 
   # An LP the crosswalk has no lp_level for must not become unreadable.
   xw_na <- xw_mwi %>% mutate(lp_level = NA_character_)
   st_na <- lp_composite_status(dat_mwi, xw_na)
-  expect(
+  expect_true(
     isTRUE(st_na$matched),
-    "no derived level -> fall back to the corpus label, never zero matches"
+    info = "no derived level -> fall back to the corpus label, never zero matches"
   )
 
   # A crosswalk predating the fix has no column at all; behaviour is unchanged.
   st_old <- lp_composite_status(dat_mwi, xw_mwi %>% select(-lp_level))
-  expect(
+  expect_true(
     isTRUE(st_old$is_composite),
-    "a pre-fix crosswalk (no lp_level column) keeps the old behaviour exactly"
+    info = "a pre-fix crosswalk (no lp_level column) keeps the old behaviour exactly"
   )
 
-  expect(
+  expect_true(
     inherits(
       try(lp_composite_status(dat_mwi, xw_mwi, tiling = "nope"), silent = TRUE),
       "try-error"
     ),
-    "an unknown tiling value is an error, not a silent default"
+    info = "an unknown tiling value is an error, not a silent default"
   )
-  expect(
+  expect_true(
     inherits(
       try(
         lp_composite_status(
@@ -555,12 +556,10 @@ cat(
       ),
       "try-error"
     ),
-    "two lp_level values for one LP is an error -- it must be one decision per LP"
+    info = "two lp_level values for one LP is an error -- it must be one decision per LP"
   )
 }
 
 # ===========================================================================
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+
+test_done()

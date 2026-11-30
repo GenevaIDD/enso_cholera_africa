@@ -22,8 +22,6 @@ source("analysis/utils/formula.R") # model-term assembly
 source("analysis/utils/formula_legacy.R") # build_formula_terms_legacy()
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 defaults <- get_default_options()
@@ -48,20 +46,23 @@ resolve_yaml <- function(yaml_body) {
 cat("\n[1] empty YAML -> occurrence defaults populated\n")
 
 opt <- resolve_yaml("occurrence:\n  backend: brms_cb\n")
-expect(!is.null(opt$occurrence), "opt$occurrence is present")
-expect(
+expect_true(!is.null(opt$occurrence), info = "opt$occurrence is present")
+expect_true(
   identical(opt$occurrence$backend, "brms_cb"),
-  "backend matches YAML value"
+  info = "backend matches YAML value"
 )
-expect(
+expect_true(
   !is.null(opt$occurrence$random_effects),
-  "occurrence$random_effects filled from defaults"
+  info = "occurrence$random_effects filled from defaults"
 )
-expect(
+expect_true(
   !is.null(opt$occurrence$covariates),
-  "occurrence$covariates filled from defaults"
+  info = "occurrence$covariates filled from defaults"
 )
-expect(!is.null(opt$enso), "opt$enso (top-level shared) filled from defaults")
+expect_true(
+  !is.null(opt$enso),
+  info = "opt$enso (top-level shared) filled from defaults"
+)
 
 # --- 2. Partial random_effects: 2-deep merge preserves sibling defaults ------
 cat("\n[2] partial occurrence$random_effects -> siblings preserved\n")
@@ -74,17 +75,17 @@ opt <- resolve_yaml(paste(
   sep = "\n"
 ))
 
-expect(
+expect_true(
   isTRUE(opt$occurrence$random_effects$re_adm1_mean_precip_slope),
-  "user-set slope flag is TRUE"
+  info = "user-set slope flag is TRUE"
 )
-expect(
+expect_true(
   !is.null(opt$occurrence$random_effects$re_region_country_adm1_intercept),
-  "sibling intercept RE default preserved (2-deep merge)"
+  info = "sibling intercept RE default preserved (2-deep merge)"
 )
-expect(
+expect_true(
   !is.null(opt$occurrence$random_effects$re_adm1_dev_precip_slope),
-  "sibling dev_precip slope default preserved"
+  info = "sibling dev_precip slope default preserved"
 )
 
 # --- 3. Convention-2: slope flags imply climate fixed effects ----------------
@@ -118,21 +119,21 @@ terms <- build_formula_terms(opt3, n_country = 3L, n_region = 2L)
 fixed <- terms$fixed_terms
 re <- terms$re_terms
 
-expect(
+expect_true(
   "mean_precip" %in% fixed,
-  "re_adm1_mean_precip_slope implies mean_precip as fixed effect"
+  info = "re_adm1_mean_precip_slope implies mean_precip as fixed effect"
 )
-expect(
+expect_true(
   "dev_precip" %in% fixed,
-  "re_adm1_dev_precip_slope implies dev_precip as fixed effect"
+  info = "re_adm1_dev_precip_slope implies dev_precip as fixed effect"
 )
-expect(
+expect_true(
   !"mean_temp_daymean" %in% fixed,
-  "inactive slope flag -> mean_temp_daymean NOT in fixed effects"
+  info = "inactive slope flag -> mean_temp_daymean NOT in fixed effects"
 )
-expect(
+expect_true(
   !"dev_temp_daymean" %in% fixed,
-  "inactive slope flag -> dev_temp_daymean NOT in fixed effects"
+  info = "inactive slope flag -> dev_temp_daymean NOT in fixed effects"
 )
 
 # --- 4. occurrence$covariates escape hatch for non-climate keys ---------------
@@ -158,26 +159,26 @@ opt4 <- list(
 )
 terms4 <- build_formula_terms(opt4, n_country = 3L, n_region = 2L)
 fixed4 <- terms4$fixed_terms
-expect(
+expect_true(
   "time_to_last_outbreak" %in% fixed4,
-  "time_to_last_outbreak_cat in covariates -> fixed effect added"
+  info = "time_to_last_outbreak_cat in covariates -> fixed effect added"
 )
-expect(
+expect_true(
   "ongoing_outbreak_lag1" %in% fixed4,
-  "ongoing_outbreak_lag1 in covariates -> fixed effect added"
+  info = "ongoing_outbreak_lag1 in covariates -> fixed effect added"
 )
-expect(
+expect_true(
   !"mean_precip" %in% fixed4,
-  "climate cov NOT in fixed effects when slope flag is FALSE"
+  info = "climate cov NOT in fixed effects when slope flag is FALSE"
 )
 
 # ENSO via covariates$enso toggle
 opt4e <- opt4
 opt4e$occurrence$covariates$enso <- TRUE
 terms4e <- build_formula_terms(opt4e, n_country = 3L, n_region = 2L)
-expect(
+expect_true(
   any(grepl("^enso_lag", terms4e$fixed_terms)),
-  "covariates$enso = TRUE -> enso_lag<N> in fixed effects"
+  info = "covariates$enso = TRUE -> enso_lag<N> in fixed effects"
 )
 
 # --- 5. No size: block when only occurrence: is present ---------------------
@@ -188,9 +189,9 @@ opt5 <- resolve_yaml(paste(
   "  backend: brms",
   sep = "\n"
 ))
-expect(
+expect_true(
   is.null(opt5$size),
-  "opt$size is NULL when YAML has only occurrence: block"
+  info = "opt$size is NULL when YAML has only occurrence: block"
 )
 
 # --- 6. build_formula_terms() emits explicit per-level RE terms ---------------
@@ -223,55 +224,55 @@ re6 <- terms6$re_terms
 re6l <- terms6l$re_terms
 
 # New builder: three explicit per-level terms
-expect(
+expect_true(
   any(grepl("mean_precip - 1 | AFRO_region$", re6, fixed = TRUE)) ||
     any(grepl("mean_precip - 1 | AFRO_region", re6, fixed = TRUE)),
-  "new builder: region-level slope on mean_precip emitted"
+  info = "new builder: region-level slope on mean_precip emitted"
 )
-expect(
+expect_true(
   any(grepl("AFRO_region:country", re6, fixed = TRUE)),
-  "new builder: country-level slope on mean_precip emitted"
+  info = "new builder: country-level slope on mean_precip emitted"
 )
-expect(
+expect_true(
   any(grepl("AFRO_region:country:ADM1", re6, fixed = TRUE)),
-  "new builder: adm1-level slope on mean_precip emitted"
+  info = "new builder: adm1-level slope on mean_precip emitted"
 )
-expect(
+expect_true(
   !any(grepl("AFRO_region/country/ADM1", re6, fixed = TRUE)),
-  "new builder: no /-nested form in RE terms"
+  info = "new builder: no /-nested form in RE terms"
 )
 
 # Legacy builder: single /-nested term
-expect(
+expect_true(
   any(grepl("AFRO_region/country/ADM1", re6l, fixed = TRUE)),
-  "legacy builder: /-nested slope term present"
+  info = "legacy builder: /-nested slope term present"
 )
 
 # Fixed effects are identical between the two builders
-expect(
+expect_true(
   identical(sort(terms6$fixed_terms), sort(terms6l$fixed_terms)),
-  "new and legacy builders: identical fixed_terms"
+  info = "new and legacy builders: identical fixed_terms"
 )
 
 # Single-country context: always full nesting (re_group_by_level does not
 # collapse to bare ADM1) — region/country/adm1 slope terms are all emitted.
 terms6_sc <- build_formula_terms(opt6, n_country = 1L, n_region = 1L)
 re6_sc <- terms6_sc$re_terms
-expect(
+expect_true(
   any(grepl("mean_precip", re6_sc, fixed = TRUE)),
-  "single-country: at least one mean_precip slope term emitted"
+  info = "single-country: at least one mean_precip slope term emitted"
 )
-expect(
+expect_true(
   any(grepl(
     "mean_precip - 1 | AFRO_region:country:ADM1",
     re6_sc,
     fixed = TRUE
   )),
-  "single-country: full-nesting adm1 group emitted"
+  info = "single-country: full-nesting adm1 group emitted"
 )
-expect(
+expect_true(
   any(grepl("mean_precip - 1 | AFRO_region)", re6_sc, fixed = TRUE)),
-  "single-country: region group emitted (always full nesting)"
+  info = "single-country: region group emitted (always full nesting)"
 )
 
 # --- 7. Cross-model flag equivalence: occurrence and size same covariate ------
@@ -315,13 +316,13 @@ source("analysis/utils/config.R") # ensure build_size_formula is available
 occ_terms7 <- build_formula_terms(opt7_occ, n_country = 3L, n_region = 2L)
 size_slopes7 <- resolve_slopes(opt7_size$size$random_effects, "ADM1")
 
-expect(
+expect_true(
   "mean_precip" %in% occ_terms7$fixed_terms,
-  "cross-model: occurrence emits mean_precip as fixed effect"
+  info = "cross-model: occurrence emits mean_precip as fixed effect"
 )
-expect(
+expect_true(
   "mean_precip" %in% names(size_slopes7),
-  "cross-model: resolve_slopes() returns mean_precip for size"
+  info = "cross-model: resolve_slopes() returns mean_precip for size"
 )
 
 # Both models should produce an ADM1-level RE term for the same group string
@@ -330,13 +331,13 @@ occ_adm1_term <- grep(
   occ_terms7$re_terms,
   value = TRUE
 )
-expect(
+expect_true(
   length(occ_adm1_term) > 0,
-  "cross-model: occurrence emits AFRO_region:country:ADM1 slope term for mean_precip"
+  info = "cross-model: occurrence emits AFRO_region:country:ADM1 slope term for mean_precip"
 )
-expect(
+expect_true(
   isTRUE(size_slopes7$mean_precip$adm1),
-  "cross-model: resolve_slopes() sets adm1=TRUE for size re_adm1_mean_precip_slope"
+  info = "cross-model: resolve_slopes() sets adm1=TRUE for size re_adm1_mean_precip_slope"
 )
 
 # --- 8. .fill_model_block() sibling-inheritance precedence for _cb backends --
@@ -357,9 +358,9 @@ opt8a <- resolve_yaml(paste(
   "    re_uncorrelated: true",
   sep = "\n"
 ))
-expect(
+expect_true(
   isTRUE(opt8a$occurrence$brms_cb$re_uncorrelated),
-  "value set only on the plain brms sibling reaches occurrence$brms_cb$re_uncorrelated"
+  info = "value set only on the plain brms sibling reaches occurrence$brms_cb$re_uncorrelated"
 )
 
 opt8b <- resolve_yaml(paste(
@@ -371,13 +372,9 @@ opt8b <- resolve_yaml(paste(
   "    re_uncorrelated: false",
   sep = "\n"
 ))
-expect(
+expect_true(
   identical(opt8b$occurrence$brms_cb$re_uncorrelated, FALSE),
-  "explicit brms_cb$re_uncorrelated wins over a conflicting plain-sibling value"
+  info = "explicit brms_cb$re_uncorrelated wins over a conflicting plain-sibling value"
 )
 
-cat(sprintf("\n=== %d passed, %d failed ===\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(save = "no", status = 1)
-}
-message("PASS  test_occurrence_config_merge")
+test_done()

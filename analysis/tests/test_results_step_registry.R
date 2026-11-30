@@ -11,8 +11,6 @@
 #   arrays. Pins kind ownership, ids / dependencies / waves, the dispatch
 #   order, each runner's ensure_*(), the hindcast toggle and step selection.
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 env <- new.env(parent = globalenv())
@@ -86,27 +84,33 @@ ids <- names(steps)
 cat("# [1] kind ownership\n")
 owned <- unlist(lapply(steps, `[[`, "kinds"), use.names = FALSE)
 table_kinds <- unlist(lapply(env$.RESULTS_STEP_TABLE, `[[`, "kinds"))
-expect(!anyDuplicated(table_kinds), "each kind appears in one registry row")
-expect(
+expect_true(
+  !anyDuplicated(table_kinds),
+  info = "each kind appears in one registry row"
+)
+expect_true(
   setequal(table_kinds, schema_kinds),
-  sprintf(
+  info = sprintf(
     "registry kinds == RESULTS_SCHEMA kinds (missing: %s; extra: %s)",
     paste(setdiff(schema_kinds, table_kinds), collapse = ","),
     paste(setdiff(table_kinds, schema_kinds), collapse = ",")
   )
 )
-expect(
+expect_true(
   setequal(unique(owned), schema_kinds),
-  "the expanded steps write every kind"
+  info = "the expanded steps write every kind"
 )
 
 # [2] step ids are unique, every `after` names a step, every step's wave is
 #     above its dependencies' (so a wave's jobs never derive each other's
 #     artefacts concurrently).
 cat("# [2] ids, dependencies, waves\n")
-expect(!anyDuplicated(ids), sprintf("%d unique step ids", length(ids)))
+expect_true(
+  !anyDuplicated(ids),
+  info = sprintf("%d unique step ids", length(ids))
+)
 deps <- unlist(lapply(steps, `[[`, "after"))
-expect(all(deps %in% ids), "every `after` names an existing step")
+expect_true(all(deps %in% ids), info = "every `after` names an existing step")
 ok_wave <- vapply(
   steps,
   function(s) {
@@ -115,8 +119,8 @@ ok_wave <- vapply(
   },
   logical(1)
 )
-expect(all(ok_wave), "every step's wave is above its dependencies'")
-expect(
+expect_true(all(ok_wave), info = "every step's wave is above its dependencies'")
+expect_true(
   identical(
     sort(ids[vapply(steps, `[[`, integer(1), "wave") == 2L]),
     sort(c(
@@ -132,9 +136,9 @@ expect(
       "oni_composite"
     ))
   ),
-  "wave 2 = report_effects:<track>, report_enso_exposure, report_smoothing (after oni), report_convergence, report_software, report_lags, modelled_units (after onset_rate), seasonality (after rain_enso, occ_seasonality), report_who_enso_ratio (after group_labels), oni_composite (after oni)"
+  info = "wave 2 = report_effects:<track>, report_enso_exposure, report_smoothing (after oni), report_convergence, report_software, report_lags, modelled_units (after onset_rate), seasonality (after rain_enso, occ_seasonality), report_who_enso_ratio (after group_labels), oni_composite (after oni)"
 )
-expect(
+expect_true(
   inherits(
     try(
       env$results_step_waves(list(
@@ -145,7 +149,7 @@ expect(
     ),
     "try-error"
   ),
-  "a dependency cycle stops"
+  info = "a dependency cycle stops"
 )
 
 # [3] the expanded order is the former hard-coded dispatch order (a full run
@@ -217,45 +221,45 @@ legacy <- c(
   # ENSO contrasts, all vs confirmed outbreaks, appended
   "report_confirmed_agreement"
 )
-expect(
+expect_true(
   identical(ids, legacy),
-  "expanded order == former results_dispatch() order + supplementary steps"
+  info = "expanded order == former results_dispatch() order + supplementary steps"
 )
 
 # [4] each step's runner calls its own ensure_*() (and only that one).
 cat("# [4] each runner calls its own ensure_*()\n")
 for (s in steps) {
   called <- grep("^ensure_", all.names(body(s$run)), value = TRUE)
-  expect(
+  expect_true(
     identical(called, paste0("ensure_", s$stem)) &&
       exists(called, envir = env, inherits = FALSE),
-    sprintf("%s runs ensure_%s()", s$id, s$stem)
+    info = sprintf("%s runs ensure_%s()", s$id, s$stem)
   )
 }
 
 # [5] the hindcast step disappears when results.scope.hindcast.enable is off.
 cat("# [5] hindcast toggle and track scope\n")
-expect(
+expect_true(
   !"hindcast" %in% names(env$results_steps(fake_ctx(hindcast = FALSE))),
-  "hindcast step absent when results.scope.hindcast.enable is false"
+  info = "hindcast step absent when results.scope.hindcast.enable is false"
 )
-expect(
+expect_true(
   !any(grepl(
     "^lag_averaging:",
     names(env$results_steps(fake_ctx(lag_avg = FALSE)))
   )),
-  "lag_averaging steps absent when results.derivation.lag_averaging.enable is false"
+  info = "lag_averaging steps absent when results.derivation.lag_averaging.enable is false"
 )
-expect(
+expect_true(
   !"report_kl_sweep" %in% names(env$results_steps(fake_ctx(kl_sweep = FALSE))),
-  "report_kl_sweep step absent when results.kl_sweep_dir is empty"
+  info = "report_kl_sweep step absent when results.kl_sweep_dir is empty"
 )
-expect(
+expect_true(
   !"report_membership" %in%
     names(env$results_steps(fake_ctx(kl_sweep = FALSE))),
-  "report_membership step absent when results.kl_sweep_dir / kl_sweep_cell are empty"
+  info = "report_membership step absent when results.kl_sweep_dir / kl_sweep_cell are empty"
 )
-expect(
+expect_true(
   !any(
     c(
       "report_national_zero_audit",
@@ -264,62 +268,62 @@ expect(
     ) %in%
       names(env$results_steps(fake_ctx(panel_sidecars = FALSE)))
   ),
-  "the occurrence-panel table steps are absent when their sidecars do not exist (an older run)"
+  info = "the occurrence-panel table steps are absent when their sidecars do not exist (an older run)"
 )
-expect(
+expect_true(
   !any(
     c("report_event_attrib", "report_event_af_model") %in%
       names(env$results_steps(fake_ctx(events = FALSE)))
   ),
-  "the event steps are absent when results.event_manifest is empty"
+  info = "the event steps are absent when results.event_manifest is empty"
 )
-expect(
+expect_true(
   !any(
     c("af_posterior", "event_af_posterior", "attrib_exposure_posterior") %in%
       names(env$results_steps(fake_ctx(af_posterior = FALSE)))
   ),
-  "the posterior AF steps are absent when results.af_posterior is false"
+  info = "the posterior AF steps are absent when results.af_posterior is false"
 )
-expect(
+expect_true(
   !"report_attrib_information" %in%
     names(env$results_steps(fake_ctx(attrib = FALSE))) &&
     !"report_attrib_information" %in%
       names(env$results_steps(fake_ctx(af_posterior = FALSE))),
-  "report_attrib_information needs an attribution factual and results.af_posterior"
+  info = "report_attrib_information needs an attribution factual and results.af_posterior"
 )
 no_ev <- names(env$results_steps(fake_ctx(events = FALSE)))
-expect(
+expect_true(
   "af_posterior" %in% no_ev && !"event_af_posterior" %in% no_ev,
-  "event_af_posterior also needs results.event_manifest; af_posterior does not"
+  info = "event_af_posterior also needs results.event_manifest; af_posterior does not"
 )
 one <- env$results_steps(fake_ctx(tracks = "occurrence"))
-expect(
+expect_true(
   identical(one[["report_enso_exposure"]]$after, "enso_relation:occurrence"),
-  "`enso_relation:*` follows fig1_tracks"
+  info = "`enso_relation:*` follows fig1_tracks"
 )
 
 # [6] results_select_steps() rejects an unknown id and keeps registry order.
 cat("# [6] selection\n")
-expect(
+expect_true(
   inherits(
     try(env$results_select_steps(ctx, "bogus"), silent = TRUE),
     "try-error"
   ),
-  "an unknown step id stops"
+  info = "an unknown step id stops"
 )
 sel <- env$results_select_steps(ctx, c("oni", "enso_relation:duration"))
-expect(
+expect_true(
   identical(names(sel), c("enso_relation:duration", "oni")),
-  "a selection keeps registry order"
+  info = "a selection keeps registry order"
 )
 
 cat("# [7] artefact paths\n")
 p <- env$results_step_paths(ctx, steps[["hindcast"]])
-expect(
+expect_true(
   length(p) == 4L && all(startsWith(p, "generated_data//results/manuscript/")),
-  "hindcast writes four artefacts under the config's results dir"
+  info = "hindcast writes four artefacts under the config's results dir"
 )
-expect(
+expect_true(
   identical(
     env$make_results_run_file(
       ctx$opt,
@@ -328,10 +332,7 @@ expect(
     ),
     "generated_data//results/manuscript/tasks"
   ),
-  "results_tasks_dir sits in the config's results dir"
+  info = "results_tasks_dir sits in the config's results dir"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

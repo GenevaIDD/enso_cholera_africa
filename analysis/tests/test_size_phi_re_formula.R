@@ -19,8 +19,6 @@ source("analysis/utils/config.R")
 source("analysis/utils/formula.R") # model-term assembly
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 # Minimal opt builder — no data needed for formula construction.
@@ -78,23 +76,29 @@ phi_formula_text <- function(bf_obj) {
 cat("\n[1] phi_re = constant: no phi sub-formula\n")
 opt <- mk_opt("constant")
 bf <- build_size_formula(opt, dummy_dat)
-expect(inherits(bf, "brmsformula"), "constant: result is brmsformula")
-expect(is.null(phi_formula_text(bf)), "constant: no phi sub-formula attached")
+expect_true(
+  inherits(bf, "brmsformula"),
+  info = "constant: result is brmsformula"
+)
+expect_true(
+  is.null(phi_formula_text(bf)),
+  info = "constant: no phi sub-formula attached"
+)
 
 # --- 2. region: phi ~ 1 + (1 | AFRO_region) --------------------------------
 cat("\n[2] phi_re = region\n")
 opt <- mk_opt("region")
 bf <- build_size_formula(opt, dummy_dat)
-expect(inherits(bf, "brmsformula"), "region: result is brmsformula")
+expect_true(inherits(bf, "brmsformula"), info = "region: result is brmsformula")
 phi_txt <- phi_formula_text(bf)
-expect(!is.null(phi_txt), "region: phi sub-formula present")
-expect(
+expect_true(!is.null(phi_txt), info = "region: phi sub-formula present")
+expect_true(
   grepl("AFRO_region", phi_txt, fixed = TRUE),
-  "region: grouping term contains AFRO_region"
+  info = "region: grouping term contains AFRO_region"
 )
-expect(
+expect_true(
   !grepl("country", phi_txt, fixed = TRUE),
-  "region: grouping term does NOT contain country"
+  info = "region: grouping term does NOT contain country"
 )
 
 # --- 3. region_country: phi ~ 1 + (1 | AFRO_region/country) ---------------
@@ -102,14 +106,14 @@ cat("\n[3] phi_re = region_country\n")
 opt <- mk_opt("region_country")
 bf <- build_size_formula(opt, dummy_dat)
 phi_txt <- phi_formula_text(bf)
-expect(!is.null(phi_txt), "region_country: phi sub-formula present")
-expect(
+expect_true(!is.null(phi_txt), info = "region_country: phi sub-formula present")
+expect_true(
   grepl("AFRO_region/country", phi_txt, fixed = TRUE),
-  "region_country: grouping is AFRO_region/country"
+  info = "region_country: grouping is AFRO_region/country"
 )
-expect(
+expect_true(
   !grepl("ADM1", phi_txt, fixed = TRUE),
-  "region_country: grouping does NOT contain ADM1"
+  info = "region_country: grouping does NOT contain ADM1"
 )
 
 # --- 4. region_country_adm1: phi ~ 1 + (1 | AFRO_region/country/ADM1) ----
@@ -117,10 +121,13 @@ cat("\n[4] phi_re = region_country_adm1\n")
 opt <- mk_opt("region_country_adm1")
 bf <- build_size_formula(opt, dummy_dat)
 phi_txt <- phi_formula_text(bf)
-expect(!is.null(phi_txt), "region_country_adm1: phi sub-formula present")
-expect(
+expect_true(
+  !is.null(phi_txt),
+  info = "region_country_adm1: phi sub-formula present"
+)
+expect_true(
   grepl("AFRO_region/country/ADM1", phi_txt, fixed = TRUE),
-  "region_country_adm1: grouping is AFRO_region/country/ADM1"
+  info = "region_country_adm1: grouping is AFRO_region/country/ADM1"
 )
 
 # --- 5. validate_size_options: invalid phi_re throws ----------------------
@@ -133,10 +140,6 @@ threw <- tryCatch(
   },
   error = function(e) TRUE
 )
-expect(isTRUE(threw), "phi_re='bad_value' raises an error")
+expect_true(isTRUE(threw), info = "phi_re='bad_value' raises an error")
 
-cat(sprintf("\n=== %d passed, %d failed ===\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(save = "no", status = 1)
-}
-message("PASS  test_size_phi_re_formula")
+test_done()

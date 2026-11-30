@@ -14,8 +14,6 @@ suppressPackageStartupMessages({
   library(tibble)
   library(lubridate)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 for (m in c(
   "base",
@@ -37,7 +35,7 @@ nm <- c(
   nbr_coverage_share_name(500L, "group"),
   nbr_coverage_share_name(500L, "registry", "hmm_clusters")
 )
-expect(
+expect_true(
   identical(
     nm,
     c(
@@ -46,25 +44,25 @@ expect(
       "nbr_cov_lag1_r500_parthmmclusters"
     )
   ),
-  "nbr_cov_lag1_r500[_pg|_parthmmclusters]"
+  info = "nbr_cov_lag1_r500[_pg|_parthmmclusters]"
 )
-expect(
+expect_true(
   !any(grepl(nbr_covariate_pattern(), c(nm, "own_cov_lag1"))),
-  "no share column matches nbr_covariate_pattern()"
+  info = "no share column matches nbr_covariate_pattern()"
 )
-expect(
+expect_true(
   identical(
     sub("^nbr_cov_lag1_", "nbr_lag1_", nm[3]),
     nbr_covariate_name(500L, "raw", "registry", "hmm_clusters")
   ),
-  "same tail as the raw covariate"
+  info = "same tail as the raw covariate"
 )
-expect(
+expect_true(
   identical(
     as.character(contagion_coverage_csv_path("g/x_ep-gs_nz60.rds")),
     "g/x_ep-gs_nz60.contagion_coverage.csv"
   ),
-  "<panel>.contagion_coverage.csv"
+  info = "<panel>.contagion_coverage.csv"
 )
 
 # contagion_coverage_shares(): the raw-kernel coverage share over the same
@@ -98,18 +96,18 @@ months <- d(c("2016-02-01", "2016-03-01"))
 full <- tidyr::expand_grid(ADM1 = u, t_start = months) %>%
   mutate(covered = TRUE)
 sh <- contagion_coverage_shares(full, D, rhos = 500L)
-expect(
+expect_true(
   all(abs(sh$nbr_cov_lag1_r500[sh$ADM1 != "CCC_1"] - 1) < 1e-12),
-  "full coverage -> share 1 (CCC is effectively isolated: exp(-2000) underflows to 0)"
+  info = "full coverage -> share 1 (CCC is effectively isolated: exp(-2000) underflows to 0)"
 )
 half <- full %>% mutate(covered = ADM1 != "BBB_1")
 sh2 <- contagion_coverage_shares(half, D, rhos = 500L)
 K <- exp(-D / 500)
 w <- K["AAA_1", ] / sum(K["AAA_1", ])
-expect(
+expect_true(
   abs(sh2$nbr_cov_lag1_r500[sh2$ADM1 == "AAA_1"][1] - (1 - w[["BBB_1"]])) <
     1e-12,
-  "share = kernel weight of the covered neighbours (AAA_1: 1 - w_BBB)"
+  info = "share = kernel weight of the covered neighbours (AAA_1: 1 - w_BBB)"
 )
 part <- data.frame(iso3 = c("AAA", "BBB"), group = c("g1", "g1"))
 sh3 <- contagion_coverage_shares(
@@ -118,11 +116,11 @@ sh3 <- contagion_coverage_shares(
   rhos = 500L,
   partitions = list(hmm_clusters = part)
 )
-expect(
+expect_true(
   "nbr_cov_lag1_r500_parthmmclusters" %in%
     names(sh3) &&
     all(sh3$nbr_cov_lag1_r500_parthmmclusters[sh3$ADM1 == "CCC_1"] == 0),
-  "partition variant: a unit outside the registry gets 0 (as the covariate's NA -> 0)"
+  info = "partition variant: a unit outside the registry gets 0 (as the covariate's NA -> 0)"
 )
 
 # adm1_coverage_grid(): an ADM1 is covered at t when a gid of it is covered at
@@ -138,9 +136,9 @@ gr <- adm1_coverage_grid(
   tidyr::expand_grid(ADM1 = c("AAA_1", "AAA_2"), t_start = months),
   lag = 1L
 )
-expect(
+expect_true(
   identical(gr$covered, c(TRUE, FALSE, FALSE, TRUE)),
-  "covered at t when a gid of the ADM1 is covered at t-1 (AAA_1 Feb <- Jan; AAA_2 Mar <- Feb)"
+  info = "covered at t when a gid of the ADM1 is covered at t-1 (AAA_1 Feb <- Jan; AAA_2 Mar <- Feb)"
 )
 td <- tempfile("cov")
 dir.create(td)
@@ -173,7 +171,7 @@ cv <- suppressMessages(contagion_coverage_gid(
   nz_on = FALSE,
   nz_path = nzp
 ))
-expect(
+expect_true(
   setequal(
     paste(cv$gid, cv$month),
     paste(
@@ -181,7 +179,7 @@ expect(
       d(c("2016-01-01", "2016-02-01", "2016-03-01", "2016-04-01"))
     )
   ),
-  "reporting windows (ADM1 window honoured) UNION episode months; no national zeros when off"
+  info = "reporting windows (ADM1 window honoured) UNION episode months; no national zeros when off"
 )
 cv2 <- suppressMessages(contagion_coverage_gid(
   br,
@@ -191,9 +189,9 @@ cv2 <- suppressMessages(contagion_coverage_gid(
   nz_on = TRUE,
   nz_path = nzp
 ))
-expect(
+expect_true(
   sum(cv2$month == d("2016-06-01")) == 2L,
-  "national-zero month covers both gids when on (explicit path)"
+  info = "national-zero month covers both gids when on (explicit path)"
 )
 
 # adm1_activity_grid(): the global-month activity grid.
@@ -204,10 +202,10 @@ ag <- adm1_activity_grid(
   c("AAA_1", "BBB_1"),
   d(c("2016-03-01", "2016-04-01"))
 )
-expect(
+expect_true(
   identical(ag$ongoing_outbreak_lag1[ag$ADM1 == "BBB_1"], c(TRUE, FALSE)) &&
     !any(ag$ongoing_outbreak_lag1[ag$ADM1 == "AAA_1"]),
-  "BBB_1 active in Feb reads as lag-1 activity in March on the global grid"
+  info = "BBB_1 active in Feb reads as lag-1 activity in March on the global grid"
 )
 
 # Table D33 columns pinned; the step is off without the sidecar.
@@ -236,8 +234,11 @@ s39 <- contagion_coverage_table(
   "nbr_cov_lag1_r500",
   data.frame(iso3 = "AAA", group = "enso_east")
 )
-expect(identical(names(s39), CONTAGION_COVERAGE_COLS), "D33 columns pinned")
-expect(
+expect_true(
+  identical(names(s39), CONTAGION_COVERAGE_COLS),
+  info = "D33 columns pinned"
+)
+expect_true(
   s39$panel_rows == 2L &&
     abs(s39$nbr_cov_share_mean - 0.4) < 1e-12 &&
     s39$rows_zero_cover == 1L &&
@@ -245,7 +246,7 @@ expect(
     s39$adm1_months == 2L &&
     s39$adm1_months_covered == 1L &&
     s39$group == "enso_east",
-  "D33 counts"
+  info = "D33 counts"
 )
 ids <- function(p) {
   names(results_steps(list2env(
@@ -258,15 +259,13 @@ ids <- function(p) {
     parent = emptyenv()
   )))
 }
-expect(
+expect_true(
   "report_contagion_coverage" %in%
     ids("x.csv") &&
     !"report_contagion_coverage" %in% ids(""),
-  "D33 step on only with the sidecar"
+  info = "D33 step on only with the sidecar"
 )
 
 unlink(td, recursive = TRUE)
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+
+test_done()

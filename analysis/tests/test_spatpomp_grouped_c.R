@@ -23,25 +23,8 @@ source("analysis/utils/spatpomp_core_c.R") # also sources spatpomp_core.R
 # ---------------------------------------------------------------------------
 # Test harness
 # ---------------------------------------------------------------------------
-.fails <- 0L
-.passes <- 0L
 
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
-expect_equal <- function(a, b, label, tol = 1e-9) {
-  ok <- isTRUE(all.equal(as.numeric(a), as.numeric(b), tolerance = tol))
-  if (!ok) {
-    cat(sprintf(
-      "         got[1]=%s  want[1]=%s\n",
-      as.numeric(a)[1],
-      as.numeric(b)[1]
-    ))
-  }
-  expect_true(ok, label)
-}
-expect_error <- function(expr, label) {
-  ok <- inherits(try(force(expr), silent = TRUE), "try-error")
-  expect_true(ok, label)
-}
 
 cat(
   "# test_spatpomp_grouped_c — .build_grouping_sub + C-vs-R lp_static parity\n\n"
@@ -146,16 +129,18 @@ cat("## 1) .build_grouping_sub — fixed_draw_idx path\n")
     n_draws_in_filter = 1L,
     frame_tu = ft
   )
-  expect_true(!is.null(gsub_2), "1a: non-NULL result")
+  expect_true(!is.null(gsub_2), info = "1a: non-NULL result")
   expect_equal(
-    gsub_2$draws_sub_by_group$ga$S,
-    1L,
-    "1a: ga subset S=1 (fixed_draw_idx path)"
+    as.numeric(gsub_2$draws_sub_by_group$ga$S),
+    as.numeric(1L),
+    tolerance = 1e-9,
+    info = "1a: ga subset S=1 (fixed_draw_idx path)"
   )
   expect_equal(
-    gsub_2$draws_sub_by_group$gb$S,
-    1L,
-    "1a: gb subset S=1 (fixed_draw_idx path)"
+    as.numeric(gsub_2$draws_sub_by_group$gb$S),
+    as.numeric(1L),
+    tolerance = 1e-9,
+    info = "1a: gb subset S=1 (fixed_draw_idx path)"
   )
 
   # 1b: fixed_draw_idx > gb$S (=3) → clamped to 3; ga index = min(5,4) = 4
@@ -166,14 +151,16 @@ cat("## 1) .build_grouping_sub — fixed_draw_idx path\n")
     frame_tu = ft
   )
   expect_equal(
-    gsub_5$draws_sub_by_group$ga$S,
-    1L,
-    "1b: ga clamped to S=4 → 1-draw subset"
+    as.numeric(gsub_5$draws_sub_by_group$ga$S),
+    as.numeric(1L),
+    tolerance = 1e-9,
+    info = "1b: ga clamped to S=4 → 1-draw subset"
   )
   expect_equal(
-    gsub_5$draws_sub_by_group$gb$S,
-    1L,
-    "1b: gb clamped to S=3 → 1-draw subset"
+    as.numeric(gsub_5$draws_sub_by_group$gb$S),
+    as.numeric(1L),
+    tolerance = 1e-9,
+    info = "1b: gb clamped to S=3 → 1-draw subset"
   )
 
   cat(
@@ -186,14 +173,16 @@ cat("## 1) .build_grouping_sub — fixed_draw_idx path\n")
     frame_tu = ft
   )
   expect_equal(
-    gsub_nd$draws_sub_by_group$ga$S,
-    2L,
-    "1c: ga subsampled to min(2, 4) = 2"
+    as.numeric(gsub_nd$draws_sub_by_group$ga$S),
+    as.numeric(2L),
+    tolerance = 1e-9,
+    info = "1c: ga subsampled to min(2, 4) = 2"
   )
   expect_equal(
-    gsub_nd$draws_sub_by_group$gb$S,
-    2L,
-    "1c: gb subsampled to min(2, 3) = 2"
+    as.numeric(gsub_nd$draws_sub_by_group$gb$S),
+    as.numeric(2L),
+    tolerance = 1e-9,
+    info = "1c: gb subsampled to min(2, 3) = 2"
   )
 
   cat("\n## 1d: .build_grouping_sub — missing-bundle guard\n")
@@ -206,13 +195,13 @@ cat("## 1) .build_grouping_sub — fixed_draw_idx path\n")
       n_draws_in_filter = 1L,
       frame_tu = ft_extra
     ),
-    "1d: group 'gc' absent from draws_occ_by_group → error"
+    info = "1d: group 'gc' absent from draws_occ_by_group → error"
   )
 
   cat("\n## 1e: .build_grouping_sub — NULL grouping returns NULL\n")
   expect_true(
     is.null(.build_grouping_sub(NULL, 1L, 1L, ft)),
-    "1e: NULL grouping → NULL result"
+    info = "1e: NULL grouping → NULL result"
   )
 }
 
@@ -279,14 +268,15 @@ cat("\n## 2) C-vs-R lp_static parity (drop_region routing)\n")
   }
 
   expect_equal(
-    lp_c,
-    lp_ref,
-    "2a: grouped precompute_lp_components matches per-group reference (drop_region=TRUE)"
+    as.numeric(lp_c),
+    as.numeric(lp_ref),
+    tolerance = 1e-9,
+    info = "2a: grouped precompute_lp_components matches per-group reference (drop_region=TRUE)"
   )
 
   expect_true(
     all(is.finite(lp_c)),
-    "2b: lp_static is finite under grouped region-dropped routing"
+    info = "2b: lp_static is finite under grouped region-dropped routing"
   )
 
   # Group distinctness: ga (intercept=+2) and gb (intercept=-1.5) must differ
@@ -295,7 +285,7 @@ cat("\n## 2) C-vs-R lp_static parity (drop_region routing)\n")
   cat(sprintf("    ga mean lp=%.4f  gb mean lp=%.4f\n", ga_lp_mean, gb_lp_mean))
   expect_true(
     abs(ga_lp_mean - gb_lp_mean) > 1.0,
-    "2c: ga and gb lp_static means differ by >1 (each group's draws bundle was used)"
+    info = "2c: ga and gb lp_static means differ by >1 (each group's draws bundle was used)"
   )
 
   # Parity guard for drop_region: verify that drop_region=FALSE would MISS the
@@ -308,12 +298,10 @@ cat("\n## 2) C-vs-R lp_static parity (drop_region routing)\n")
   # Direct confirmation: lp_c values ≠ 0 (intercept is non-zero in both groups).
   expect_true(
     !all(lp_c == 0),
-    "2d: lp_c is non-zero (confirms draws bundle was read, not silently zeroed)"
+    info = "2d: lp_c is non-zero (confirms draws bundle was read, not silently zeroed)"
   )
 }
 
 # ---------------------------------------------------------------------------
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(save = "no", status = 1L)
-}
+
+test_done()

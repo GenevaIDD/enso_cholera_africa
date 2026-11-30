@@ -17,8 +17,6 @@ suppressPackageStartupMessages({
   library(lubridate)
   library(dplyr)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/base.R")
 source("analysis/utils/config.R")
@@ -37,31 +35,37 @@ err_of <- function(expr) {
 # NULL (no slicing) when unchunked or the total is unknown; the chunk's columns
 # otherwise; refuses a chunk past the total.
 cat("\n[1] .enso_chunk_cols()\n")
-expect(is.null(.enso_chunk_cols(list(), 10L)), "no offset / total -> NULL")
-expect(
-  is.null(.enso_chunk_cols(list(replicate_offset = 20L), 10L)),
-  "total unknown -> NULL (earlier behaviour)"
+expect_true(
+  is.null(.enso_chunk_cols(list(), 10L)),
+  info = "no offset / total -> NULL"
 )
-expect(
+expect_true(
+  is.null(.enso_chunk_cols(list(replicate_offset = 20L), 10L)),
+  info = "total unknown -> NULL (earlier behaviour)"
+)
+expect_true(
   is.null(.enso_chunk_cols(
     list(replicate_offset = 0L, replicate_total = 10L),
     10L
   )),
-  "single chunk (offset 0, total = n) -> NULL"
+  info = "single chunk (offset 0, total = n) -> NULL"
 )
 ch <- .enso_chunk_cols(list(replicate_offset = 20L, replicate_total = 50L), 10L)
-expect(
+expect_true(
   identical(ch$n_build, 50L) && identical(ch$cols, 21:30),
-  "chunk 21..30 of 50"
+  info = "chunk 21..30 of 50"
 )
-expect(
+expect_true(
   !is.null(err_of(.enso_chunk_cols(
     list(replicate_offset = 45L, replicate_total = 50L),
     10L
   ))),
-  "chunk past the total refused"
+  info = "chunk past the total refused"
 )
-expect(is.null(.enso_chunk_slice(NULL, ch)), "slice of NULL scenarios is NULL")
+expect_true(
+  is.null(.enso_chunk_slice(NULL, ch)),
+  info = "slice of NULL scenarios is NULL"
+)
 
 # With a real sampler (synthetic CFSv2 inputs), the chunks' slices bound
 # together equal the unchunked sample for every lag matrix; sampling only the
@@ -112,23 +116,23 @@ chunks <- lapply(seq(0L, N - n, by = n), function(off) {
 bound <- lapply(stats::setNames(names(full), names(full)), function(k) {
   do.call(cbind, lapply(chunks, `[[`, k))
 })
-expect(
+expect_true(
   identical(unname(lapply(bound, unname)), unname(lapply(full, unname))),
-  sprintf(
+  info = sprintf(
     "%d chunks of %d == unchunked sample of %d, every lag matrix",
     N / n,
     n,
     N
   )
 )
-expect(
+expect_true(
   identical(dim(chunks[[2]][[1]]), c(nrow(full[[1]]), n)),
-  "a chunk's matrices have n columns"
+  info = "a chunk's matrices have n columns"
 )
 own <- smp(n) # the old behaviour for the second chunk: its own n from the same seed
-expect(
+expect_true(
   !identical(unname(own[[1]]), unname(full[[1]][, n + seq_len(n)])),
-  "sampling only the chunk's n differs from the unchunked columns (the fixed bug)"
+  info = "sampling only the chunk's n differs from the unchunked columns (the fixed bug)"
 )
 
 # Both loaders route every ENSO sampler's n_rep through n_enso and slice the
@@ -155,42 +159,39 @@ for (fn in c("load_artefacts", ".load_artefacts_grouped")) {
     },
     ""
   )
-  expect(
+  expect_true(
     length(starts) == 4L,
-    sprintf("%s: four ENSO sampler calls found (%d)", fn, length(starts))
+    info = sprintf("%s: four ENSO sampler calls found (%d)", fn, length(starts))
   )
-  expect(
+  expect_true(
     all(grepl("n_rep\\s*=\\s*n_enso$", n_rep_of)),
-    sprintf("%s: every ENSO sampler gets n_rep = n_enso", fn)
+    info = sprintf("%s: every ENSO sampler gets n_rep = n_enso", fn)
   )
-  expect(
+  expect_true(
     grepl("enso_chunk\\s*<-\\s*\\.enso_chunk_cols\\(opt, n_replicates\\)", b),
-    sprintf("%s: chunk columns resolved from opt", fn)
+    info = sprintf("%s: chunk columns resolved from opt", fn)
   )
-  expect(
+  expect_true(
     grepl(
       "enso_scenarios\\s*=\\s*\\.enso_chunk_slice\\(enso_scenarios, enso_chunk\\)",
       b
     ),
-    sprintf("%s: returned scenarios sliced to the chunk", fn)
+    info = sprintf("%s: returned scenarios sliced to the chunk", fn)
   )
 }
 b07 <- paste(readLines("analysis/07b_simulator_spatpomp.R"), collapse = "\n")
-expect(
+expect_true(
   grepl('"--n_replicates_total"', b07, fixed = TRUE) &&
     grepl("opt$replicate_total", b07, fixed = TRUE),
-  "07b reads --n_replicates_total into opt$replicate_total"
+  info = "07b reads --n_replicates_total into opt$replicate_total"
 )
 PAYLOAD <- "analysis/bash/slurm/submit_forecast_groups.sh"
 if (!file.exists("analysis/RELEASE") || file.exists(PAYLOAD)) {
   pay <- paste(readLines(PAYLOAD), collapse = "\n")
-  expect(
+  expect_true(
     grepl('--n_replicates_total "${N_REPLICATES}"', pay, fixed = TRUE),
-    "the forecast payload passes the TU's total to every chunk"
+    info = "the forecast payload passes the TU's total to every chunk"
   )
 }
 
-cat(sprintf("\n%d passed, %d failed\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

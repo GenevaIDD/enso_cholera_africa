@@ -21,8 +21,6 @@ suppressPackageStartupMessages({
   library(tidyr)
 })
 source("analysis/utils/smoothing_core.R") # sources simulator_core.R, spatpomp_core{,_c}.R
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 GOLDEN_PATH <- "analysis/tests/golden/bpfilter_traj_full_golden.rds"
@@ -165,7 +163,7 @@ if (CAPTURE) {
   dir.create(dirname(GOLDEN_PATH), recursive = TRUE, showWarnings = FALSE)
   saveRDS(gold, GOLDEN_PATH)
   cat("captured", length(gold), "cases ->", GOLDEN_PATH, "\n")
-  quit(status = 0L)
+  test_skip(paste("golden captured:", GOLDEN_PATH))
 }
 if (!file.exists(GOLDEN_PATH)) {
   stop("golden missing: run with --capture first")
@@ -190,37 +188,37 @@ run_mode <- function(cs, mode, k = 1L) {
 # threads both keys; both callers pass them on.
 cat("## C: config\n")
 fc0 <- resolve_filter_cfg(list())
-expect(
+expect_true(
   identical(fc0$traj_storage, "pruned") && identical(fc0$traj_prune_every, 1L),
-  "C1 resolve_filter_cfg() defaults: traj_storage pruned, traj_prune_every 1"
+  info = "C1 resolve_filter_cfg() defaults: traj_storage pruned, traj_prune_every 1"
 )
 d_flt <- get_default_options()$simulator$filter
-expect(
+expect_true(
   identical(d_flt$traj_storage, "pruned") &&
     identical(d_flt$traj_prune_every, 1L),
-  "C2 get_default_options() carries the same defaults"
+  info = "C2 get_default_options() carries the same defaults"
 )
 fc1 <- resolve_filter_cfg(list(
   traj_storage = "pruned_float32",
   traj_prune_every = 4
 ))
-expect(
+expect_true(
   identical(fc1$traj_storage, "pruned_float32") &&
     identical(fc1$traj_prune_every, 4L),
-  "C3 resolve_filter_cfg() passes both keys through"
+  info = "C3 resolve_filter_cfg() passes both keys through"
 )
-expect(
+expect_true(
   is_err(resolve_filter_cfg(list(traj_storage = "compact"))) &&
     is_err(resolve_filter_cfg(list(traj_prune_every = 0))) &&
     is_err(resolve_filter_cfg(list(traj_prune_every = c(1, 2)))),
-  "C4 an unknown traj_storage and a non-positive / vector traj_prune_every are refused"
+  info = "C4 an unknown traj_storage and a non-positive / vector traj_prune_every are refused"
 )
-expect(
+expect_true(
   identical(
     as.character(utils::packageVersion("spatPomp")),
     .SP_TRAJ_COMPACT_SPATPOMP_VERSION
   ),
-  "C5 installed spatPomp is the version .bpfilter_traj_compact() was copied from"
+  info = "C5 installed spatPomp is the version .bpfilter_traj_compact() was copied from"
 )
 cfg_path <- tempfile(fileext = ".yml")
 yaml::write_yaml(
@@ -249,13 +247,13 @@ yaml::write_yaml(
   cfg_path
 )
 S0 <- smoothing_make_config(list(config = cfg_path))
-expect(
+expect_true(
   identical(S1$TRAJ_STORAGE, "full") &&
     identical(S1$TRAJ_PRUNE_EVERY, 3L) &&
     identical(S0$TRAJ_STORAGE, "pruned") &&
     identical(S0$TRAJ_PRUNE_EVERY, 1L) &&
     identical(smoothing_default_config()$TRAJ_STORAGE, "pruned"),
-  "C6 smoothing_make_config() threads the keys; a config without them gets pruned / 1"
+  info = "C6 smoothing_make_config() threads the keys; a config without them gets pruned / 1"
 )
 call_passes <- function(path, fn = NULL) {
   txt <- if (is.null(fn)) readLines(path) else deparse(get(fn))
@@ -265,10 +263,10 @@ call_passes <- function(path, fn = NULL) {
     txt
   )
 }
-expect(
+expect_true(
   call_passes(NULL, "smoothing_filter_one") &&
     call_passes("analysis/07b_simulator_spatpomp.R"),
-  "C7 smoothing_filter_one() and 07b pass traj_storage / prune_every to the filter"
+  info = "C7 smoothing_filter_one() and 07b pass traj_storage / prune_every to the filter"
 )
 
 # ===========================================================================
@@ -283,15 +281,22 @@ for (nm in names(CASES)) {
   cs <- CASES[[nm]]
   cat(sprintf("\n## %s (Np = %d, %s blocks)\n", nm, cs$Np, cs$gran))
   full <- run_mode(cs, "full")
-  expect(
+  expect_true(
     identical(full, gold[[nm]]),
-    sprintf("G1 %s: full == pre-change golden (trajectory and logLik)", nm)
+    info = sprintf(
+      "G1 %s: full == pre-change golden (trajectory and logLik)",
+      nm
+    )
   )
   ntimes <- dim(full$filter_traj)[3] - 1L
   for (k in c(1L, 3L, ntimes + 5L)) {
-    expect(
+    expect_true(
       identical(run_mode(cs, "pruned", k), full),
-      sprintf("P1 %s: pruned (prune_every = %d) identical() to full", nm, k)
+      info = sprintf(
+        "P1 %s: pruned (prune_every = %d) identical() to full",
+        nm,
+        k
+      )
     )
   }
   # Pruning really drops columns (the identity above is not vacuous).
@@ -305,9 +310,9 @@ for (nm in names(CASES)) {
     verbose = FALSE
   ))
   kc <- e$kept_cols
-  expect(
+  expect_true(
     all(kc[nrow(kc), ] == cs$Np) && sum(kc) < 0.5 * length(kc) * cs$Np,
-    sprintf(
+    info = sprintf(
       "P2 %s: top level full, store < half of full (kept %.1f %%)",
       nm,
       100 * sum(kc) / (length(kc) * cs$Np)
@@ -319,25 +324,25 @@ for (nm in names(CASES)) {
   b <- f32$filter_traj
   is_int <- a == round(a)
   rel <- abs(a - b) / pmax(abs(a), .Machine$double.xmin)
-  expect(
+  expect_true(
     identical(f32$logLik, full$logLik),
-    sprintf("F1 %s: float32 logLik identical", nm)
+    info = sprintf("F1 %s: float32 logLik identical", nm)
   )
-  expect(
+  expect_true(
     identical(dim(a), dim(b)) && identical(dimnames(a), dimnames(b)),
-    sprintf("F2 %s: float32 trajectory dims / dimnames identical", nm)
+    info = sprintf("F2 %s: float32 trajectory dims / dimnames identical", nm)
   )
-  expect(
+  expect_true(
     identical(a[is_int], b[is_int]),
-    sprintf(
+    info = sprintf(
       "F3 %s: float32 integer-valued states exact (%d entries)",
       nm,
       sum(is_int)
     )
   )
-  expect(
+  expect_true(
     any(!is_int) && max(rel[!is_int]) < 1e-6,
-    sprintf(
+    info = sprintf(
       "F4 %s: float32 non-integer states within 1e-6 relative (max %.2e, %d entries)",
       nm,
       max(rel[!is_int]),
@@ -345,9 +350,9 @@ for (nm in names(CASES)) {
     )
   )
   for (k in c(3L)) {
-    expect(
+    expect_true(
       identical(run_mode(cs, "pruned_float32", k), f32),
-      sprintf("F5 %s: float32 result does not depend on prune_every", nm)
+      info = sprintf("F5 %s: float32 result does not depend on prune_every", nm)
     )
   }
 }
@@ -388,9 +393,9 @@ for (gran in c("country", "adm1")) {
       if (!identical(pr_r, full_r)) n_diff <- n_diff + 1L
     }
   }
-  expect(
+  expect_true(
     n_diff == 0L,
-    sprintf(
+    info = sprintf(
       "R1 %s blocks: pruned identical() to full on %d runs (Np 5/10/20, 120 months; %d differ)",
       gran,
       n_run,
@@ -399,7 +404,4 @@ for (gran in c("country", "adm1")) {
   )
 }
 
-cat(sprintf("\n# Results: %d PASS  %d FAIL\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

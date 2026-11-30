@@ -23,8 +23,6 @@ source("analysis/utils/config.R")
 source("analysis/utils/formula.R")
 source("analysis/utils/paths.R") # nbr_covariate_name(): call-time dependency of build_formula_terms()
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 SPEC_PATH <- "analysis/model_terms_deployed.yml"
@@ -323,9 +321,9 @@ AMPLE_DAT <- .make_dat(
 .same_set <- function(got, want, what) {
   extra <- setdiff(got, want)
   miss <- setdiff(want, got)
-  expect(
+  expect_true(
     length(extra) == 0L && length(miss) == 0L,
-    sprintf(
+    info = sprintf(
       "%s match the yml%s%s",
       what,
       if (length(extra)) {
@@ -347,12 +345,12 @@ cat("\n[1] results config -> deploy config -> fit batches\n")
 spec <- yaml::read_yaml(SPEC_PATH)
 res_cfg <- yaml::read_yaml(RESULTS_PATH)
 deploy_path <- res_cfg$results$deploy_config %||% ""
-expect(
+expect_true(
   nzchar(deploy_path) && file.exists(deploy_path),
-  sprintf("results.deploy_config resolves (%s)", deploy_path)
+  info = sprintf("results.deploy_config resolves (%s)", deploy_path)
 )
 if (!nzchar(deploy_path) || !file.exists(deploy_path)) {
-  quit(status = 1)
+  fail(sprintf("results.deploy_config does not resolve (%s)", deploy_path))
 }
 cat(sprintf(
   "  deploy: %s (yml written against %s)\n",
@@ -364,10 +362,10 @@ fits <- yaml::read_yaml(deploy_path)$deploy$fits
 # The deployed formulas also depend on code the builders do not see.
 occ_src <- readLines("analysis/04_fit_occ_brms_cb.R", warn = FALSE)
 dur_src <- readLines("analysis/04_fit_dur_brms_cb.R", warn = FALSE)
-expect(
+expect_true(
   any(grepl("family\\s*=\\s*poisson\\(\\)", occ_src)) &&
     any(grepl("family\\s*=\\s*poisson\\(\\)", dur_src)),
-  "occurrence and duration brms_cb scripts fit family = poisson()"
+  info = "occurrence and duration brms_cb scripts fit family = poisson()"
 )
 
 # --- [2] every config of every batch -----------------------------------------
@@ -375,9 +373,9 @@ for (key in names(TRACK_OF)) {
   track <- TRACK_OF[[key]]
   want <- spec$tracks[[track]]
   cat(sprintf("\n[2] %s (%s)\n", track, key))
-  expect(
+  expect_true(
     identical(want$batch_key, key),
-    sprintf("yml %s.batch_key is %s", track, key)
+    info = sprintf("yml %s.batch_key is %s", track, key)
   )
 
   batch <- fits[[key]] %||% ""
@@ -386,9 +384,9 @@ for (key in names(TRACK_OF)) {
     list.files(bdir, pattern = "\\.yml$", full.names = TRUE),
     file.path(bdir, "manifest.yml")
   ))
-  expect(
+  expect_true(
     nzchar(batch) && length(cfgs) > 0L,
-    sprintf("batch %s has %d config(s)", batch, length(cfgs))
+    info = sprintf("batch %s has %d config(s)", batch, length(cfgs))
   )
   if (length(cfgs) == 0L) {
     next
@@ -414,9 +412,9 @@ for (key in names(TRACK_OF)) {
     )
   })
   errs <- vapply(recs, function(r) !is.null(r$.error), logical(1))
-  expect(
+  expect_true(
     !any(errs),
-    sprintf(
+    info = sprintf(
       "all %d configs resolve and build (errors: %s)",
       length(cfgs),
       paste(
@@ -430,21 +428,21 @@ for (key in names(TRACK_OF)) {
   }
 
   u <- unique(recs)
-  expect(
+  expect_true(
     length(u) == 1L,
-    sprintf("one term set across the batch (%d distinct)", length(u))
+    info = sprintf("one term set across the batch (%d distinct)", length(u))
   )
   r <- u[[1L]]
 
-  expect(
+  expect_true(
     identical(r$backend, want$backend),
-    sprintf("backend = %s", want$backend)
+    info = sprintf("backend = %s", want$backend)
   )
-  expect(
+  expect_true(
     identical(r$family, want$family) && identical(r$link, want$link %||% "log"),
-    sprintf("family = %s(%s)", want$family, want$link %||% "log")
+    info = sprintf("family = %s(%s)", want$family, want$link %||% "log")
   )
-  expect(!isTRUE(r$dup), "no duplicated term")
+  expect_true(!isTRUE(r$dup), info = "no duplicated term")
   .same_set(r$fixed, .expand(want$fixed_effects, r$nbr), "fixed effects")
   .same_set(r$baseline, .expand(want$baseline, r$nbr), "baseline terms")
   .same_set(r$re, .expand(want$re_terms, r$nbr), "RE terms")
@@ -464,9 +462,9 @@ for (key in names(TRACK_OF)) {
     },
     logical(1)
   )]
-  expect(
+  expect_true(
     length(hit) == 0L,
-    sprintf(
+    info = sprintf(
       "none of not_in_model in any term%s",
       if (length(hit)) {
         paste0(" (found: ", paste(hit, collapse = ", "), ")")
@@ -477,7 +475,4 @@ for (key in names(TRACK_OF)) {
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

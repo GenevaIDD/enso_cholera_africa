@@ -25,8 +25,6 @@ source("analysis/utils/paths.R") # make_results_run_file()
 # available — exactly as 09/10 do. Inert when deploy_config is "".
 source("analysis/utils/deploy_core.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 CONFIG_PATH <- "analysis/configs/results/manuscript.yml"
@@ -50,8 +48,14 @@ cat("# manuscript results config coverage\n")
 # in manuscript.yml) means a decision nobody consumes.
 cat("\n[1] defaults <-> manuscript.yml leaf-path parity\n")
 
-expect(!is.null(defaults$results), "get_default_options() has a results block")
-expect(!is.null(shipped$results), "manuscript.yml has a results block")
+expect_true(
+  !is.null(defaults$results),
+  info = "get_default_options() has a results block"
+)
+expect_true(
+  !is.null(shipped$results),
+  info = "manuscript.yml has a results block"
+)
 
 def_leaves <- sort(leaf_paths(defaults$results))
 ship_leaves <- sort(leaf_paths(shipped$results))
@@ -59,23 +63,23 @@ ship_leaves <- sort(leaf_paths(shipped$results))
 missing <- setdiff(def_leaves, ship_leaves)
 orphan <- setdiff(ship_leaves, def_leaves)
 
-expect(
+expect_true(
   length(missing) == 0L,
-  sprintf(
+  info = sprintf(
     "manuscript.yml restates every default key (missing: %s)",
     if (length(missing)) paste(missing, collapse = ", ") else "none"
   )
 )
-expect(
+expect_true(
   length(orphan) == 0L,
-  sprintf(
+  info = sprintf(
     "manuscript.yml has no orphan key (orphan: %s)",
     if (length(orphan)) paste(orphan, collapse = ", ") else "none"
   )
 )
-expect(
+expect_true(
   setequal(names(defaults$results), names(shipped$results)),
-  sprintf(
+  info = sprintf(
     "same sub-blocks (defaults: %s | shipped: %s)",
     paste(sort(names(defaults$results)), collapse = ","),
     paste(sort(names(shipped$results)), collapse = ",")
@@ -84,9 +88,9 @@ expect(
 
 # `redo_cache` is an operational override, not an output decision. It must stay
 # a CLI-only flag on 09 — a YAML key would imply it is part of the record.
-expect(
+expect_true(
   !("redo_cache" %in% unlist(lapply(defaults$results, names))),
-  "redo_cache is NOT a results config key (CLI-only operational override)"
+  info = "redo_cache is NOT a results config key (CLI-only operational override)"
 )
 
 # --- 2. manuscript.yml is self-contained -------------------------------------
@@ -97,13 +101,13 @@ opt <- make_options_from_config(
   cli_argv = c("--config", CONFIG_PATH)
 )
 
-expect(
+expect_true(
   identical(opt$results, shipped$results),
-  "resolved opt$results is identical to the raw YAML (nothing filled in)"
+  info = "resolved opt$results is identical to the raw YAML (nothing filled in)"
 )
-expect(
+expect_true(
   is.null(opt$occurrence) && is.null(opt$size),
-  "no model block is materialised (detected_model is NULL for a results config)"
+  info = "no model block is materialised (detected_model is NULL for a results config)"
 )
 
 # --- 2b. manuscript_synth.yml: the same contract -----------------------------
@@ -115,9 +119,9 @@ SYNTH_PATH <- "analysis/configs/results/manuscript_synth.yml"
 cat("\n[2b] manuscript_synth.yml: leaf parity + zero default fills\n")
 ship_s <- yaml::read_yaml(SYNTH_PATH)
 l_s <- sort(leaf_paths(ship_s$results))
-expect(
+expect_true(
   identical(sort(leaf_paths(defaults$results)), l_s),
-  sprintf(
+  info = sprintf(
     "manuscript_synth.yml restates every default key, no orphan (missing: %s | orphan: %s)",
     paste(setdiff(def_leaves, l_s), collapse = ", "),
     paste(setdiff(l_s, def_leaves), collapse = ", ")
@@ -127,24 +131,24 @@ opt_s <- make_options_from_config(
   option_list = list(),
   cli_argv = c("--config", SYNTH_PATH)
 )
-expect(
+expect_true(
   identical(opt_s$results, ship_s$results),
-  "manuscript_synth.yml resolves to the raw YAML (nothing filled in)"
+  info = "manuscript_synth.yml resolves to the raw YAML (nothing filled in)"
 )
-expect(
+expect_true(
   identical(
     ship_s$results$deploy_config,
     "analysis/configs/deploy/synth_run1.yml"
   ),
-  "manuscript_synth.yml points at synth_run1"
+  info = "manuscript_synth.yml points at synth_run1"
 )
-expect(
+expect_true(
   identical(ship_s$results$derivation$enso_phase$smoothing, "episode") &&
     identical(ship_s$results$derivation$rate_pop_year, "window") &&
     identical(ship_s$results$inputs$episode_national_zero_rule, "r3") &&
     identical(ship_s$results$inputs$episode_at_risk_start, "after_episode") &&
     identical(ship_s$results$inputs$episode_adm1_overlap, "censor_orphan"),
-  "manuscript_synth.yml carries the manuscript choices (enso_phase episode, rate_pop_year window, r3 / ae / a1c)"
+  info = "manuscript_synth.yml carries the manuscript choices (enso_phase episode, rate_pop_year window, r3 / ae / a1c)"
 )
 
 # --- 3. make_results_run_file() path distinctness -------------------------------
@@ -266,17 +270,17 @@ paths <- c(
   )
 )
 
-expect(
+expect_true(
   length(unique(paths)) == length(paths),
-  sprintf("all %d track x sets x kind paths are distinct", length(paths))
+  info = sprintf("all %d track x sets x kind paths are distinct", length(paths))
 )
 # `outdir` defaults to "generated_data/" WITH a trailing slash, so file.path()
 # yields "generated_data//results/...". That doubled separator is the house
 # behaviour of every sibling builder (paths.R::make_sim_run_file()) and is
 # inert on disk; normalise rather than diverge from the siblings here.
-expect(
+expect_true(
   all(grepl("^generated_data/+results/manuscript/", paths)),
-  "artefacts land in <outdir>/results/<config run tag>/"
+  info = "artefacts land in <outdir>/results/<config run tag>/"
 )
 
 bumped <- make_results_run_file(
@@ -286,14 +290,14 @@ bumped <- make_results_run_file(
   schema = "v99",
   config_path = CONFIG_PATH
 )
-expect(
+expect_true(
   !identical(bumped, paths[length(tracks) + 1L]),
-  "bumping the schema token changes the artefact path"
+  info = "bumping the schema token changes the artefact path"
 )
 
 # A sets key must not depend on the order the sets were requested in, or the
 # same derived table would be written twice under two names.
-expect(
+expect_true(
   identical(
     make_results_run_file(
       opt,
@@ -310,10 +314,10 @@ expect(
       config_path = CONFIG_PATH
     )
   ),
-  "sets key is order-invariant"
+  info = "sets key is order-invariant"
 )
 
-expect(
+expect_true(
   inherits(
     try(
       make_results_run_file(
@@ -326,19 +330,19 @@ expect(
     ),
     "try-error"
   ),
-  "omitting schema is an error (an unversioned filename cannot be invalidated)"
+  info = "omitting schema is an error (an unversioned filename cannot be invalidated)"
 )
 
 # --- 4. Registry entry merges recursively ------------------------------------
 cat("\n[4] results is registered as a recursive, always-filled block\n")
 
-expect(
+expect_true(
   identical(.CONFIG_TOPLEVEL_BLOCKS$results$merge, "recursive"),
-  "results merges recursively (the block is 2 levels deep)"
+  info = "results merges recursively (the block is 2 levels deep)"
 )
-expect(
+expect_true(
   identical(.CONFIG_TOPLEVEL_BLOCKS$results$fill_when_absent, TRUE),
-  "results is materialised even when a config omits it"
+  info = "results is materialised even when a config omits it"
 )
 
 tmp <- tempfile(fileext = ".yml")
@@ -349,24 +353,21 @@ opt_min <- make_options_from_config(
   cli_argv = c("--config", tmp)
 )
 
-expect(
+expect_true(
   identical(opt_min$results$thresholds$low_signal, 9L) ||
     identical(opt_min$results$thresholds$low_signal, 9),
-  "explicit nested results.thresholds.low_signal overrides the default"
+  info = "explicit nested results.thresholds.low_signal overrides the default"
 )
-expect(
+expect_true(
   identical(
     opt_min$results$thresholds$prob_threshold,
     defaults$results$thresholds$prob_threshold
   ),
-  "untouched nested sibling results.thresholds.prob_threshold still fills (.merge_recursive ran at depth 2)"
+  info = "untouched nested sibling results.thresholds.prob_threshold still fills (.merge_recursive ran at depth 2)"
 )
-expect(
+expect_true(
   identical(opt_min$results$scope$main_set, defaults$results$scope$main_set),
-  "untouched sibling sub-block results.scope still fills"
+  info = "untouched sibling sub-block results.scope still fills"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

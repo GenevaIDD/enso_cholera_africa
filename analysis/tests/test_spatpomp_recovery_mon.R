@@ -25,8 +25,6 @@ source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() 
 source("analysis/utils/spatpomp_core_c.R") # also sources spatpomp_core.R
 
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
-.fails <- 0L
-.passes <- 0L
 
 cat(
   "# test_spatpomp_recovery_mon — bpfilter recovers a known occurrence+duration+mon trajectory\n\n"
@@ -234,7 +232,7 @@ obj_truth <- tryCatch(
 )
 expect_true(
   !is.null(obj_truth),
-  "ground-truth spatPomp object builds without error (mon path)"
+  info = "ground-truth spatPomp object builds without error (mon path)"
 )
 
 sm_truth <- NULL
@@ -247,7 +245,10 @@ if (!is.null(obj_truth)) {
       NULL
     }
   )
-  expect_true(!is.null(sm_truth), "ground-truth simulate() succeeds (mon path)")
+  expect_true(
+    !is.null(sm_truth),
+    info = "ground-truth simulate() succeeds (mon path)"
+  )
 }
 
 if (!is.null(obj_truth) && !is.null(sm_truth)) {
@@ -290,22 +291,25 @@ if (!is.null(obj_truth) && !is.null(sm_truth)) {
     max(mu_active)
   ))
 
-  expect_true(n_onsets >= 1L, "ground truth has at least one onset event")
+  expect_true(
+    n_onsets >= 1L,
+    info = "ground truth has at least one onset event"
+  )
   expect_true(
     is.finite(max_mso) && max_mso >= 2L,
-    "ground truth: at least one episode persists beyond its onset month"
+    info = "ground truth: at least one episode persists beyond its onset month"
   )
   expect_true(
     length(mu_active) > 0L && all(is.finite(mu_active)) && all(mu_active > 0),
-    "mu is finite and positive on every active unit-month (mon_mu_block wired correctly)"
+    info = "mu is finite and positive on every active unit-month (mon_mu_block wired correctly)"
   )
   expect_true(
     all(mat_mu_truth[!active_thismonth_truth] == 0),
-    "mu is exactly 0 on inactive unit-months (mon_mu_block's av_new gate)"
+    info = "mu is exactly 0 on inactive unit-months (mon_mu_block's av_new gate)"
   )
   expect_true(
     all((mat_mu_truth > 0) == active_thismonth_truth),
-    "mu>0 exactly matches the independently-reconstructed active-this-month mask, INCLUDING an episode's final month (cessation-order fix)"
+    info = "mu>0 exactly matches the independently-reconstructed active-this-month mask, INCLUDING an episode's final month (cessation-order fix)"
   )
 
   # ===========================================================================
@@ -366,7 +370,7 @@ if (!is.null(obj_truth) && !is.null(sm_truth)) {
   )
   expect_true(
     !is.null(obj_filt),
-    "obs-conditioned spatPomp object builds without error (mon path)"
+    info = "obs-conditioned spatPomp object builds without error (mon path)"
   )
 
   # ===========================================================================
@@ -385,13 +389,13 @@ if (!is.null(obj_truth) && !is.null(sm_truth)) {
         NULL
       }
     )
-    expect_true(!is.null(bpf), "bpfilter runs without error (mon path)")
+    expect_true(!is.null(bpf), info = "bpfilter runs without error (mon path)")
 
     if (!is.null(bpf)) {
       ll <- tryCatch(pomp::logLik(bpf), error = function(e) NA_real_)
       expect_true(
         is.finite(ll),
-        sprintf("bpfilter logLik finite (%.3f)", ll %||% NaN)
+        info = sprintf("bpfilter logLik finite (%.3f)", ll %||% NaN)
       )
 
       # =========================================================================
@@ -411,7 +415,7 @@ if (!is.null(obj_truth) && !is.null(sm_truth)) {
       ))
       expect_true(
         yout_acc >= 0.95,
-        sprintf(
+        info = sprintf(
           "filtered Yout matches ground truth onset months (%.3f >= 0.95)",
           yout_acc
         )
@@ -449,18 +453,18 @@ if (!is.null(obj_truth) && !is.null(sm_truth)) {
 
       expect_true(
         all(is.finite(mu_filt_act)),
-        "filtered mu is finite on every active unit-month"
+        info = "filtered mu is finite on every active unit-month"
       )
       expect_true(
         frac_pos >= 0.75,
-        sprintf(
+        info = sprintf(
           "filtered mu is positive on most active unit-months (%.3f >= 0.75)",
           frac_pos
         )
       )
       expect_true(
         is.finite(mu_cor) && mu_cor > 0.3,
-        sprintf(
+        info = sprintf(
           "filtered mu is positively associated with ground-truth mu (cor=%.3f > 0.3)",
           mu_cor
         )
@@ -472,7 +476,5 @@ if (!is.null(obj_truth) && !is.null(sm_truth)) {
 # ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
-cat(sprintf("\n# Results: %d PASS  %d FAIL\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(status = 1L)
-}
+
+test_done()

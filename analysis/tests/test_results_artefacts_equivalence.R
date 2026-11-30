@@ -52,8 +52,6 @@ cli <- parse_args(OptionParser(
   )
 ))
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/base.R")
 source("analysis/utils/provenance.R") # get_results_provenance()
@@ -61,12 +59,11 @@ source("analysis/utils/provenance.R") # get_results_provenance()
 cat("# 09 manuscript artefacts: current vs pre-refactor baseline\n")
 base_files <- list.files(cli$baseline_dir, pattern = "\\.qs$")
 if (!dir.exists(cli$baseline_dir) || !length(base_files)) {
-  cat(
-    "  SKIP  no baseline artefacts in",
+  test_skip(paste(
+    "no baseline artefacts in",
     cli$baseline_dir,
-    "(see the header for how to make one)\n"
-  )
-  quit(status = 0)
+    "(see the header for how to make one)"
+  ))
 }
 
 if (cli$run) {
@@ -74,9 +71,9 @@ if (cli$run) {
     "analysis/09b_postprocess_results.R",
     c("-C", cli$config, "--redo_cache", "TRUE")
   )
-  expect(
+  expect_true(
     identical(r$status, 0L),
-    "09b_postprocess_results.R re-derived without error"
+    info = "09b_postprocess_results.R re-derived without error"
   )
 }
 
@@ -112,33 +109,33 @@ cur_files <- list.files(cli$current_dir, pattern = "\\.qs$")
 for (f in base_files) {
   cur <- file.path(cli$current_dir, f)
   if (!file.exists(cur)) {
-    expect(FALSE, sprintf("%s: present in current output", f))
+    expect_true(FALSE, info = sprintf("%s: present in current output", f))
     next
   }
   a <- qs_read(file.path(cli$baseline_dir, f))
   b <- qs_read(cur)
   ok <- identical(strip(a), strip(b))
-  expect(ok, sprintf("%s: payload identical", f))
+  expect_true(ok, info = sprintf("%s: payload identical", f))
   if (!ok) {
     print(all.equal(strip(a), strip(b)))
   }
   ok_s <- identical(stamp_core(a), stamp_core(b))
-  expect(
+  expect_true(
     ok_s,
-    sprintf("%s: provenance stamp agrees (modulo time/R version/mtimes)", f)
+    info = sprintf(
+      "%s: provenance stamp agrees (modulo time/R version/mtimes)",
+      f
+    )
   )
   if (!ok_s) print(all.equal(stamp_core(a), stamp_core(b)))
 }
 extra <- setdiff(cur_files, base_files)
-expect(
+expect_true(
   length(extra) == 0L,
-  sprintf(
+  info = sprintf(
     "no artefact written that the baseline lacks (extra: %s)",
     if (length(extra)) paste(extra, collapse = ", ") else "none"
   )
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

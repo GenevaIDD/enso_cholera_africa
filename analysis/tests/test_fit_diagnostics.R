@@ -11,8 +11,6 @@
 #   on one real deployed brmsfit (no sampling).
 
 suppressPackageStartupMessages(library(optparse))
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/base.R")
 source("analysis/utils/diagnostics.R")
@@ -53,30 +51,39 @@ fk <- make_fake_kl_fit(
   divergent = 2L
 )
 d <- fit_diagnostics(fk)
-expect(identical(names(d), FIELDS), "fields in contract order")
-expect(
+expect_true(identical(names(d), FIELDS), info = "fields in contract order")
+expect_true(
   nrow(d$sampler) == 4L && identical(d$sampler$chain, 1:4),
-  "one sampler row per chain"
+  info = "one sampler row per chain"
 )
-expect(identical(d$divergences, 8L), "divergences summed over chains")
-expect(
+expect_true(
+  identical(d$divergences, 8L),
+  info = "divergences summed over chains"
+)
+expect_true(
   d$n_params == nrow(d$summary) &&
     !any(d$summary$variable %in% c("lp__", "lprior")),
-  "n_params = summary rows; lp__ excluded"
+  info = "n_params = summary rows; lp__ excluded"
 )
-expect(isTRUE(d$max_rhat > 1.1), "mixed modes give a large R-hat")
+expect_true(isTRUE(d$max_rhat > 1.1), info = "mixed modes give a large R-hat")
 d2 <- fit_diagnostics(fk, chains = c(1, 2, 4))
-expect(
+expect_true(
   identical(d2$sampler$chain, c(1L, 2L, 4L)) && d2$settings$n_chains == 3L,
-  "chain subset keeps the chosen chains"
+  info = "chain subset keeps the chosen chains"
 )
-expect(isTRUE(d2$max_rhat < d$max_rhat), "agreeing chains reduce R-hat")
-expect(all(is.na(unlist(d$versions))), "kl_fit versions are NA")
+expect_true(
+  isTRUE(d2$max_rhat < d$max_rhat),
+  info = "agreeing chains reduce R-hat"
+)
+expect_true(all(is.na(unlist(d$versions))), info = "kl_fit versions are NA")
 r <- fit_diagnostics_row(d2)
-expect(nrow(r) == 1L && r$n_chains == 3L, "fit_diagnostics_row: one row")
-expect(
+expect_true(
+  nrow(r) == 1L && r$n_chains == 3L,
+  info = "fit_diagnostics_row: one row"
+)
+expect_true(
   inherits(tryCatch(fit_diagnostics(list()), error = identity), "error"),
-  "unsupported class is an error"
+  info = "unsupported class is an error"
 )
 
 cat("# [2] brmsfit branch (a saved deployed fit; skipped when none is local)\n")
@@ -97,22 +104,27 @@ if (!nzchar(f) || !file.exists(f)) {
 } else {
   fit <- readRDS(f)
   b <- fit_diagnostics(fit)
-  expect(identical(names(b), FIELDS), "fields in contract order")
-  expect(nrow(b$sampler) == brms::nchains(fit), "one sampler row per chain")
-  expect(
+  expect_true(identical(names(b), FIELDS), info = "fields in contract order")
+  expect_true(
+    nrow(b$sampler) == brms::nchains(fit),
+    info = "one sampler row per chain"
+  )
+  expect_true(
     all(is.finite(b$sampler$ebfmi) & b$sampler$ebfmi > 0),
-    "E-BFMI finite and > 0"
+    info = "E-BFMI finite and > 0"
   )
-  expect(
+  expect_true(
     identical(b$versions$brms, as.character(fit$version$brms)),
-    "versions from fit$version"
+    info = "versions from fit$version"
   )
-  expect(b$settings$n_draws == brms::ndraws(fit), "n_draws = ndraws(fit)")
-  expect(
+  expect_true(
+    b$settings$n_draws == brms::ndraws(fit),
+    info = "n_draws = ndraws(fit)"
+  )
+  expect_true(
     is.finite(b$settings$max_treedepth),
-    "max_treedepth read from the fit's control args"
+    info = "max_treedepth read from the fit's control args"
   )
 }
 
-cat(sprintf("\n%d passed, %d failed\n", PASS, FAIL))
-quit(status = if (FAIL > 0L) 1L else 0L)
+test_done()

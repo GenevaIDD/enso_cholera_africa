@@ -16,8 +16,6 @@ suppressPackageStartupMessages({
 for (m in c("base", "config", "formula", "priors", "paths", "simulator_core")) {
   source(sprintf("analysis/utils/%s.R", m))
 }
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 cat("# single-country grouped fits keep their country REs\n")
 
@@ -40,23 +38,23 @@ re <- c(
 cat("\n[1] filter_re_terms_for_data(keep=)\n")
 old <- suppressMessages(filter_re_terms_for_data(re, one))
 new <- suppressMessages(filter_re_terms_for_data(re, one, keep = "country"))
-expect(
+expect_true(
   identical(old, c("(1 || ADM1/gid)", "(x - 1 || country:ADM1)")),
-  "keep = character(0): country trimmed / dropped (original behaviour)"
+  info = "keep = character(0): country trimmed / dropped (original behaviour)"
 )
-expect(
+expect_true(
   identical(new, re),
-  "keep = country: every term kept with its country level"
+  info = "keep = country: every term kept with its country level"
 )
-expect(
+expect_true(
   identical(
     suppressMessages(filter_re_terms_for_data(re, two, keep = "country")),
     suppressMessages(filter_re_terms_for_data(re, two))
   ),
-  "keep is inert when the country column has >= 2 levels"
+  info = "keep is inert when the country column has >= 2 levels"
 )
 one_adm <- transform(one, ADM1 = "NGA_1")
-expect(
+expect_true(
   identical(
     suppressMessages(filter_re_terms_for_data(
       "(1 | country/ADM1)",
@@ -65,7 +63,7 @@ expect(
     )),
     "(1 | country)"
   ),
-  "single ADM1 too: the ADM1 level is still trimmed, country kept"
+  info = "single ADM1 too: the ADM1 level is still trimmed, country kept"
 )
 
 # [2] .single_country_keep(): "country" only for grouped fits with exactly one
@@ -73,35 +71,35 @@ expect(
 cat("\n[2] .single_country_keep() / .flag_single_country()\n")
 opt_g <- list(grouping = list(enable = TRUE))
 opt_n <- list(grouping = list(enable = FALSE))
-expect(
+expect_true(
   identical(.single_country_keep(opt_g, one), "country"),
-  "grouped, one country -> country"
+  info = "grouped, one country -> country"
 )
-expect(
+expect_true(
   identical(.single_country_keep(opt_g, two), character(0)),
-  "grouped, two countries -> none"
+  info = "grouped, two countries -> none"
 )
-expect(
+expect_true(
   identical(.single_country_keep(opt_n, one), character(0)),
-  "not grouped -> none"
+  info = "not grouped -> none"
 )
-expect(
+expect_true(
   identical(.single_country_keep(opt_g, NULL), character(0)),
-  "no data -> none"
+  info = "no data -> none"
 )
 p <- list(re_terms = re)
-expect(
+expect_true(
   isTRUE(.flag_single_country(p, opt_g, one)$single_country),
-  "flag set for one country"
+  info = "flag set for one country"
 )
-expect(
+expect_true(
   identical(.flag_single_country(p, opt_g, two), p),
-  "list unchanged (no new element) otherwise"
+  info = "list unchanged (no new element) otherwise"
 )
 
 # [3] .phi_re_term(keep=) keeps the country root of the shape RE.
 cat("\n[3] .phi_re_term(keep=)\n")
-expect(
+expect_true(
   identical(
     suppressMessages(.phi_re_term(
       "region_country_adm1",
@@ -111,14 +109,14 @@ expect(
     )),
     "(1 | country/ADM1)"
   ),
-  "shape RE keeps its country root"
+  info = "shape RE keeps its country root"
 )
-expect(
+expect_true(
   identical(
     suppressMessages(.phi_re_term("region_country_adm1", TRUE, one)),
     "(1 | ADM1)"
   ),
-  "without keep: trimmed to (1 | ADM1) (original behaviour)"
+  info = "without keep: trimmed to (1 | ADM1) (original behaviour)"
 )
 
 # [4] priors: the region/country sd tier becomes normal(0, 0.05) for flagged
@@ -161,14 +159,17 @@ for (trk in c("occ", "dur")) {
       prior_sd_adm1 = "normal(0, 0.35)"
     )
   ))
-  expect(
+  expect_true(
     identical(sd_of(p0, "country"), "normal(0, 0.35)") &&
       identical(sd_of(p1, "country"), "normal(0, 0.05)"),
-    sprintf("%s: country sd prior normal(0, 0.05) only when flagged", trk)
+    info = sprintf(
+      "%s: country sd prior normal(0, 0.05) only when flagged",
+      trk
+    )
   )
-  expect(
+  expect_true(
     identical(sd_of(p1, "country:ADM1"), sd_of(p0, "country:ADM1")),
-    sprintf("%s: ADM1 tier unchanged", trk)
+    info = sprintf("%s: ADM1 tier unchanged", trk)
   )
 }
 mopt <- dopt
@@ -182,15 +183,15 @@ mparts <- function(flag) {
 }
 m0 <- suppressMessages(build_monthly_priors(mopt, list(), mparts(FALSE)))
 m1 <- suppressMessages(build_monthly_priors(mopt, list(), mparts(TRUE)))
-expect(
+expect_true(
   identical(sd_of(m1, "country"), "normal(0, 0.05)") &&
     !identical(sd_of(m0, "country"), "normal(0, 0.05)"),
-  "monthly: country sd prior normal(0, 0.05) only when flagged"
+  info = "monthly: country sd prior normal(0, 0.05) only when flagged"
 )
-expect(
+expect_true(
   identical(sd_of(m1, "country", "shape"), "normal(0, 0.05)") &&
     length(sd_of(m0, "country", "shape")) == 0L,
-  "monthly: shape-RE country sd prior added only when flagged"
+  info = "monthly: shape-RE country sd prior added only when flagged"
 )
 
 # [5] the extractor maps the kept group names (country:ADM1[:gid]) into its
@@ -210,23 +211,20 @@ kept <- .parse_brms_re_draws(mk(c(
   "r_country:ADM1:gid[NGA_NGA_1_g1,Intercept]",
   "r_country:ADM1[NGA_NGA_1,enso_cb1]"
 )))
-expect(
+expect_true(
   !is.null(kept$re_intercept$country) &&
     !is.null(kept$re_intercept$adm1) &&
     !is.null(kept$re_intercept$adm2),
-  "country / country:ADM1 / country:ADM1:gid intercepts land in their buckets"
+  info = "country / country:ADM1 / country:ADM1:gid intercepts land in their buckets"
 )
 trim <- .parse_brms_re_draws(mk(c(
   "b_Intercept",
   "r_ADM1[NGA_1,Intercept]",
   "r_ADM1:gid[NGA_1_g1,Intercept]"
 )))
-expect(
+expect_true(
   is.null(trim$re_intercept$adm1) && is.null(trim$re_intercept$adm2),
-  "the old trimmed names (ADM1, ADM1:gid) are not mapped -- why they must not be produced"
+  info = "the old trimmed names (ADM1, ADM1:gid) are not mapped -- why they must not be produced"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1)
-}
+test_done()

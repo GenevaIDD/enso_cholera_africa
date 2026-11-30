@@ -20,8 +20,6 @@ source("analysis/utils/config.R")
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 source("analysis/utils/make_batch_configs.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 # generate_batch() writes into get_config_dir() / <batch>. Redirect to a
@@ -44,46 +42,55 @@ TRACKS <- c("occurrence", "size", "duration", "monthly")
 # Structural assertions shared by every fixture: simulator stripped, only the
 # active backend's sub-block survives, dlnm present iff backend is `_cb`.
 check_config_structure <- function(cfg, track, label) {
-  expect(
+  expect_true(
     is.null(cfg$simulator),
-    sprintf("%s: simulator: block stripped", label)
+    info = sprintf("%s: simulator: block stripped", label)
   )
 
   blk <- cfg[[track]]
-  expect(!is.null(blk), sprintf("%s: %s: block present", label, track))
+  expect_true(
+    !is.null(blk),
+    info = sprintf("%s: %s: block present", label, track)
+  )
   if (is.null(blk)) {
     return(invisible())
   }
 
   be <- blk$backend
-  expect(!is.null(be), sprintf("%s: %s$backend resolved", label, track))
+  expect_true(
+    !is.null(be),
+    info = sprintf("%s: %s$backend resolved", label, track)
+  )
   if (is.null(be)) {
     return(invisible())
   }
 
   present_subblocks <- intersect(BACKEND_SUBBLOCKS, names(blk))
-  expect(
+  expect_true(
     setequal(present_subblocks, be),
-    sprintf(
+    info = sprintf(
       "%s: only active backend sub-block '%s' present (found: %s)",
       label,
       be,
       paste(present_subblocks, collapse = ", ")
     )
   )
-  expect(!is.null(blk[[be]]), sprintf("%s: %s$%s retained", label, track, be))
+  expect_true(
+    !is.null(blk[[be]]),
+    info = sprintf("%s: %s$%s retained", label, track, be)
+  )
 
-  expect(
+  expect_true(
     identical(!is.null(blk$dlnm), grepl("_(cb|kl)$", be)),
-    sprintf(
+    info = sprintf(
       "%s: dlnm present iff backend is a _cb/_kl variant (backend=%s)",
       label,
       be
     )
   )
-  expect(
+  expect_true(
     identical(!is.null(blk$kernel), endsWith(be, "_kl")),
-    sprintf(
+    info = sprintf(
       "%s: kernel present iff backend is a _kl variant (backend=%s)",
       label,
       be
@@ -92,9 +99,9 @@ check_config_structure <- function(cfg, track, label) {
 
   # No other model block leaks through.
   for (other in setdiff(TRACKS, track)) {
-    expect(
+    expect_true(
       is.null(cfg[[other]]),
-      sprintf("%s: sibling model block '%s' absent", label, other)
+      info = sprintf("%s: sibling model block '%s' absent", label, other)
     )
   }
 }
@@ -124,9 +131,9 @@ for (fx in FIXTURES) {
     list.files(d, pattern = "\\.yml$", full.names = TRUE),
     file.path(d, "manifest.yml")
   )
-  expect(
+  expect_true(
     length(fls) > 0L,
-    sprintf("%s: at least one config generated", fx$batch)
+    info = sprintf("%s: at least one config generated", fx$batch)
   )
   for (f in fls) {
     cfg <- yaml::read_yaml(f)
@@ -157,9 +164,9 @@ fls <- setdiff(
   list.files(d, pattern = "\\.yml$", full.names = TRUE),
   file.path(d, "manifest.yml")
 )
-expect(
+expect_true(
   length(fls) > 0L,
-  "test_duration_brms_synth: at least one config generated"
+  info = "test_duration_brms_synth: at least one config generated"
 )
 for (f in fls) {
   cfg <- yaml::read_yaml(f)
@@ -168,9 +175,9 @@ for (f in fls) {
     "duration",
     sprintf("test_duration_brms_synth/%s", basename(f))
   )
-  expect(
+  expect_true(
     identical(cfg$duration$backend, "brms"),
-    "test_duration_brms_synth: backend is brms"
+    info = "test_duration_brms_synth: backend is brms"
   )
 }
 unlink(dirname(d), recursive = TRUE)
@@ -209,9 +216,9 @@ fls <- setdiff(
   list.files(d, pattern = "\\.yml$", full.names = TRUE),
   file.path(d, "manifest.yml")
 )
-expect(
+expect_true(
   length(fls) == 1L,
-  "test_cb_sibling_reuncorrelated_synth: exactly one config generated"
+  info = "test_cb_sibling_reuncorrelated_synth: exactly one config generated"
 )
 
 if (length(fls) == 1L) {
@@ -227,13 +234,13 @@ if (length(fls) == 1L) {
   # NB: use names() rather than `$brms` -- `$` partial-matches list names, so
   # `cfg$occurrence$brms` would silently resolve to `brms_cb` and mask a
   # regression here.
-  expect(
+  expect_true(
     !("brms" %in% names(cfg$occurrence)),
-    "written file: plain brms sibling absent"
+    info = "written file: plain brms sibling absent"
   )
-  expect(
+  expect_true(
     isTRUE(cfg$occurrence$brms_cb$re_uncorrelated),
-    "written file: re_uncorrelated merged onto brms_cb despite living only on the plain sibling in overrides"
+    info = "written file: re_uncorrelated merged onto brms_cb despite living only on the plain sibling in overrides"
   )
 
   # 3b. Round-trip through the real merge path: the value must still resolve
@@ -242,9 +249,9 @@ if (length(fls) == 1L) {
     option_list = list(),
     cli_argv = c("--config", f)
   )
-  expect(
+  expect_true(
     isTRUE(opt$occurrence$brms_cb$re_uncorrelated),
-    "round-trip: opt$occurrence$brms_cb$re_uncorrelated survives make_options_from_config() despite stripped plain sibling"
+    info = "round-trip: opt$occurrence$brms_cb$re_uncorrelated survives make_options_from_config() despite stripped plain sibling"
   )
 }
 unlink(dirname(d), recursive = TRUE)
@@ -287,46 +294,42 @@ one_on <- e9_cfg("rc", TRUE)
 none_on <- e9_cfg(character(0), TRUE)
 both_off <- e9_cfg(c("rc", "adm1"), NULL)
 both_fls <- e9_cfg(c("rc", "adm1"), FALSE)
-expect(
+expect_true(
   !("prior_sd" %in% names(both_on$cfg$duration$brms_cb)),
-  "flag + both tiers set: prior_sd dropped from the active backend block"
+  info = "flag + both tiers set: prior_sd dropped from the active backend block"
 )
-expect(
+expect_true(
   identical(
     both_on$cfg$duration$brms_cb$prior_sd_region_country,
     "normal(0, 0.35)"
   ) &&
     identical(both_on$cfg$duration$brms_cb$prior_sd_adm1, "normal(0, 0.35)"),
-  "flag + both tiers set: the tiers stay"
+  info = "flag + both tiers set: the tiers stay"
 )
-expect(
+expect_true(
   identical(one_on$cfg$duration$brms_cb$prior_sd, "normal(0, 2.5)"),
-  "flag + one tier only: prior_sd kept"
+  info = "flag + one tier only: prior_sd kept"
 )
-expect(
+expect_true(
   identical(none_on$cfg$duration$brms_cb$prior_sd, "normal(0, 2.5)"),
-  "flag + no tier: prior_sd kept"
+  info = "flag + no tier: prior_sd kept"
 )
-expect(
+expect_true(
   identical(both_off$cfg$duration$brms_cb$prior_sd, "normal(0, 2.5)"),
-  "no flag: prior_sd kept (both tiers set)"
+  info = "no flag: prior_sd kept (both tiers set)"
 )
-expect(
+expect_true(
   identical(both_off$text, both_fls$text),
-  "flag FALSE writes the same file as no flag"
+  info = "flag FALSE writes the same file as no flag"
 )
-expect(
+expect_true(
   identical(
     setdiff(both_off$text, both_on$text),
     "    prior_sd: normal(0, 2.5)"
   ) &&
     length(both_off$text) == length(both_on$text) + 1L,
-  "the flag removes exactly the prior_sd line, nothing else"
+  info = "the flag removes exactly the prior_sd line, nothing else"
 )
 BATCH_REGISTRY[["test_e9_prior_sd_synth"]] <- NULL
 
-cat(sprintf("\n=== %d passed, %d failed ===\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(save = "no", status = 1)
-}
-message("PASS  test_batch_config_block_stripping")
+test_done()

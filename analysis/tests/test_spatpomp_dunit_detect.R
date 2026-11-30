@@ -24,8 +24,6 @@ source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() 
 source("analysis/utils/spatpomp_core_c.R") # also sources spatpomp_core.R
 
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
-.passes <- 0L
-.fails <- 0L
 
 cat("# test_spatpomp_dunit_detect — detection-error dunit family\n\n")
 
@@ -163,19 +161,19 @@ cat("## 1. measurement enum wiring for the detect strings\n")
 
   expect_true(
     all(c(new_bern, old_mon) %in% .SP_ALL_MEAS),
-    "both detect strings are in .SP_ALL_MEAS"
+    info = "both detect strings are in .SP_ALL_MEAS"
   )
   expect_true(
     all(c(new_bern, old_mon) %in% .SP_STATE_MEAS),
-    "both detect strings are in .SP_STATE_MEAS"
+    info = "both detect strings are in .SP_STATE_MEAS"
   )
   expect_true(
     all(c(new_bern, old_mon) %in% .SP_DETECT_MEAS),
-    "both detect strings are in .SP_DETECT_MEAS"
+    info = "both detect strings are in .SP_DETECT_MEAS"
   )
   expect_true(
     !(new_bern %in% .SP_MON_MEAS) && (old_mon %in% .SP_MON_MEAS),
-    "occurrence_bernoulli_state_detect is not a mon measurement; the mon detect string is"
+    info = "occurrence_bernoulli_state_detect is not a mon measurement; the mon detect string is"
   )
 
   ok <- tryCatch(
@@ -186,11 +184,11 @@ cat("## 1. measurement enum wiring for the detect strings\n")
     },
     error = function(e) FALSE
   )
-  expect_true(ok, ".check_measurement() accepts both detect strings")
+  expect_true(ok, info = ".check_measurement() accepts both detect strings")
 
   expect_true(
     all(vapply(c(new_bern, old_mon), .is_detect_meas, logical(1))),
-    ".is_detect_meas() is TRUE for both detect strings"
+    info = ".is_detect_meas() is TRUE for both detect strings"
   )
   expect_true(
     !any(vapply(
@@ -201,7 +199,7 @@ cat("## 1. measurement enum wiring for the detect strings\n")
       .is_detect_meas,
       logical(1)
     )),
-    ".is_detect_meas() is FALSE for the corresponding eps siblings"
+    info = ".is_detect_meas() is FALSE for the corresponding eps siblings"
   )
 }
 
@@ -234,7 +232,7 @@ cat("\n## 2. emitted C matches the frozen golden strings\n")
   if (!file.exists(GOLDEN_PATH)) {
     expect_true(
       FALSE,
-      sprintf(
+      info = sprintf(
         "golden file missing: %s (see the header for the regeneration snippet)",
         GOLDEN_PATH
       )
@@ -243,12 +241,12 @@ cat("\n## 2. emitted C matches the frozen golden strings\n")
     golden <- readRDS(GOLDEN_PATH)
     expect_true(
       setequal(names(golden), names(current)),
-      "golden file covers exactly the 5 expected dunit variants"
+      info = "golden file covers exactly the 5 expected dunit variants"
     )
     for (nm in intersect(names(golden), names(current))) {
       expect_true(
         identical(golden[[nm]], current[[nm]]),
-        sprintf("emitted C unchanged: %s", nm)
+        info = sprintf("emitted C unchanged: %s", nm)
       )
     }
   }
@@ -275,26 +273,29 @@ cat("\n## 3. build_spatpomp_tu_c() dispatch selects the right dunit\n")
     expect_equal(
       v_eps,
       log(.SP_MEAS_EPS),
-      sprintf("[C builder] %s scores (Yout=0, obs_Y=1) as log(eps)", p$eps),
-      tol = 1e-9
+      info = sprintf(
+        "[C builder] %s scores (Yout=0, obs_Y=1) as log(eps)",
+        p$eps
+      ),
+      tolerance = 1e-9
     )
     expect_equal(
       v_det,
       log(.SP_STATE_DELTA_FP),
-      sprintf(
+      info = sprintf(
         "[C builder] %s scores (Yout=0, obs_Y=1) as log(delta_fp)",
         p$det
       ),
-      tol = 1e-9
+      tolerance = 1e-9
     )
     expect_equal(
       eval_dunit(o_det, Yout = 1, obs_Y = 0),
       log(.SP_STATE_DELTA_FN),
-      sprintf(
+      info = sprintf(
         "[C builder] %s scores (Yout=1, obs_Y=0) as log(delta_fn)",
         p$det
       ),
-      tol = 1e-9
+      tolerance = 1e-9
     )
   }
 }
@@ -313,14 +314,14 @@ cat("\n## 4. delta_fn / delta_fp reach the Csnippet; validation; inertness\n")
   expect_equal(
     eval_dunit(obj_d, Yout = 1, obs_Y = 0),
     log(0.3),
-    "delta_fn = 0.3 passed to build_spatpomp_tu_c() reaches the compiled Csnippet",
-    tol = 1e-9
+    info = "delta_fn = 0.3 passed to build_spatpomp_tu_c() reaches the compiled Csnippet",
+    tolerance = 1e-9
   )
   expect_equal(
     eval_dunit(obj_d, Yout = 0, obs_Y = 1),
     log(0.2),
-    "delta_fp = 0.2 passed to build_spatpomp_tu_c() reaches the compiled Csnippet",
-    tol = 1e-9
+    info = "delta_fp = 0.2 passed to build_spatpomp_tu_c() reaches the compiled Csnippet",
+    tolerance = 1e-9
   )
   expect_true(
     grepl(
@@ -328,7 +329,7 @@ cat("\n## 4. delta_fn / delta_fp reach the Csnippet; validation; inertness\n")
       as.character(.make_dunit_state(.sp_onset_detect_c(0.3, 0.2))),
       fixed = TRUE
     ),
-    "the emitted C literal carries the configured delta_fn at %.4f precision"
+    info = "the emitted C literal carries the configured delta_fn at %.4f precision"
   )
 
   # .check_deltas() rejects everything outside the open interval (0, 1):
@@ -343,7 +344,7 @@ cat("\n## 4. delta_fn / delta_fp reach the Csnippet; validation; inertness\n")
   ))
   expect_true(
     n_rejected == length(bad),
-    sprintf(
+    info = sprintf(
       ".check_deltas() rejects all %d invalid delta_fn values",
       length(bad)
     )
@@ -357,14 +358,14 @@ cat("\n## 4. delta_fn / delta_fp reach the Csnippet; validation; inertness\n")
   ))
   expect_true(
     n_rejected_fp == length(bad),
-    sprintf(
+    info = sprintf(
       ".check_deltas() rejects all %d invalid delta_fp values",
       length(bad)
     )
   )
   expect_true(
     isTRUE(.check_deltas(0.1, 0.05)),
-    ".check_deltas() accepts (0.10, 0.05)"
+    info = ".check_deltas() accepts (0.10, 0.05)"
   )
 
   # Inertness: bogus deltas must not affect a non-detect measurement, because
@@ -383,7 +384,7 @@ cat("\n## 4. delta_fn / delta_fp reach the Csnippet; validation; inertness\n")
   )
   expect_true(
     ok,
-    "non-detect measurements ignore delta_fn/delta_fp entirely (no validation, no behaviour change)"
+    info = "non-detect measurements ignore delta_fn/delta_fp entirely (no validation, no behaviour change)"
   )
 }
 
@@ -407,12 +408,13 @@ cat("\n## 5. bpfilter smoke run under the Bernoulli detect measurement\n")
     )
     expect_true(
       is.finite(ll),
-      sprintf("[C builder] %s: bpfilter logLik finite (%.3f)", m, ll %||% NaN)
+      info = sprintf(
+        "[C builder] %s: bpfilter logLik finite (%.3f)",
+        m,
+        ll %||% NaN
+      )
     )
   }
 }
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(save = "no", status = 1L)
-}
+test_done()

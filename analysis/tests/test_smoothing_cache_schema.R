@@ -24,8 +24,6 @@ source("analysis/utils/simulator_core.R") # bin_ttlo() -- used by filter_traj_to
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 source("analysis/utils/spatpomp_core.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 # 1. sm_cache_schema_token() / sm_cache_schema_token_parse(): the `_sv<NN>`
@@ -33,16 +31,16 @@ source("analysis/tests/helpers.R")
 #    filename case.
 cat("\n## sm_cache_schema_token() / sm_cache_schema_token_parse()\n")
 
-expect(
+expect_true(
   identical(
     sm_cache_schema_token(),
     sprintf("sv%02d", length(.SP_UNIT_STATENAMES))
   ),
-  "token format is sv<NN>, NN = length(.SP_UNIT_STATENAMES)"
+  info = "token format is sv<NN>, NN = length(.SP_UNIT_STATENAMES)"
 )
-expect(
+expect_true(
   .SM_CACHE_SCHEMA_VERSION == length(.SP_UNIT_STATENAMES),
-  ".SM_CACHE_SCHEMA_VERSION tracks .SP_UNIT_STATENAMES length"
+  info = ".SM_CACHE_SCHEMA_VERSION tracks .SP_UNIT_STATENAMES length"
 )
 
 fn_new <- sprintf(
@@ -52,17 +50,17 @@ fn_new <- sprintf(
 fn_old <- "hist_filter_tu=USA_Np=100_nrep=50_20180101_20191201.qs" # pre-versioning (legacy)
 fn_bad <- "hist_filter_tu=USA_Np=100_sv09_nrep=50_20180101_20191201.qs" # stale schema
 
-expect(
+expect_true(
   sm_cache_schema_token_parse(fn_new) == .SM_CACHE_SCHEMA_VERSION,
-  "parse round-trips the current schema token"
+  info = "parse round-trips the current schema token"
 )
-expect(
+expect_true(
   is.na(sm_cache_schema_token_parse(fn_old)),
-  "legacy (token-less) filename parses to NA, not a false-compatible version"
+  info = "legacy (token-less) filename parses to NA, not a false-compatible version"
 )
-expect(
+expect_true(
   sm_cache_schema_token_parse(fn_bad) == 9L,
-  "parse extracts an old/mismatched version verbatim (sv09)"
+  info = "parse extracts an old/mismatched version verbatim (sv09)"
 )
 
 # The token's filename position (after `_Np=<Np>_`, not between `tu=` and
@@ -72,22 +70,22 @@ cat("\n## Filename-position regression: TU-name regex + discovery globs\n")
 
 # 07b_simulator_spatpomp.R (dry-run TU discovery) -- non-greedy capture up to the first "_Np="
 tu_extract <- function(fn) sub("^hist_filter_tu=(.*?)_Np=.*$", "\\1", fn)
-expect(
+expect_true(
   identical(tu_extract(fn_new), "USA"),
-  "TU-name regex still extracts bare TU from a token-bearing filename"
+  info = "TU-name regex still extracts bare TU from a token-bearing filename"
 )
-expect(
+expect_true(
   identical(tu_extract(fn_old), "USA"),
-  "TU-name regex extracts bare TU from a legacy filename (baseline)"
+  info = "TU-name regex extracts bare TU from a legacy filename (baseline)"
 )
 
-expect(
+expect_true(
   grepl("^hist_filter_tu=USA_.*\\.qs$", fn_new),
-  "resolve-cache glob (hist_filter_tu=<tu>_*.qs) matches token-bearing filename"
+  info = "resolve-cache glob (hist_filter_tu=<tu>_*.qs) matches token-bearing filename"
 )
-expect(
+expect_true(
   grepl("^hist_filter_tu=.*_Np=.*\\.qs$", fn_new),
-  "discovery glob (hist_filter_tu=*_Np=*.qs) matches token-bearing filename"
+  info = "discovery glob (hist_filter_tu=*_Np=*.qs) matches token-bearing filename"
 )
 
 # Prove the actual Sys.glob() patterns used in 07b against real files, not
@@ -101,13 +99,13 @@ invisible(file.create(file.path(tmp, fn_old)))
 
 hits_by_tu <- Sys.glob(file.path(tmp, "hist_filter_tu=USA_*.qs"))
 hits_by_np <- Sys.glob(file.path(tmp, "hist_filter_tu=*_Np=*.qs"))
-expect(
+expect_true(
   length(hits_by_tu) == 2L,
-  "Sys.glob(hist_filter_tu=<tu>_*.qs) finds both old and new files"
+  info = "Sys.glob(hist_filter_tu=<tu>_*.qs) finds both old and new files"
 )
-expect(
+expect_true(
   length(hits_by_np) == 2L,
-  "Sys.glob(hist_filter_tu=*_Np=*.qs) finds both old and new files"
+  info = "Sys.glob(hist_filter_tu=*_Np=*.qs) finds both old and new files"
 )
 
 # 2. check_smoothing_cache_schema(): the loud "rebuild the smoothing cache"
@@ -121,9 +119,9 @@ ok_res <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   identical(ok_res, "no_error"),
-  "current-schema cache passes the gate silently"
+  info = "current-schema cache passes the gate silently"
 )
 
 err_old <- tryCatch(
@@ -133,11 +131,11 @@ err_old <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   !is.null(err_old) &&
     grepl("predates schema versioning", err_old) &&
     grepl("rebuild the smoothing cache", err_old),
-  "legacy (token-less) cache fails loudly with a 'rebuild the smoothing cache' instruction"
+  info = "legacy (token-less) cache fails loudly with a 'rebuild the smoothing cache' instruction"
 )
 
 err_bad <- tryCatch(
@@ -147,12 +145,12 @@ err_bad <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   !is.null(err_bad) &&
     grepl("sv09", err_bad) &&
     grepl(sprintf("sv%02d", .SM_CACHE_SCHEMA_VERSION), err_bad) &&
     grepl("rebuild the smoothing cache", err_bad),
-  "mismatched-version cache fails loudly naming both the found and expected versions"
+  info = "mismatched-version cache fails loudly naming both the found and expected versions"
 )
 
 # 3. filter_traj_to_warmup()'s explicit active/mso name-presence guard,
@@ -177,9 +175,9 @@ err_fresh <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   is.null(err_fresh) || !grepl("no 'active'/'mso' entries", err_fresh %||% ""),
-  "fresh 11-state trajectory does not trip the active/mso guard"
+  info = "fresh 11-state trajectory does not trip the active/mso guard"
 )
 
 # Stale (9-state) array: guard MUST fire, not silently return NA.
@@ -192,14 +190,11 @@ err_stale <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   !is.null(err_stale) &&
     grepl("no 'active'/'mso' entries", err_stale) &&
     grepl("08a/08b/08c_smoothing", err_stale),
-  "stale 9-state trajectory errors loudly instead of silently returning NA"
+  info = "stale 9-state trajectory errors loudly instead of silently returning NA"
 )
 
-cat(sprintf("\n# Results: %d PASS  %d FAIL\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1)
-}
+test_done()

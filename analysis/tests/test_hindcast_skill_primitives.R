@@ -17,8 +17,6 @@ suppressPackageStartupMessages({
   library(tibble)
   library(qs2)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 for (m in c(
   "base",
@@ -42,49 +40,52 @@ set.seed(1)
 x <- rpois(25, 2)
 y <- 3
 brute_fair <- mean(abs(x - y)) - sum(abs(outer(x, x, "-"))) / (2 * 25 * 24)
-expect(
+expect_true(
   near(crps_fair(x, y), brute_fair),
-  "crps_fair equals the brute-force unbiased form"
+  info = "crps_fair equals the brute-force unbiased form"
 )
-expect(
+expect_true(
   near(crps_ens(x, y), mean(abs(x - y)) - .5 * mean(abs(outer(x, x, "-")))),
-  "crps_ens equals the notebook's crps_emp"
+  info = "crps_ens equals the notebook's crps_emp"
 )
-expect(crps_fair(5, 2) == 3, "crps_fair of a 1-member ensemble is |x - y|")
-expect(
+expect_true(
+  crps_fair(5, 2) == 3,
+  info = "crps_fair of a 1-member ensemble is |x - y|"
+)
+expect_true(
   near(crps_discrete(c(0, 0, 1), 0), 2) &&
     near(crps_discrete(c(0, 0, 1), 2), 0),
-  "crps_discrete of a point mass at k is |y - k|"
+  info = "crps_discrete of a point mass at k is |y - k|"
 )
 big <- rbinom(2e5, 6, .3)
-expect(
+expect_true(
   abs(crps_binom(6, .3, 2) - crps_fair(big, 2)) < .01,
-  "crps_binom (exact) agrees with the sampled fair CRPS"
+  info = "crps_binom (exact) agrees with the sampled fair CRPS"
 )
-expect(
+expect_true(
   near(pinball_loss(c(1, 5), 3, c(.9, .1)), c(.9 * 2, .9 * 2)),
-  "pinball_loss is tau*(y-q) above and (1-tau)*(q-y) below"
+  info = "pinball_loss is tau*(y-q) above and (1-tau)*(q-y) below"
 )
-expect(
+expect_true(
   near(skill_ratio(c(1, 1, 5), c(2, 2, NA)), .5),
-  "skill_ratio ignores rows with no reference score"
+  info = "skill_ratio ignores rows with no reference score"
 )
-expect(
+expect_true(
   near(interval_score(1, 3, 4, .8), 2 + 10 * 1),
-  "interval_score adds the 2/alpha penalty"
+  info = "interval_score adds the 2/alpha penalty"
 )
 
 cat("# lead classes\n")
-expect(
+expect_true(
   identical(
     hindcast_lead_class(c(0, 7, 8, 12, 13, 20)),
     c("0-7", "0-7", "8-12", "8-12", "13+", "13+")
   ),
-  "lead-class boundaries"
+  info = "lead-class boundaries"
 )
-expect(
+expect_true(
   identical(hindcast_lead_levels(), c("all", "0-7", "8-12", "13+")),
-  "lead-class levels"
+  info = "lead-class levels"
 )
 
 cat("# occurrence references\n")
@@ -103,9 +104,9 @@ windows <- tibble(
 )
 units <- tibble(group = "g", launch_year = 2015L, gid = "A")
 r <- occ_reference_rate("loo_gid", pool, obs_panel = NULL, windows, units)
-expect(
+expect_true(
   near(r$p_ref, 0) && r$m_ref == 9,
-  "loo_gid leaves out every month of the scored window"
+  info = "loo_gid leaves out every month of the scored window"
 )
 r2 <- occ_reference_rate(
   "loo_gid_fullhist",
@@ -114,9 +115,9 @@ r2 <- occ_reference_rate(
   windows,
   units
 )
-expect(
+expect_true(
   near(r2$p_ref, 1 / 9),
-  "loo_gid_fullhist uses the panel outside the window"
+  info = "loo_gid_fullhist uses the panel outside the window"
 )
 u <- tibble(
   group = "g",
@@ -138,16 +139,16 @@ sr <- score_occurrence_references(
   windows
 )
 ins <- filter(sr, reference == "insample_gid")
-expect(
+expect_true(
   near(
     ins$score_ref,
     vapply(u$y_obs, function(v) crps_ens(u$y_obs, v), numeric(1))
   ),
-  "insample_gid scores the gid's own values (legacy fig-9 baseline)"
+  info = "insample_gid scores the gid's own values (legacy fig-9 baseline)"
 )
-expect(
+expect_true(
   near(filter(sr, reference == "zero")$score_ref, c(0, 1, 3)),
-  "zero reference CRPS = y"
+  info = "zero reference CRPS = y"
 )
 
 cat("# case supports\n")
@@ -178,29 +179,29 @@ run <- list(
 obs_of <- function(sp) {
   sum(case_support(run, sp, mon_all, gid_pop)$obs_month$cases_month)
 }
-expect(
+expect_true(
   near(obs_of("obs_positive_keys"), run$bases$obs_B) &&
     near(obs_of("obs_positive_keys"), 5),
-  "obs_positive_keys reproduces basis B (10 x 50/100)"
+  info = "obs_positive_keys reproduces basis B (10 x 50/100)"
 )
-expect(
+expect_true(
   near(obs_of("atrisk_gids"), 3),
-  "atrisk_gids scales by the at-risk gids' population share"
+  info = "atrisk_gids scales by the at-risk gids' population share"
 )
-expect(
+expect_true(
   near(obs_of("footprint"), 5) && near(obs_of("atrisk_keys"), 5),
-  "footprint / atrisk_keys keep the whole key's population share"
+  info = "footprint / atrisk_keys keep the whole key's population share"
 )
-expect(
+expect_true(
   identical(
     sort(case_support(run, "footprint", mon_all, gid_pop)$gids),
     c("AAA_1_1", "AAA_1_2", "AAA_2_1")
   ),
-  "footprint keeps every sim gid"
+  info = "footprint keeps every sim gid"
 )
-expect(
+expect_true(
   !is.null(run$bases$obs_rk) && attr(mon_all, "n_na_lvl") == 0,
-  "obs_sim_bases exposes obs_rk; build_mon_obs_frame counts NA levels"
+  info = "obs_sim_bases exposes obs_rk; build_mon_obs_frame counts NA levels"
 )
 
 cat("# run index + loader guards\n")
@@ -238,17 +239,17 @@ err <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   grepl("episodes.key", err),
-  "hindcast_run_index refuses a run under another episodes.key"
+  info = "hindcast_run_index refuses a run under another episodes.key"
 )
 idx <- suppressMessages(tryCatch(
   hindcast_run_index(man, "lp_season"),
   error = function(e) e
 ))
-expect(
+expect_true(
   inherits(idx, "error") && grepl("metrics", conditionMessage(idx)),
-  "hindcast_run_index stops when validation/metrics is missing"
+  info = "hindcast_run_index stops when validation/metrics is missing"
 )
 vd <- file.path(tmp, "valid")
 dir.create(vd)
@@ -274,9 +275,9 @@ row <- tibble(
 panel_ok <- tibble(gid = "AAA_1_1", month = pit$month, y = 0L)
 panel_bad <- panel_ok[1, ]
 lr <- suppressMessages(hindcast_load_run(row, panel_ok, mon_all, gid_pop))
-expect(
+expect_true(
   nrow(lr$cells) == 2 && identical(lr$cells$lead, c(0L, 1L)),
-  "hindcast_load_run accepts PIT cells equal to the panel's at-risk cells"
+  info = "hindcast_load_run accepts PIT cells equal to the panel's at-risk cells"
 )
 err <- tryCatch(
   {
@@ -285,9 +286,9 @@ err <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   grepl("at-risk", err),
-  "hindcast_load_run stops when PIT cells differ from the panel"
+  info = "hindcast_load_run stops when PIT cells differ from the panel"
 )
 
 # Each country is read up to its own firm horizon inside one (group, launch
@@ -359,35 +360,35 @@ man_c <- list(
   )
 )
 ix <- suppressMessages(hindcast_run_index(man_c, "lp_season"))
-expect(
+expect_true(
   nrow(ix) == 1L &&
     ix$horizon_end == as.Date("2015-08-01") &&
     identical(ix$countries[[1]], c("AAA", "BBB")) &&
     identical(unname(ix$country_horizons[[1]]), c("2015-06-01", "2015-08-01")),
-  "v2 index: one row per (group, year), horizon_end = the group's latest, per-country horizons"
+  info = "v2 index: one row per (group, year), horizon_end = the group's latest, per-country horizons"
 )
 rp <- .hindcast_read_part(ix[1, ])
-expect(
+expect_true(
   max(rp$ms$month[startsWith(rp$ms$gid, "AAA")]) == as.Date("2015-06-01") &&
     max(rp$ms$month[startsWith(rp$ms$gid, "BBB")]) == as.Date("2015-08-01") &&
     max(rp$pit$month[startsWith(rp$pit$gid, "AAA")]) == as.Date("2015-06-01"),
-  "each country read up to its own firm horizon (sim and PIT)"
+  info = "each country read up to its own firm horizon (sim and PIT)"
 )
 ix0 <- ix
 ix0$country_horizons <- list(NULL)
 rp0 <- .hindcast_read_part(ix0[1, ])
-expect(
+expect_true(
   max(rp0$ms$month[startsWith(rp0$ms$gid, "AAA")]) == as.Date("2015-08-01"),
-  "without per-country horizons: the row's window (former behaviour)"
+  info = "without per-country horizons: the row's window (former behaviour)"
 )
 man_s <- man_c
 man_s$countries$AAA$years$`2015`$firm_horizon_end <- "2015-08-01"
 ix_s <- suppressMessages(hindcast_run_index(man_s, "lp_season"))
 rp_s <- .hindcast_read_part(ix_s[1, ])
 rp_s0 <- .hindcast_read_part(ix0[1, ])
-expect(
+expect_true(
   identical(rp_s$ms, rp_s0$ms) && identical(rp_s$pit, rp_s0$pit),
-  "one shared horizon: identical to the single-window read"
+  info = "one shared horizon: identical to the single-window read"
 )
 man_v1 <- list(
   groups = list(
@@ -396,10 +397,10 @@ man_v1 <- list(
   countries = man_c$countries
 )
 ix1 <- suppressMessages(hindcast_run_index(man_v1, "lp_season"))
-expect(
+expect_true(
   nrow(ix1) == 1L &&
     identical(unname(ix1$country_horizons[[1]]), c("2015-06-01", "2015-08-01")),
-  "v1 layout (unit = group) with per-country horizons: members from the group's iso3"
+  info = "v1 layout (unit = group) with per-country horizons: members from the group's iso3"
 )
 
 cat("# season windows (make_hindcast_configs.R --season_window)\n")
@@ -524,7 +525,7 @@ man_w <- list(
   )
 )
 ixw <- suppressMessages(hindcast_run_index(man_w, "lp_season"))
-expect(
+expect_true(
   nrow(ixw) == 2L &&
     all(ixw$group == "g1") &&
     all(ixw$launch_year == 2015L) &&
@@ -534,7 +535,7 @@ expect(
       ixw$country_launch,
       list(c(AAA = "2015-05-01"), c(BBB = "2015-07-01"))
     ),
-  "index: one row per run, each with only its scored country, its launch and the group horizon"
+  info = "index: one row per run, each with only its scored country, its launch and the group horizon"
 )
 panel_w <- tibble(
   gid = c("AAA_1_1", "AAA_1_1", "BBB_1_1", "BBB_1_1"),
@@ -549,32 +550,32 @@ mon_w <- build_mon_obs_frame(tibble(
 ))
 lw <- suppressMessages(hindcast_load_run(ixw, panel_w, mon_w, gid_pop))
 lc <- arrange(lw$cells, gid, month)
-expect(
+expect_true(
   identical(lc$lead, c(0L, 1L, 0L, 1L)) &&
     lw$meta$launch == as.Date("2015-05-01") &&
     identical(
       lw$country_launch,
       c(AAA = as.Date("2015-05-01"), BBB = as.Date("2015-07-01"))
     ),
-  "pooled season: each country's leads count from its own launch; meta launch = the earliest"
+  info = "pooled season: each country's leads count from its own launch; meta launch = the earliest"
 )
-expect(
+expect_true(
   identical(
     lw$country_horizon,
     c(AAA = as.Date("2015-06-01"), BBB = as.Date("2015-08-01"))
   ),
-  "run$country_horizon: each country's firm horizon (season mode)"
+  info = "run$country_horizon: each country's firm horizon (season mode)"
 )
-expect(
+expect_true(
   identical(
     sort(paste(lw$mon_obs$gid, lw$mon_obs$month)),
     c("AAA_1 2015-05-01", "BBB_1 2015-07-01")
   ) &&
     max(lw$sim$month[startsWith(lw$sim$gid, "AAA")]) == as.Date("2015-06-01") &&
     min(lw$sim$month[startsWith(lw$sim$gid, "BBB")]) == as.Date("2015-07-01"),
-  "observed cases and sim cut to each country's own window (AAA's August case dropped)"
+  info = "observed cases and sim cut to each country's own window (AAA's August case dropped)"
 )
-expect(
+expect_true(
   identical(
     hindcast_lead_months(
       as.Date(c("2015-07-01", "2016-01-01")),
@@ -591,39 +592,39 @@ expect(
       ),
       c(2L, 1L)
     ),
-  "hindcast_lead_months(): from the run launch, or from each row's country launch"
+  info = "hindcast_lead_months(): from the run launch, or from each row's country launch"
 )
-expect(
+expect_true(
   is.null(lr$country_launch) && is.null(lr$mon_obs),
-  "outside season windows the loaded run carries no country launches (former output)"
+  info = "outside season windows the loaded run carries no country launches (former output)"
 )
 cw <- arrange(lw$country_windows, iso3)
-expect(
+expect_true(
   identical(cw$iso3, c("AAA", "BBB")) &&
     identical(cw$launch, as.Date(c("2015-05-01", "2015-07-01"))) &&
     identical(cw$season_end, as.Date(c("2015-06-01", "2015-07-01"))) &&
     identical(cw$firm_horizon_end, as.Date(c("2015-06-01", "2015-08-01"))) &&
     identical(cw$floored, c(TRUE, FALSE)),
-  "run$country_windows: each country's launch, season end, firm horizon and floor flag"
+  info = "run$country_windows: each country's launch, season end, firm horizon and floor flag"
 )
-expect(
+expect_true(
   identical(lr$country_windows$launch, as.Date("2015-05-01")) &&
     identical(lr$country_windows$firm_horizon_end, as.Date("2015-06-01")) &&
     is.na(lr$country_windows$season_end),
-  "run$country_windows outside season windows: the run's launch and horizon"
+  info = "run$country_windows outside season windows: the run's launch and horizon"
 )
 bo <- lw$bases$obs_month
 bs <- lw$bases$sim_in
-expect(
+expect_true(
   identical(bo$lead[bo$country == "BBB"], 0L) &&
     identical(bo$lead[bo$country == "AAA"], 0L) &&
     all(c("lead", "lead_class") %in% names(bs)) &&
     identical(range(bs$lead[bs$country == "BBB"]), c(0L, 1L)),
-  "bases$obs_month / bases$sim_in carry lead and lead_class from each country's launch"
+  info = "bases$obs_month / bases$sim_in carry lead and lead_class from each country's launch"
 )
 
 sc_w <- score_cases_run(lw, "footprint", mon_w, gid_pop, c(7L, 12L), 0.5)
-expect(
+expect_true(
   nrow(sc_w) > 0 &&
     all(sc_w$lead_class %in% c("all", "0-7")) &&
     near(
@@ -632,7 +633,7 @@ expect(
       ],
       4
     ),
-  "score_cases_run on a pooled season: leads from each country launch, obs in its window"
+  info = "score_cases_run on a pooled season: leads from each country launch, obs in its window"
 )
 
 cat("# vectorised kernel\n")
@@ -641,11 +642,11 @@ ens <- lapply(c(1, 2, 7, 40, 0), function(n) rnbinom(n, mu = 20, size = .5))
 yv <- c(3, 0, 25, 11, 4)
 S <- sort_rows(pad_rows(ens))
 nn <- rowSums(!is.na(S))
-expect(
+expect_true(
   identical(nn, c(1, 2, 7, 40, 0)) &&
     all(diff(S[4, ]) >= 0) &&
     all(is.na(S[5, ])),
-  "pad_rows / sort_rows: NA-padded, each row sorted"
+  info = "pad_rows / sort_rows: NA-padded, each row sorted"
 )
 ref_fair <- vapply(
   1:5,
@@ -653,16 +654,16 @@ ref_fair <- vapply(
   0
 )
 ref_ens <- vapply(1:4, function(i) crps_ens(ens[[i]], yv[i]), 0)
-expect(
+expect_true(
   near(crps_sorted(S, yv, nn), ref_fair, 1e-12),
-  "crps_sorted (fair) == crps_fair, ragged rows, empty row NA"
+  info = "crps_sorted (fair) == crps_fair, ragged rows, empty row NA"
 )
-expect(
+expect_true(
   near(crps_sorted(S[1:4, ], yv[1:4], nn[1:4], fair = FALSE), ref_ens, 1e-12),
-  "crps_sorted (energy) == crps_ens"
+  info = "crps_sorted (energy) == crps_ens"
 )
 pr <- c(.025, .25, .5, .9, .975)
-expect(
+expect_true(
   near(
     quantile7_sorted(S[1:4, ], pr, nn[1:4]),
     t(vapply(
@@ -672,7 +673,7 @@ expect(
     )),
     1e-12
   ),
-  "quantile7_sorted == stats::quantile(type = 7)"
+  info = "quantile7_sorted == stats::quantile(type = 7)"
 )
 tw <- 10
 twi <- function(x, y, t) {
@@ -687,15 +688,15 @@ sc <- score_sorted(
   nn[3:4],
   tw = tw
 )
-expect(
+expect_true(
   near(
     crps_sorted(pmax(S[3:4, ], tw), pmax(yv[3:4], tw), nn[3:4], fair = FALSE),
     c(twi(ens[[3]], yv[3], tw), twi(ens[[4]], yv[4], tw)),
     1e-2
   ),
-  "threshold-weighted CRPS == the integral above the threshold (chaining identity)"
+  info = "threshold-weighted CRPS == the integral above the threshold (chaining identity)"
 )
-expect(
+expect_true(
   near(
     score_sorted(
       S[2:4, ],
@@ -717,14 +718,14 @@ expect(
     ),
     1e-12
   ),
-  "score_sorted pinball == mean pinball loss of the type-7 quantiles"
+  info = "score_sorted pinball == mean pinball loss of the type-7 quantiles"
 )
-expect(
+expect_true(
   identical(
     rows_by_unit(c(2L, 1L, 2L), c(5, 7, 9), 3L)[, 1:2],
     matrix(c(7, 5, NA, NA, 9, NA), 3, 2)
   ),
-  "rows_by_unit: one NA-padded row per unit"
+  info = "rows_by_unit: one NA-padded row per unit"
 )
 
 cat("# bootstrap and area summaries\n")
@@ -747,9 +748,9 @@ b0 <- hindcast_boot_spec(
   df$launch_year,
   list(bootstrap_n = 200L, bootstrap_seed = 7L)
 )
-expect(
+expect_true(
   identical(runif(1), r1) && identical(boot, b0),
-  "hindcast_boot_spec: own seed, global RNG state restored"
+  info = "hindcast_boot_spec: own seed, global RNG state restored"
 )
 sk <- .skill_rollup(df, "scope", .skill_stats_units(), boot, "area")
 brute <- vapply(
@@ -761,28 +762,28 @@ brute <- vapply(
   },
   0
 )
-expect(
+expect_true(
   near(sk$crpss, skill_ratio(df$score_model, df$score_ref)) &&
     near(
       c(sk$crpss_lo, sk$crpss_hi),
       stats::quantile(brute, c(.025, .975), names = FALSE),
       1e-12
     ),
-  "season-year bootstrap CI == brute-force resampling of whole years"
+  info = "season-year bootstrap CI == brute-force resampling of whole years"
 )
 area_cr <- vapply(
   c("a", "b", "c"),
   function(a) with(df[df$area == a, ], skill_ratio(score_model, score_ref)),
   0
 )
-expect(
+expect_true(
   near(sk$median_area_crpss, median(area_cr)) &&
     near(sk$share_area_skill, mean(area_cr > 0)),
-  "per-area median CRPSS and positive share"
+  info = "per-area median CRPSS and positive share"
 )
-expect(
+expect_true(
   is.null(hindcast_boot_spec(2012:2015, list())),
-  "no bootstrap_n: no CIs (former output)"
+  info = "no bootstrap_n: no CIs (former output)"
 )
 
 cat("# monthly / season case references (fixed support)\n")
@@ -860,55 +861,55 @@ u0 <- case_skill_units(run_h, A_h, H0, cfg_h, c(3L, 8L))
 mu <- u0$month[u0$month$month == win[1], ]
 v <- function(y, m) 0.5 * (100 * (y - 2009) + m) # observed on the support (share 1/2)
 clim <- unlist(lapply(setdiff(2010:2017, 2015), function(y) v(y, 4:6)))
-expect(
+expect_true(
   nrow(u0$month) == 2 && near(mu$obs, v(2015, 5)) && mu$clim_pooled__n == 21,
-  "month unit: observed on the fixed support; clim_pooled = Apr-Jun of the 7 other years"
+  info = "month unit: observed on the fixed support; clim_pooled = Apr-Jun of the 7 other years"
 )
-expect(
+expect_true(
   near(mu$clim_pooled__crps_raw, crps_fair(clim, mu$obs)) &&
     near(mu$clim_pooled__crps_log1p, crps_fair(log1p(clim), log1p(mu$obs))) &&
     near(mu$clim_pooled__twcrps, crps_fair(pmax(clim, 400), pmax(mu$obs, 400))),
-  "clim_pooled scores: fair CRPS raw / log1p / threshold-weighted"
+  info = "clim_pooled scores: fair CRPS raw / log1p / threshold-weighted"
 )
-expect(
+expect_true(
   near(mu$model__crps_raw, crps_fair(c(300, 320, 340, 360), mu$obs)),
-  "model score: the support's replicate values"
+  info = "model score: the support's replicate values"
 )
-expect(
+expect_true(
   near(mu$persistence_season__crps_raw, abs(v(2014, 5) - mu$obs)) &&
     near(mu$persistence_last__crps_raw, abs(v(2015, 4) - mu$obs)),
-  "persistence_season = May 2014; persistence_last = April 2015"
+  info = "persistence_season = May 2014; persistence_last = April 2015"
 )
-expect(
+expect_true(
   mu$clim_launch_state__n == 21,
-  "launch-state climatology: every year active in April (all kept)"
+  info = "launch-state climatology: every year active in April (all kept)"
 )
 s_all <- u0$season[
   u0$season$grain == "country" & u0$season$lead_class == "all",
 ]
 sclim <- vapply(setdiff(2010:2017, 2015), function(y) v(y, 5) + v(y, 6), 0)
-expect(
+expect_true(
   near(s_all$obs, v(2015, 5) + v(2015, 6)) &&
     s_all$clim_pooled__n == 7 &&
     near(s_all$clim_pooled__crps_raw, crps_fair(sclim, s_all$obs)),
-  "season total: May+Jun of the 7 other years"
+  info = "season total: May+Jun of the 7 other years"
 )
-expect(
+expect_true(
   s_all$persistence_season__n == 1L &&
     near(
       s_all$persistence_season__crps_raw,
       abs(v(2014, 5) + v(2014, 6) - s_all$obs)
     ),
-  "season persistence: May+Jun 2014, not cut by the season minimum (point forecast)"
+  info = "season persistence: May+Jun 2014, not cut by the season minimum (point forecast)"
 )
 # a 14-month window (May 2015 - Jun 2016) overlaps the neighbouring seasons:
 # May 2014 - Jun 2017 is left out, so Apr-Jun 2010-2013 and Apr 2014 remain
 run_l <- run_h
 run_l$country_windows$firm_horizon_end <- as.Date("2016-06-01")
 u_l <- case_skill_units(run_l, A_h, H0, cfg_h, c(3L, 8L))
-expect(
+expect_true(
   u_l$month$clim_pooled__n[u_l$month$month == win[1]] == 13,
-  "leave-season-out: the seasons overlapping the scored window are dropped"
+  info = "leave-season-out: the seasons overlapping the scored window are dropped"
 )
 # coverage: April-June 2012 unsurveilled (no case rows either) -> 2012 drops out
 mon_c <- filter(
@@ -931,15 +932,15 @@ uc <- case_skill_units(
   modifyList(cfg_h, list(case_mask = "coverage")),
   c(3L, 8L)
 )
-expect(
+expect_true(
   uc$month$clim_pooled__n[uc$month$month == win[1]] == 18 &&
     uc$season$clim_pooled__n[
       uc$season$grain == "country" & uc$season$lead_class == "all"
     ] ==
       6,
-  "surveillance mask: unsurveilled months are no reference values (months and season totals)"
+  info = "surveillance mask: unsurveilled months are no reference values (months and season totals)"
 )
-expect(
+expect_true(
   inherits(
     tryCatch(
       case_obs_history(
@@ -952,7 +953,7 @@ expect(
     ),
     "error"
   ),
-  "case_pop_scale 'wpp' without the WPP table stops (no silent nearest-year fallback)"
+  info = "case_pop_scale 'wpp' without the WPP table stops (no silent nearest-year fallback)"
 )
 cfg_w <- modifyList(cfg_h, list(case_pop_scale = "wpp"))
 Hw <- case_obs_history(mon_h, tibble(month = hm), gp_h, cfg_w, wpp = wpp_h)
@@ -960,12 +961,12 @@ uw <- case_skill_units(run_h, A_h, Hw, cfg_w, c(3L, 8L))
 climw <- unlist(lapply(setdiff(2010:2017, 2015), function(y) {
   v(y, 4:6) * 1.1^(2015 - y)
 }))
-expect(
+expect_true(
   near(
     uw$month$clim_pooled__crps_raw[uw$month$month == win[1]],
     crps_fair(climw, mu$obs)
   ),
-  "population scaling: values moved to the scored year's population (WPP growth before 2015)"
+  info = "population scaling: values moved to the scored year's population (WPP growth before 2015)"
 )
 
 # season windows: units count leads from each country's own launch
@@ -981,14 +982,14 @@ us <- case_skill_units(
   c(3L, 8L)
 )
 mb <- arrange(us$month, country, month)
-expect(
+expect_true(
   identical(mb$country, c("AAA", "AAA", "BBB", "BBB")) &&
     identical(mb$lead, c(0L, 1L, 0L, 1L)) &&
     identical(
       mb$month,
       as.Date(c("2015-05-01", "2015-06-01", "2015-07-01", "2015-08-01"))
     ),
-  "pooled season: month units inside each country's window, leads from its launch"
+  info = "pooled season: month units inside each country's window, leads from its launch"
 )
 
 cat("# sim_cells: ragged replicate frames (missing, duplicated, NA rows)\n")
@@ -1016,11 +1017,11 @@ Xr <- matrix(0, length(sc$gid), length(sc$reps))
 Xr[cbind(ci, match(ref$replicate_id, sc$reps))] <- ref$v
 Pr <- matrix(FALSE, length(sc$gid), length(sc$reps))
 Pr[cbind(ci, match(ref$replicate_id, sc$reps))] <- TRUE
-expect(
+expect_true(
   identical(sc$X, Xr) && identical(sc$present, Pr) && identical(sc$reps, 1:5),
-  "sim_cells: duplicate rows summed (NA dropped), 0 and present = FALSE where a row is missing"
+  info = "sim_cells: duplicate rows summed (NA dropped), 0 and present = FALSE where a row is missing"
 )
-expect(
+expect_true(
   is.null(
     sim_cells(
       distinct(rg, gid, month, replicate_id, .keep_all = TRUE) |>
@@ -1028,7 +1029,7 @@ expect(
       "Y"
     )$present
   ),
-  "sim_cells: present is NULL on a complete grid"
+  info = "sim_cells: present is NULL on a complete grid"
 )
 run_r <- list(
   meta = tibble(launch_year = 2015L),
@@ -1051,13 +1052,11 @@ er[cbind(
   match(paste(oref$gid, oref$lead_class), paste(oc$obs$gid, oc$obs$lead_class)),
   match(oref$replicate_id, oc$reps)
 )] <- oref$sc
-expect(
+expect_true(
   identical(oc$ens, er),
-  "onset_window_counts: per-unit replicate sums over present rows, NA where a unit has none"
+  info = "onset_window_counts: per-unit replicate sums over present rows, NA where a unit has none"
 )
 
 unlink(tmp, recursive = TRUE)
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+
+test_done()

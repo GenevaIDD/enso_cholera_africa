@@ -16,8 +16,6 @@ suppressPackageStartupMessages({
   library(yaml)
 })
 suppressMessages(source("analysis/utils/make_batch_configs.R"))
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 REG <- "enso_grouping_prod_run"
@@ -49,9 +47,9 @@ opt_of <- function(f) {
 
 reg <- load_grouping(REG)
 groups <- sort(unique(as.character(reg$group)))
-expect(
+expect_true(
   length(groups) == 5L,
-  sprintf("%s has 5 groups (%s)", REG, paste(groups, collapse = ", "))
+  info = sprintf("%s has 5 groups (%s)", REG, paste(groups, collapse = ", "))
 )
 
 # --- [1] the three fit batches ------------------------------------------------
@@ -59,9 +57,9 @@ cat("\n[1] prod_run fit batches: 23 lags x 5 groups\n")
 cfg <- list()
 for (tr in names(TRACKS)) {
   b <- BATCH[[tr]]
-  expect(
+  expect_true(
     identical(BATCH_REGISTRY[[b]]$grouping, REG),
-    sprintf("%s grouped by %s", b, REG)
+    info = sprintf("%s grouped by %s", b, REG)
   )
   gen(b)
   fs <- cfgs_of(b)
@@ -72,18 +70,18 @@ for (tr in names(TRACKS)) {
     lag = vapply(blk, function(x) as.integer(x$dlnm$defaults$single_lag), 1L),
     group = vapply(ys, function(x) x$grouping$group, "")
   )
-  expect(
+  expect_true(
     length(fs) == 115L,
-    sprintf("%s: 115 configs (got %d)", tr, length(fs))
+    info = sprintf("%s: 115 configs (got %d)", tr, length(fs))
   )
-  expect(
+  expect_true(
     setequal(cells$lag, LAGS) &&
       setequal(cells$group, groups) &&
       !anyDuplicated(cells) &&
       all(table(cells$group) == length(LAGS)),
-    sprintf("%s: one config per (lag -11..11, group) cell", tr)
+    info = sprintf("%s: one config per (lag -11..11, group) cell", tr)
   )
-  expect(
+  expect_true(
     all(vapply(
       ys,
       function(x) {
@@ -91,9 +89,9 @@ for (tr in names(TRACKS)) {
       },
       TRUE
     )),
-    sprintf("%s: grouping.source = %s on every config", tr, REG)
+    info = sprintf("%s: grouping.source = %s on every config", tr, REG)
   )
-  expect(
+  expect_true(
     all(vapply(
       blk,
       function(x) {
@@ -101,13 +99,13 @@ for (tr in names(TRACKS)) {
       },
       TRUE
     )),
-    sprintf("%s: brms_cb on ADM1-ADM2", tr)
+    info = sprintf("%s: brms_cb on ADM1-ADM2", tr)
   )
-  expect(
+  expect_true(
     all(vapply(ys, function(x) identical(x$episodes$key, "gid_season"), TRUE)),
-    sprintf("%s: episodes.key gid_season", tr)
+    info = sprintf("%s: episodes.key gid_season", tr)
   )
-  expect(
+  expect_true(
     all(vapply(
       blk,
       function(x) {
@@ -116,12 +114,12 @@ for (tr in names(TRACKS)) {
       },
       TRUE
     )),
-    sprintf("%s: ENSO basis ns df 4", tr)
+    info = sprintf("%s: ENSO basis ns df 4", tr)
   )
 }
 ep_dep <- DEP$episodes
 ep_dep$national_zero_threshold <- as.integer(ep_dep$national_zero_threshold)
-expect(
+expect_true(
   all(vapply(
     cfg$occ,
     function(x) {
@@ -130,28 +128,28 @@ expect(
     },
     TRUE
   )),
-  "occurrence episodes = deploy.episodes (the occurrence panel spec)"
+  info = "occurrence episodes = deploy.episodes (the occurrence panel spec)"
 )
 
 # --- [2] duration --------------------------------------------------------------
 cat(
   "\n[2] duration: harmonic2 cessation seasonality, months-since-onset band prior\n"
 )
-expect(
+expect_true(
   all(vapply(
     cfg$dur,
     function(x) identical(x$duration$seasonal_term, "harmonic2"),
     TRUE
   )),
-  "duration.seasonal_term harmonic2 on every config"
+  info = "duration.seasonal_term harmonic2 on every config"
 )
-expect(
+expect_true(
   all(vapply(
     cfg$dur,
     function(x) identical(x$duration$brms_cb$prior_mso_band, "normal(0, 1.5)"),
     TRUE
   )),
-  "duration.brms_cb.prior_mso_band normal(0, 1.5) on every config"
+  info = "duration.brms_cb.prior_mso_band normal(0, 1.5) on every config"
 )
 
 # --- [3] fit names ---------------------------------------------------------------
@@ -170,9 +168,9 @@ for (tr in names(TRACKS)) {
   # every lag of one group, and every group at one lag
   pick <- fs[grepl("_grp-ensoeast\\.yml$", fs) | grepl("_sl-3_grp-", fs)]
   nm <- vapply(pick, function(f) fit_name(tr, f), "")
-  expect(
+  expect_true(
     length(pick) == 27L && !anyDuplicated(nm),
-    sprintf(
+    info = sprintf(
       "%s: %d distinct fit names (23 lags of East + 4 other groups at lag 3)",
       tr,
       length(unique(nm))
@@ -186,10 +184,10 @@ gen(KL)
 kf <- cfgs_of(KL)
 ky <- lapply(kf, yaml::read_yaml)
 cell <- sub("^.*_basis-(ns[45])_K-([0-9])\\.yml$", "\\1_K\\2", basename(kf))
-expect(
+expect_true(
   length(kf) == 8L &&
     setequal(cell, as.vector(outer(c("ns4", "ns5"), 2:5, paste, sep = "_K"))),
-  sprintf("8 cells ns4 / ns5 x K 2-5 (%s)", paste(cell, collapse = ", "))
+  info = sprintf("8 cells ns4 / ns5 x K 2-5 (%s)", paste(cell, collapse = ", "))
 )
 ok_cell <- mapply(
   function(y, cl) {
@@ -202,11 +200,11 @@ ok_cell <- mapply(
   ky,
   cell
 )
-expect(
+expect_true(
   all(ok_cell),
-  "each cell: brms_kl, kernel.classes = K, ENSO basis ns df = the basis"
+  info = "each cell: brms_kl, kernel.classes = K, ENSO basis ns df = the basis"
 )
-expect(
+expect_true(
   all(vapply(
     ky,
     function(y) {
@@ -214,20 +212,20 @@ expect(
     },
     TRUE
   )),
-  "outdir generated_data/prod_run_kl_sweep_classes/ on every cell"
+  info = "outdir generated_data/prod_run_kl_sweep_classes/ on every cell"
 )
-expect(
+expect_true(
   is.null(ky[[1]]$kl_sweep),
-  "the synthetic kl_sweep.* grid keys are removed"
+  info = "the synthetic kl_sweep.* grid keys are removed"
 )
 
 # --- [5] deferral ------------------------------------------------------------------
 cat("\n[5] deferral while a fit batch's registry is absent\n")
 spec_absent <- BATCH_REGISTRY[[BATCH[["dur"]]]]
 spec_absent$grouping <- "zz_registry_not_written"
-expect(
+expect_true(
   grepl("not written yet", .batch_deferred(spec_absent) %||% ""),
-  "a fit batch whose registry is absent is deferred"
+  info = "a fit batch whose registry is absent is deferred"
 )
 BATCH_REGISTRY$zz_deferred_batch <- spec_absent
 e <- tryCatch(
@@ -237,52 +235,50 @@ e <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   !is.null(e) && grepl("is deferred", e),
-  "generate_batch() stops with the deferral reason"
+  info = "generate_batch() stops with the deferral reason"
 )
 BATCH_REGISTRY$zz_deferred_batch <- NULL
-expect(
+expect_true(
   all(vapply(
     BATCH,
     function(b) is.null(.batch_deferred(BATCH_REGISTRY[[b]])),
     TRUE
   )),
-  "the prod_run fit batches are not deferred (their registry exists)"
+  info = "the prod_run fit batches are not deferred (their registry exists)"
 )
-expect(
+expect_true(
   is.null(.batch_deferred(BATCH_REGISTRY[[KL]])),
-  "the kl sweep is never deferred (it derives the registry)"
+  info = "the kl sweep is never deferred (it derives the registry)"
 )
 
 # --- [6] prod_run.yml --------------------------------------------------------------
 cat("\n[6] prod_run.yml agrees with the registry\n")
-expect(
+expect_true(
   identical(
     c(DEP$fits$occ_dir, DEP$fits$dur_dir, DEP$fits$mon_dir),
     unname(BATCH)
   ),
-  "deploy.fits.{occ,dur,mon}_dir = the registered batch names"
+  info = "deploy.fits.{occ,dur,mon}_dir = the registered batch names"
 )
-expect(
+expect_true(
   identical(DEP$kl_sweep$batch, KL) && KL %in% names(BATCH_REGISTRY),
-  "deploy.kl_sweep.batch = prod_run_kl_sweep_classes (registered)"
+  info = "deploy.kl_sweep.batch = prod_run_kl_sweep_classes (registered)"
 )
-expect(
+expect_true(
   identical(DEP$grouping, REG),
-  "deploy.grouping = the fit batches' registry"
+  info = "deploy.grouping = the fit batches' registry"
 )
-expect(
+expect_true(
   setequal(unlist(DEP$fits$groups), sub("^enso_", "", groups)),
-  "deploy.fits.groups = the registry's groups"
+  info = "deploy.fits.groups = the registry's groups"
 )
-expect(
+expect_true(
   identical(DEP$kl_sweep$cell, "ns4_K5") && "ns4_K5" %in% cell,
-  "the pinned kl cell is one of the sweep's cells"
+  info = "the pinned kl cell is one of the sweep's cells"
 )
 
 unlink(out, recursive = TRUE)
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+
+test_done()

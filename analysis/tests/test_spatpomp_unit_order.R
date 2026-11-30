@@ -21,8 +21,6 @@ source("analysis/utils/simulator_core.R")
 source("analysis/utils/paths.R")
 source("analysis/utils/spatpomp_core_c.R") # also sources spatpomp_core.R
 source("analysis/tests/helpers.R")
-.passes <- 0L
-.fails <- 0L
 cat("# test_spatpomp_unit_order\n\n")
 
 n_months <- 4L
@@ -100,17 +98,17 @@ check_answer <- function(st, label) {
   want <- as.numeric(colnames(st$Yout) %in% fires)
   expect_true(
     all(sweep(st$Yout, 2, want, "==")),
-    sprintf("%s: Yout fires exactly AAA_1_*", label)
+    info = sprintf("%s: Yout fires exactly AAA_1_*", label)
   )
   expect_true(
     all(sweep(st$o, 2, want, "==")),
-    sprintf("%s: o = 1 exactly for AAA_1_*", label)
+    info = sprintf("%s: o = 1 exactly for AAA_1_*", label)
   )
   # o_ct: leave-one-ADM1-out within country -> AAA_2_* see AAA_1 active; BBB none.
   want_ct <- as.numeric(colnames(st$o_ct) %in% c("AAA_2_1", "AAA_2_2"))
   expect_true(
     all(sweep(st$o_ct, 2, want_ct, "==")),
-    sprintf("%s: o_ct = 1 exactly for AAA_2_*", label)
+    info = sprintf("%s: o_ct = 1 exactly for AAA_2_*", label)
   )
 }
 
@@ -151,15 +149,12 @@ w_so <- filtered_states_to_warmup(
 )[[1]]
 expect_true(
   identical(arrange(w_un, gid), arrange(w_so, gid)),
-  "T4 per-gid warm start identical for sorted vs unsorted frame"
+  info = "T4 per-gid warm start identical for sorted vs unsorted frame"
 )
 expect_true(
   all(w_un$ongoing_outbreak_lag1[match(fires, w_un$gid)] == 1L) &&
     all(w_un$ongoing_outbreak_lag1[!(w_un$gid %in% fires)] == 0L),
-  "T4 ongoing_outbreak_lag1 = 1 exactly for AAA_1_*"
+  info = "T4 ongoing_outbreak_lag1 = 1 exactly for AAA_1_*"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(status = 1L)
-}
+test_done()

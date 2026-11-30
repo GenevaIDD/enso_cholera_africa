@@ -24,8 +24,6 @@ cli <- parse_args(OptionParser(
     make_option("--capture", action = "store_true", default = FALSE)
   )
 ))
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/base.R")
 # smoothing_core.R source()s its whole kernel closure; only its definitions are
@@ -127,17 +125,15 @@ if (cli$capture) {
   cat("  captured", length(out), "entries ->", GOLDEN_PATH, "\n")
 } else {
   gold <- readRDS(GOLDEN_PATH)
-  expect(
+  expect_true(
     identical(sort(names(gold)), sort(names(out))),
-    "same entries as the golden"
+    info = "same entries as the golden"
   )
   for (nm in names(gold)) {
     ok <- identical(gold[[nm]], out[[nm]])
-    expect(ok, sprintf("identical to golden: %s", nm))
+    expect_true(ok, info = sprintf("identical to golden: %s", nm))
     if (!ok) print(all.equal(gold[[nm]], out[[nm]]))
   }
 }
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+
+test_done()

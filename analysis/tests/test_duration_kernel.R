@@ -24,10 +24,6 @@ source("analysis/utils/base.R") # .TTLO_LEVELS (simulator_core.R TTLO bins; base
 source("analysis/utils/simulator_core.R")
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 
-PASS <- 0L
-FAIL <- 0L
-.passes <- 0L
-.fails <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat("# Phase 6 duration-kernel tests\n\n")
@@ -78,35 +74,51 @@ cat("## 1) .dur_bin_mso: mirrors dur_data.R::bin_mso() boundary semantics\n")
   lv <- .dur_bin_mso(mso)
   expect_true(
     is.na(lv[mso == 0 & !is.na(mso)]),
-    "mso=0 (below first break) -> NA"
+    info = "mso=0 (below first break) -> NA"
   )
-  expect_equal(lv[!is.na(mso) & mso == 1], "1", "mso=1 -> band '1'")
-  expect_equal(lv[!is.na(mso) & mso == 2], "2", "mso=2 -> band '2'")
-  expect_equal(lv[!is.na(mso) & mso == 3], "3", "mso=3 -> band '3'")
-  expect_equal(lv[!is.na(mso) & mso == 4], "4-5", "mso=4 -> band '4-5'")
-  expect_equal(lv[!is.na(mso) & mso == 5], "4-5", "mso=5 -> band '4-5'")
-  expect_equal(lv[!is.na(mso) & mso == 6], "6-8", "mso=6 -> band '6-8'")
-  expect_equal(lv[!is.na(mso) & mso == 8], "6-8", "mso=8 -> band '6-8'")
-  expect_equal(lv[!is.na(mso) & mso == 9], "9+", "mso=9 -> band '9+'")
-  expect_equal(lv[!is.na(mso) & mso == 100], "9+", "mso=100 -> band '9+'")
-  expect_true(is.na(lv[is.na(mso)]), "NA mso -> NA band")
+  expect_equal(lv[!is.na(mso) & mso == 1], "1", info = "mso=1 -> band '1'")
+  expect_equal(lv[!is.na(mso) & mso == 2], "2", info = "mso=2 -> band '2'")
+  expect_equal(lv[!is.na(mso) & mso == 3], "3", info = "mso=3 -> band '3'")
+  expect_equal(lv[!is.na(mso) & mso == 4], "4-5", info = "mso=4 -> band '4-5'")
+  expect_equal(lv[!is.na(mso) & mso == 5], "4-5", info = "mso=5 -> band '4-5'")
+  expect_equal(lv[!is.na(mso) & mso == 6], "6-8", info = "mso=6 -> band '6-8'")
+  expect_equal(lv[!is.na(mso) & mso == 8], "6-8", info = "mso=8 -> band '6-8'")
+  expect_equal(lv[!is.na(mso) & mso == 9], "9+", info = "mso=9 -> band '9+'")
+  expect_equal(
+    lv[!is.na(mso) & mso == 100],
+    "9+",
+    info = "mso=100 -> band '9+'"
+  )
+  expect_true(is.na(lv[is.na(mso)]), info = "NA mso -> NA band")
 }
 
 cat("\n## 2) .dur_mso_level_to_col: brms rename() suffix sanitisation\n")
 {
-  expect_equal(.dur_mso_level_to_col("2"), "mso_band2", "'2' -> mso_band2")
-  expect_equal(.dur_mso_level_to_col("3"), "mso_band3", "'3' -> mso_band3")
+  expect_equal(
+    .dur_mso_level_to_col("2"),
+    "mso_band2",
+    info = "'2' -> mso_band2"
+  )
+  expect_equal(
+    .dur_mso_level_to_col("3"),
+    "mso_band3",
+    info = "'3' -> mso_band3"
+  )
   expect_equal(
     .dur_mso_level_to_col("4-5"),
     "mso_band4M5",
-    "'4-5' -> mso_band4M5"
+    info = "'4-5' -> mso_band4M5"
   )
   expect_equal(
     .dur_mso_level_to_col("6-8"),
     "mso_band6M8",
-    "'6-8' -> mso_band6M8"
+    info = "'6-8' -> mso_band6M8"
   )
-  expect_equal(.dur_mso_level_to_col("9+"), "mso_band9P", "'9+' -> mso_band9P")
+  expect_equal(
+    .dur_mso_level_to_col("9+"),
+    "mso_band9P",
+    info = "'9+' -> mso_band9P"
+  )
 }
 
 cat("\n## 3) basehaz_dur_eval: factor-kind FE lookup by mso band\n")
@@ -135,20 +147,20 @@ cat("\n## 3) basehaz_dur_eval: factor-kind FE lookup by mso band\n")
   expect_equal(
     out,
     c(0, 1.0, 2.0, 3.0, 4.0, 5.0, 0, 0),
-    "reference band '1' + NA + out-of-range mso all contribute 0; others match fe"
+    info = "reference band '1' + NA + out-of-range mso all contribute 0; others match fe"
   )
 
   # "none" kind -> always 0, regardless of mso
   draws_none <- list(fe = fe, basehaz = list(kind = "none"))
   out_none <- basehaz_dur_eval(draws_none, s = 1L, mso = mso, N = length(mso))
-  expect_true(all(out_none == 0), "kind='none' -> zero contribution")
+  expect_true(all(out_none == 0), info = "kind='none' -> zero contribution")
 
   # unrecognised kind -> falls back to zero (never errors)
   draws_unk <- list(fe = fe, basehaz = list(kind = "bogus"))
   out_unk <- basehaz_dur_eval(draws_unk, s = 1L, mso = mso, N = length(mso))
   expect_true(
     all(out_unk == 0),
-    "unrecognised basehaz kind -> zero fallback, no error"
+    info = "unrecognised basehaz kind -> zero fallback, no error"
   )
 }
 
@@ -175,11 +187,11 @@ cat(
     )
     expect_true(
       !is.null(err) && grepl("logsize_cases", err, fixed = TRUE),
-      ".extract_dur_draws_brms() refuses a fit with a logsize_cases FE, naming the term"
+      info = ".extract_dur_draws_brms() refuses a fit with a logsize_cases FE, naming the term"
     )
     expect_true(
       !is.null(err) && grepl("size", err) && grepl("retired", err),
-      "the refusal says why (size track retired)"
+      info = "the refusal says why (size track retired)"
     )
   } else {
     cat("  [SKIP] posterior not installed -- extractor refusal not exercised\n")
@@ -195,7 +207,7 @@ cat(
   )
   expect_true(
     !is.null(err2) && grepl("logsize_cases", err2, fixed = TRUE),
-    ".assert_lp_terms_consumed() rejects logsize_cases (no longer a consumed term)"
+    info = ".assert_lp_terms_consumed() rejects logsize_cases (no longer a consumed term)"
   )
 
   # evaluate_lp() does not score it even if a bundle carries the FE column.
@@ -217,7 +229,11 @@ cat(
     u_days = rep(NA_real_, N),
     frame_tu = frame_tu
   )
-  expect_equal(lp, rep(-1, N), "evaluate_lp() no longer consumes logsize_cases")
+  expect_equal(
+    lp,
+    rep(-1, N),
+    info = "evaluate_lp() no longer consumes logsize_cases"
+  )
 }
 
 cat(
@@ -233,7 +249,7 @@ cat(
   )
   expect_true(
     grepl("unknown duration backend", err),
-    "unrecognised duration.backend raises a clear error before touching `fit`"
+    info = "unrecognised duration.backend raises a clear error before touching `fit`"
   )
 }
 
@@ -280,31 +296,31 @@ cat(
   expect_equal(
     nrow(res$event_table),
     N,
-    "every location onsets (forced) -> N event rows"
+    info = "every location onsets (forced) -> N event rows"
   )
   expect_true(
     all(res$event_table$duration_months == 1L),
-    "cessation drawn (forced) within the onset month itself -> duration_months = 1"
+    info = "cessation drawn (forced) within the onset month itself -> duration_months = 1"
   )
   expect_true(
     all(res$event_table$censored == 0L),
-    "episode closed within the horizon -> censored = 0"
+    info = "episode closed within the horizon -> censored = 0"
   )
   expect_true(
     all(res$event_table$end_month == "2024-01-01"),
-    "end_month = the (only) simulated month"
+    info = "end_month = the (only) simulated month"
   )
   expect_true(
     all(!is.na(res$event_table$posterior_draw_d)),
-    "posterior_draw_d populated for every event row"
+    info = "posterior_draw_d populated for every event row"
   )
   expect_true(
     "active" %in% names(res$monthly_summary),
-    "monthly_summary carries the active column when has_dur = TRUE"
+    info = "monthly_summary carries the active column when has_dur = TRUE"
   )
   expect_true(
     all(res$monthly_summary$active == 1L),
-    "active = 1 for every (loc, month) cell (onset month, all locations)"
+    info = "active = 1 for every (loc, month) cell (onset month, all locations)"
   )
 }
 
@@ -344,18 +360,22 @@ cat(
     dry_run = TRUE
   )
 
-  expect_equal(nrow(res$event_table), N, "every location onsets (forced)")
+  expect_equal(
+    nrow(res$event_table),
+    N,
+    info = "every location onsets (forced)"
+  )
   expect_true(
     all(res$event_table$censored == 1L),
-    "cessation hazard ~0 -> still open at horizon end -> censored = 1"
+    info = "cessation hazard ~0 -> still open at horizon end -> censored = 1"
   )
   expect_true(
     all(res$event_table$duration_months == 1L),
-    "1 simulated month elapsed (mso = 1) at administrative censoring"
+    info = "1 simulated month elapsed (mso = 1) at administrative censoring"
   )
   expect_true(
     all(res$event_table$end_month == "2024-01-01"),
-    "end_month = last simulated month"
+    info = "end_month = last simulated month"
   )
 }
 
@@ -401,29 +421,29 @@ cat(
   expect_equal(
     nrow(res$event_table),
     N,
-    "exactly one event row per location over the whole horizon (no re-onset)"
+    info = "exactly one event row per location over the whole horizon (no re-onset)"
   )
   ms <- res$monthly_summary
   expect_true(
     all(ms$Y[ms$month == "2024-01-01"] == 1L),
-    "month 1: onset fires for every location"
+    info = "month 1: onset fires for every location"
   )
   expect_true(
     all(ms$Y[ms$month == "2024-02-01"] == 0L),
-    "month 2: Y = 0 for every location -- at_risk excluded them (onset gate), not a low-prob miss"
+    info = "month 2: Y = 0 for every location -- at_risk excluded them (onset gate), not a low-prob miss"
   )
-  expect_true(all(ms$Y[ms$month == "2024-03-01"] == 0L), "month 3: same")
+  expect_true(all(ms$Y[ms$month == "2024-03-01"] == 0L), info = "month 3: same")
   expect_true(
     all(ms$active[ms$month == "2024-01-01"] == 1L),
-    "month 1: active = 1"
+    info = "month 1: active = 1"
   )
   expect_true(
     all(ms$active[ms$month == "2024-02-01"] == 1L),
-    "month 2: still active (never ceased)"
+    info = "month 2: still active (never ceased)"
   )
   expect_true(
     all(ms$active[ms$month == "2024-03-01"] == 1L),
-    "month 3: still active"
+    info = "month 3: still active"
   )
 }
 
@@ -481,13 +501,13 @@ cat(
   expect_equal(
     length(captured),
     3L,
-    "update_lags() called once per simulated month"
+    info = "update_lags() called once per simulated month"
   )
   # Month 1: every location onsets (forced) -> Y_m1 = active_m1 = all 1s (both
   # candidate feeds agree here, so this month alone can't distinguish the fix).
   expect_true(
     all(captured[[1]] == 1L),
-    "month 1 state fed to update_lags: all active/onset"
+    info = "month 1 state fed to update_lags: all active/onset"
   )
   # Month 2/3: the onset gate blocks re-onset (Y = 0 everywhere from month 2 on),
   # but every location's episode is still open (dur cessation hazard forced ~0)
@@ -497,11 +517,11 @@ cat(
   # simulate_one_tu().
   expect_true(
     all(captured[[2]] == 1L),
-    "month 2: update_lags() fed `active` (=1), not `Y` (=0) -- duty-cycle fix"
+    info = "month 2: update_lags() fed `active` (=1), not `Y` (=0) -- duty-cycle fix"
   )
   expect_true(
     all(captured[[3]] == 1L),
-    "month 3: contagion state remains active for as long as the episode stays open"
+    info = "month 3: contagion state remains active for as long as the episode stays open"
   )
 }
 
@@ -551,16 +571,20 @@ cat(
     "harm"
   )
   et <- res_h$event_table
-  expect_equal(nrow(et), 6L * N, "harmonic fit: six episodes per location")
+  expect_equal(
+    nrow(et),
+    6L * N,
+    info = "harmonic fit: six episodes per location"
+  )
   expect_true(
     all(et$duration_months[et$censored == 0L] == 1L) &&
       sum(et$censored == 0L) == 5L * N,
-    "harmonic fit: Jan-May episodes cease in their onset month"
+    info = "harmonic fit: Jan-May episodes cease in their onset month"
   )
   expect_true(
     all(et$duration_months[et$censored == 1L] == 7L) &&
       sum(et$censored == 1L) == N,
-    "harmonic fit: the June episode runs to the horizon (7 months, censored)"
+    info = "harmonic fit: the June episode runs to the horizon (7 months, censored)"
   )
 
   res_0 <- run_h(
@@ -575,11 +599,8 @@ cat(
   expect_true(
     nrow(res_0$event_table) == N &&
       all(res_0$event_table$duration_months == 12L),
-    "no harmonic: one 12-month censored episode per location"
+    info = "no harmonic: one 12-month censored episode per location"
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(save = "no", status = 1L)
-}
+test_done()

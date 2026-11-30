@@ -26,13 +26,10 @@ for (m in c(
 )) {
   source(sprintf("analysis/utils/%s.R", m))
 }
-.fails <- 0L
-.passes <- 0L
 source("analysis/tests/helpers.R")
 cat("# test_simulator_enso_leads.R -- ENSO leads in the simulator\n\n")
 if (!requireNamespace("dlnm", quietly = TRUE)) {
-  cat("[SKIP] dlnm not available\n")
-  quit(status = 0)
+  test_skip("dlnm not available")
 }
 
 # ---- fixture (as test_simulator_enso_cb_grouping.R) ---------------------------
@@ -95,7 +92,7 @@ cbb <- suppressMessages(build_cb_block(
 cb_meta <- cbb$cb_meta
 expect_true(
   identical(cb_meta$enso$single_lag, -2L),
-  "fit-time cb_meta: single_lag -2"
+  info = "fit-time cb_meta: single_lag -2"
 )
 cbn <- cb_meta$enso$cb_col_names
 active <- c(
@@ -145,17 +142,17 @@ r_hi <- run(make_panel(5))
 r_lo <- run(make_panel(0))
 expect_true(
   sum(r_hi$monthly_summary$Y) > 0,
-  "lead2 = 5 in the panel: onsets (signal through the lead column)"
+  info = "lead2 = 5 in the panel: onsets (signal through the lead column)"
 )
 expect_true(
   sum(r_lo$monthly_summary$Y) == 0,
-  "lead2 = 0: no onsets (lags 0..2 are 0 throughout)"
+  info = "lead2 = 0: no onsets (lags 0..2 are 0 throughout)"
 )
 scen <- list(enso_lead2 = matrix(5, nrow = length(months), ncol = 3))
 r_sc <- run(make_panel(0), scen)
 expect_true(
   sum(r_sc$monthly_summary$Y) > 0,
-  "scenario enso_lead2 = 5 overrides the panel's 0"
+  info = "scenario enso_lead2 = 5 overrides the panel's 0"
 )
 
 # [2] .lags_required_from_draws(): a lead fit requires enso_lead<k>.
@@ -163,7 +160,7 @@ cat("\n## 2) .lags_required_from_draws: a lead fit requires enso_lead<k>\n")
 req <- .lags_required_from_draws(bun, cb_meta)
 expect_true(
   "enso_lead2" %in% req && !any(grepl("enso_lag-", req)),
-  "requires enso_lead2 (not enso_lag-2)"
+  info = "requires enso_lead2 (not enso_lag-2)"
 )
 
 # [3] ENSO samplers (CFSv2, C3S plume, analog, Lenssen-style cache):
@@ -224,7 +221,7 @@ b0 <- old$sample_enso_cfsv2_trajectories(
 )
 expect_true(
   identical(a0, b0),
-  "CFSv2: max_lead = 0 identical to the committed sampler"
+  info = "CFSv2: max_lead = 0 identical to the committed sampler"
 )
 a3 <- sample_enso_cfsv2_trajectories(
   cfs,
@@ -236,19 +233,19 @@ a3 <- sample_enso_cfsv2_trajectories(
 )
 expect_true(
   all(sprintf("enso_lead%d", 1:3) %in% names(a3)),
-  "CFSv2: enso_lead1..3 returned"
+  info = "CFSv2: enso_lead1..3 returned"
 )
 expect_true(
   identical(a3[names(a0)], a0),
-  "CFSv2: lag matrices unchanged by max_lead"
+  info = "CFSv2: lag matrices unchanged by max_lead"
 )
 expect_true(
   isTRUE(all.equal(a3$enso_lead2[1:6, ], a3$enso_lag0[3:8, ])),
-  "CFSv2: lead2(t) == lag0(t + 2) per replicate"
+  info = "CFSv2: lead2(t) == lag0(t + 2) per replicate"
 )
 expect_true(
   all(is.finite(a3$enso_lead3)),
-  "CFSv2: leads past the last sim month are filled (continuation), no NA"
+  info = "CFSv2: leads past the last sim month are filled (continuation), no NA"
 )
 an0 <- sample_enso_analog_scenarios(
   hist_oni,
@@ -268,7 +265,7 @@ expect_true(
       n_rep = 2
     )
   ),
-  "analog: max_lead = 0 identical to the committed sampler"
+  info = "analog: max_lead = 0 identical to the committed sampler"
 )
 an2 <- sample_enso_analog_scenarios(
   hist_oni,
@@ -280,7 +277,7 @@ an2 <- sample_enso_analog_scenarios(
 )
 expect_true(
   isTRUE(all.equal(an2$enso_lead2[1:6, ], an2$enso_lag0[3:8, ])),
-  "analog: lead2(t) == lag0(t + 2)"
+  info = "analog: lead2(t) == lag0(t + 2)"
 )
 plume <- tidyr::expand_grid(
   date = seq(as.Date("2024-07-01"), by = "month", length.out = 12),
@@ -305,7 +302,7 @@ expect_true(
       seed = 2
     )
   ),
-  "C3S plume: max_lead = 0 identical to the committed sampler"
+  info = "C3S plume: max_lead = 0 identical to the committed sampler"
 )
 p2 <- sample_enso_forecast_trajectories(
   plume,
@@ -317,7 +314,7 @@ p2 <- sample_enso_forecast_trajectories(
 )
 expect_true(
   isTRUE(all.equal(p2$enso_lead2[1:6, ], p2$enso_lag0[3:8, ])),
-  "C3S plume: lead2(t) == lag0(t + 2)"
+  info = "C3S plume: lead2(t) == lag0(t + 2)"
 )
 # Lenssen-style cache: 4 analogs x 10 months, horizon_start = first sim month.
 lc <- tempfile(fileext = ".rds")
@@ -361,7 +358,7 @@ if (is.character(l0)) {
         seed = 1
       )
     ),
-    "Lenssen: max_lead = 0 identical to the committed sampler"
+    info = "Lenssen: max_lead = 0 identical to the committed sampler"
   )
   l2 <- sample_enso_lenssen_scenarios(
     lc,
@@ -374,7 +371,7 @@ if (is.character(l0)) {
   )
   expect_true(
     isTRUE(all.equal(l2$enso_lead2[1:6, ], l2$enso_lag0[3:8, ])),
-    "Lenssen: lead2(t) == lag0(t + 2)"
+    info = "Lenssen: lead2(t) == lag0(t + 2)"
   )
   err <- tryCatch(
     {
@@ -393,7 +390,7 @@ if (is.character(l0)) {
   )
   expect_true(
     !is.null(err) && grepl("past the cached trajectories", err),
-    "Lenssen: a lead past the cache is an error, not 0"
+    info = "Lenssen: a lead past the cache is an error, not 0"
   )
 }
 
@@ -401,7 +398,7 @@ if (is.character(l0)) {
 cat("\n## 4) panel_max_enso_lead()\n")
 expect_true(
   identical(panel_max_enso_lead(make_panel(0)), 2L),
-  "panel with enso_lead1..2 -> 2"
+  info = "panel with enso_lead1..2 -> 2"
 )
 expect_true(
   identical(
@@ -410,10 +407,7 @@ expect_true(
     ),
     0L
   ),
-  "no lead columns -> 0"
+  info = "no lead columns -> 0"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(save = "no", status = 1L)
-}
+test_done()

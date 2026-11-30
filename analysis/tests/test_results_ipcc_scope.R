@@ -15,8 +15,6 @@ suppressPackageStartupMessages({
   library(dplyr)
   library(tibble)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/base.R")
 source("analysis/utils/gid.R")
@@ -37,9 +35,9 @@ ref <- dplyr::case_when(
   pe >= .66 ~ "conflicting",
   TRUE ~ "none"
 )
-expect(
+expect_true(
   identical(ipcc_class(pe, ps, .66, .8), ref),
-  "500 share pairs, boundaries included"
+  info = "500 share pairs, boundaries included"
 )
 
 # Reference pd_draw_pairs() / pd_scope_class(), without the draw join, on a
@@ -230,24 +228,24 @@ for (metric in c("cases", "onsets")) {
     }
   }
 }
-expect(
+expect_true(
   bad == 0L,
-  sprintf(
+  info = sprintf(
     "%d (metric x set x m) cells: n_pairs, shares and class identical (%d differ)",
     n_cmp,
     bad
   )
 )
-expect(
+expect_true(
   length(unique(ip$class)) >= 2L,
-  sprintf(
+  info = sprintf(
     "the synthetic run spans several classes (%s)",
     paste(sort(unique(ip$class)), collapse = ", ")
   )
 )
-expect(
+expect_true(
   all(c("country", "region", "continent") %in% o$ipcc_scope$level),
-  "country rows derived too"
+  info = "country rows derived too"
 )
 
 # [3] without ipcc_mags, attrib_metrics_tables() returns the v1 tables only
@@ -266,13 +264,13 @@ o1 <- suppressMessages(attrib_metrics_tables(
   n_boot = 0L,
   cap = 2e5
 ))
-expect(is.null(o1$ipcc_scope), "no ipcc_mags: no ipcc_scope (event cores)")
-expect(
+expect_true(
+  is.null(o1$ipcc_scope),
+  info = "no ipcc_mags: no ipcc_scope (event cores)"
+)
+expect_true(
   identical(o1, o[setdiff(names(o), "ipcc_scope")]),
-  "with ipcc_mags: every v1 table unchanged"
+  info = "with ipcc_mags: every v1 table unchanged"
 )
 
-cat(sprintf("\n%d passed, %d failed\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

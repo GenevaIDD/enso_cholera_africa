@@ -16,8 +16,6 @@ suppressPackageStartupMessages({
   library(dplyr)
   library(tibble)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/base.R")
 # smoothing_core.R / spatpomp_core.R source() their kernel closures; evaluate
@@ -49,9 +47,9 @@ source("analysis/utils/base.R")
 
 cat("# 08c observed monthly cases: footprint rule\n")
 .near <- function(a, b, label) {
-  expect(
+  expect_true(
     isTRUE(all.equal(a, b, tolerance = 1e-9)),
-    paste0(
+    info = paste0(
       label,
       if (!isTRUE(all.equal(a, b, tolerance = 1e-9))) {
         sprintf("  [got=%s want=%s]", deparse(a), deparse(b))
@@ -145,16 +143,16 @@ for (mk in list(list("no mask", ident), list("coverage mask", mask_fn))) {
   old <- old_obs_cases_mon(mon_gs, gid_meta, start, end, months, mask = mk[[2]])
   for (nm in c("africa", "region", "country")) {
     ok <- identical(new[[nm]], old[[nm]])
-    expect(ok, sprintf("%s, %s identical", mk[[1]], nm))
+    expect_true(ok, info = sprintf("%s, %s identical", mk[[1]], nm))
     if (!ok) print(all.equal(old[[nm]], new[[nm]]))
   }
 }
-expect(
+expect_true(
   nrow(
     smoothing_obs_cases_mon(mon_gs[0, ], gid_meta, start, end, months)$country
   ) ==
     0L,
-  "empty frame -> empty tables"
+  info = "empty frame -> empty tables"
 )
 
 # [2] two levels at one gid-month: the level maximum, not the sum.
@@ -216,13 +214,13 @@ vals <- vapply(vals, function(v) if (length(v)) v else NA_real_, numeric(1))
 # [4] 08c calls smoothing_obs_cases_mon().
 cat("\n[4] 08c uses the shared helper\n")
 src <- readLines("analysis/08c_smoothing_compile.R")
-expect(
+expect_true(
   any(grepl("smoothing_obs_cases_mon(", src, fixed = TRUE)),
-  "08c calls smoothing_obs_cases_mon()"
+  info = "08c calls smoothing_obs_cases_mon()"
 )
-expect(
+expect_true(
   !any(grepl("obs_cases_mon_raw", src, fixed = TRUE)),
-  "no row-level obs_cases_mon_raw sum left in 08c"
+  info = "no row-level obs_cases_mon_raw sum left in 08c"
 )
 
 # [5] footprint.R::finest_level_rows() (shared by 08c and 09's
@@ -233,11 +231,11 @@ cat("\n[5] finest_level_rows(): shared by 08c and 09\n")
 gs <- mon_gs %>%
   mutate(t_start = as.Date(month)) %>%
   filter(!is.na(cases_month))
-expect(
+expect_true(
   identical(finest_level_rows(gs, "cases_month", c("gid", "t_start")), gs),
-  "one level per key: input returned unchanged (rows, order, columns)"
+  info = "one level per key: input returned unchanged (rows, order, columns)"
 )
-expect(
+expect_true(
   identical(
     finest_level_rows(
       select(gs, -admin_level),
@@ -246,7 +244,7 @@ expect(
     ),
     select(gs, -admin_level)
   ),
-  "no admin_level column: unchanged"
+  info = "no admin_level column: unchanged"
 )
 mix <- bind_rows(
   gs,
@@ -262,17 +260,17 @@ chk5 <- kept %>%
     .groups = "drop"
   ) %>%
   inner_join(tot, by = c("gid", "t_start"))
-expect(nrow(chk5) == nrow(tot) && all(chk5$nl == 1L), "one level kept per key")
+expect_true(
+  nrow(chk5) == nrow(tot) && all(chk5$nl == 1L),
+  info = "one level kept per key"
+)
 .near(chk5$s, chk5$total, "kept rows sum to finest_level_totals()")
 rd <- readLines("analysis/utils/results_derive.R")
 i0 <- grep("^derive_smoothing <- function", rd)
 i1 <- grep("^ensure_smoothing <- function", rd)
-expect(
+expect_true(
   any(grepl('finest_level_rows("obs_cases"', rd[i0:i1], fixed = TRUE)),
-  "09 derive_smoothing() keeps one level of the observed monthly cases"
+  info = "09 derive_smoothing() keeps one level of the observed monthly cases"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

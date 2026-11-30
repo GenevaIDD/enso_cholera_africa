@@ -18,8 +18,6 @@ source("analysis/utils/paths.R")
 source("analysis/utils/spatpomp_core.R")
 source("analysis/utils/smoothing_core.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 err_of <- function(expr) {
   tryCatch(
@@ -54,30 +52,30 @@ frame4 <- function() {
 # [1] helpers: partition_frame_column("registry"), load_partition_map(),
 #     stamp_partition_column() (coverage error, unsafe labels).
 cat("\n[1] registry partition helpers\n")
-expect(
+expect_true(
   identical(partition_frame_column("registry"), "part"),
-  "partition_frame_column(registry) == 'part'"
+  info = "partition_frame_column(registry) == 'part'"
 )
 pm <- load_partition_map("smoke_grouping")
-expect(
+expect_true(
   identical(
     unname(pm[c("ETH", "KEN", "NGA", "CMR")]),
     c("grp_a", "grp_a", "grp_b", "grp_b")
   ),
-  "load_partition_map(smoke_grouping) maps ISO3 -> grp_a/grp_b"
+  info = "load_partition_map(smoke_grouping) maps ISO3 -> grp_a/grp_b"
 )
-expect(
+expect_true(
   grepl("partition_source", err_of(load_partition_map("")), fixed = TRUE),
-  "empty partition_source refused, naming the key"
+  info = "empty partition_source refused, naming the key"
 )
 fr <- stamp_partition_column(frame4(), "registry", "smoke_grouping")
-expect(
+expect_true(
   identical(fr$part, c("grp_a", "grp_a", "grp_a", "grp_b", "grp_b")),
-  "stamp_partition_column writes part"
+  info = "stamp_partition_column writes part"
 )
-expect(
+expect_true(
   identical(stamp_partition_column(frame4(), "enso_region"), frame4()),
-  "stamp_partition_column is a no-op for other partition_by values"
+  info = "stamp_partition_column is a no-op for other partition_by values"
 )
 bad <- rbind(
   frame4(),
@@ -89,21 +87,21 @@ bad <- rbind(
   )
 )
 e <- err_of(stamp_partition_column(bad, "registry", "smoke_grouping"))
-expect(
+expect_true(
   !is.null(e) && grepl("ZMB", e),
-  "country absent from the partition registry refused, named"
+  info = "country absent from the partition registry refused, named"
 )
 td <- tempfile("grp")
 dir.create(td)
 writeLines(c("iso3,group", "ETH,a b"), file.path(td, "unsafe.csv"))
-expect(
+expect_true(
   !is.null(err_of(load_partition_map("unsafe", groupings_dir = td))),
-  "path-unsafe TU label refused"
+  info = "path-unsafe TU label refused"
 )
 e <- err_of(assert_partition_column(data.frame(tu = 1L), "registry"))
-expect(
+expect_true(
   !is.null(e) && grepl("partition_source", e),
-  "assert_partition_column(registry) hint names partition_source"
+  info = "assert_partition_column(registry) hint names partition_source"
 )
 
 # --- [2] smoothing_apply_partition registry branch ------------------------------
@@ -115,23 +113,32 @@ out <- smoothing_apply_partition(
   list(frame = frame4()),
   list(PARTITION_BY = "registry", PARTITION_SOURCE = "smoke_grouping")
 )
-expect(
+expect_true(
   identical(out$frame$part, c("grp_a", "grp_a", "grp_a", "grp_b", "grp_b")),
-  "part from the registry"
+  info = "part from the registry"
 )
-expect(identical(out$frame$tu, frame4()$tu), "tu left intact (no collapse)")
-expect(identical(out$frame$group, frame4()$group), "fit group left intact")
-expect(is.null(out$frame$tu_true), "no tu_true stamped")
-expect(
+expect_true(
+  identical(out$frame$tu, frame4()$tu),
+  info = "tu left intact (no collapse)"
+)
+expect_true(
+  identical(out$frame$group, frame4()$group),
+  info = "fit group left intact"
+)
+expect_true(is.null(out$frame$tu_true), info = "no tu_true stamped")
+expect_true(
   identical(smoothing_tu_list(out$frame), c("grp_a", "grp_b")),
-  "partitions = registry groups"
+  info = "partitions = registry groups"
 )
 fa <- out$frame[out$frame$part == "grp_a", ]
-expect(
+expect_true(
   setequal(fa$group, c("enso_horn", "enso_east")),
-  "grp_a mixes two fit groups"
+  info = "grp_a mixes two fit groups"
 )
-expect(setequal(fa$country, c("ETH", "KEN")), "grp_a holds ETH and KEN units")
+expect_true(
+  setequal(fa$country, c("ETH", "KEN")),
+  info = "grp_a holds ETH and KEN units"
+)
 
 # --- [3] exact cache resolver ---------------------------------------------------
 # [3] exact cache resolver: TU grp_a never matches grp_a_x's cache; legacy
@@ -144,23 +151,23 @@ fn <- function(tu, np = "_Np=100") {
   sprintf("hist_filter_tu=%s%s_%s_nrep=2_20090101_20110101.qs", tu, np, svtok)
 }
 invisible(file.create(file.path(dc, fn("grp_a_x"))))
-expect(
+expect_true(
   length(.smoothing_cache_hits("grp_a", dc)) == 0L,
-  "grp_a does not match grp_a_x's cache"
+  info = "grp_a does not match grp_a_x's cache"
 )
 invisible(file.create(file.path(dc, fn("grp_a"))))
 h <- .smoothing_cache_hits("grp_a", dc)
-expect(
+expect_true(
   length(h) == 1L && basename(h) == fn("grp_a"),
-  "grp_a resolves to exactly its own cache"
+  info = "grp_a resolves to exactly its own cache"
 )
 dl <- tempfile("sm_")
 dir.create(dl)
 invisible(file.create(file.path(dl, "hist_filter_tu=grp_a_legacy.qs")))
 w <- warn_of(h2 <- .smoothing_cache_hits("grp_a", dl))
-expect(
+expect_true(
   length(h2) == 1L && any(grepl("legacy", w)),
-  "legacy name without _Np= found with a warning"
+  info = "legacy name without _Np= found with a warning"
 )
 
 # --- [4] cache-dir identity -------------------------------------------------------
@@ -168,65 +175,65 @@ expect(
 #     source/digest refused, per-country caches accepted as stitch source.
 cat("\n[4] cache-dir meta.yml\n")
 exp_reg <- smoothing_cache_meta("registry", "smoke_grouping", "enso_grouping")
-expect(
+expect_true(
   identical(exp_reg$partition_digest, registry_digest("smoke_grouping")),
-  "meta carries the partition digest"
+  info = "meta carries the partition digest"
 )
-expect(
+expect_true(
   identical(
     smoothing_cache_meta("country", "smoke_grouping")$partition_source,
     ""
   ),
-  "partition_source blanked unless partition_by = registry"
+  info = "partition_source blanked unless partition_by = registry"
 )
 dm <- tempfile("meta_")
 dir.create(dm)
 w <- warn_of(check_smoothing_cache_meta(dm, exp_reg))
-expect(any(grepl("no meta.yml", w)), "missing meta.yml warns")
+expect_true(any(grepl("no meta.yml", w)), info = "missing meta.yml warns")
 yaml::write_yaml(exp_reg, smoothing_cache_meta_path(dm))
-expect(
+expect_true(
   is.null(err_of(check_smoothing_cache_meta(dm, exp_reg))),
-  "matching identity accepted"
+  info = "matching identity accepted"
 )
 other <- exp_reg
 other$partition_digest <- "0000000000000000"
 yaml::write_yaml(other, smoothing_cache_meta_path(dm))
 e <- err_of(check_smoothing_cache_meta(dm, exp_reg))
-expect(
+expect_true(
   !is.null(e) && grepl("partition_digest", e),
-  "registry edited since smoothing (digest) refused"
+  info = "registry edited since smoothing (digest) refused"
 )
 other <- exp_reg
 other$partition_source <- "hmm_clusters"
 yaml::write_yaml(other, smoothing_cache_meta_path(dm))
-expect(
+expect_true(
   !is.null(err_of(check_smoothing_cache_meta(dm, exp_reg))),
-  "other partition registry refused"
+  info = "other partition registry refused"
 )
 yaml::write_yaml(smoothing_cache_meta("country"), smoothing_cache_meta_path(dm))
-expect(
+expect_true(
   is.null(err_of(check_smoothing_cache_meta(dm, exp_reg))),
-  "per-country caches accepted (stitch source)"
+  info = "per-country caches accepted (stitch source)"
 )
 yaml::write_yaml(
   smoothing_cache_meta("enso_region", grouping_source = "enso_grouping"),
   smoothing_cache_meta_path(dm)
 )
-expect(
+expect_true(
   is.null(err_of(check_smoothing_cache_meta(dm, exp_reg))),
-  "enso_region caches accepted as stitch source for a registry run (gid check guards content)"
+  info = "enso_region caches accepted as stitch source for a registry run (gid check guards content)"
 )
 yaml::write_yaml(
   smoothing_cache_meta("transmission_unit"),
   smoothing_cache_meta_path(dm)
 )
-expect(
+expect_true(
   !is.null(err_of(check_smoothing_cache_meta(dm, exp_reg))),
-  "transmission_unit caches refused for a registry run"
+  info = "transmission_unit caches refused for a registry run"
 )
-expect(
+expect_true(
   is.null(err_of(check_smoothing_cache_meta(dm, NULL))),
-  "NULL expectation = no check"
+  info = "NULL expectation = no check"
 )
 
 # --- [5] load_smoothing_distribution(registry) -------------------------------------
@@ -283,18 +290,21 @@ sm <- suppressWarnings(load_smoothing_distribution(
   region_members = list(grp_a = c("ETH", "KEN"))
 ))
 r1 <- sm$filter_results_by_tu$grp_a[[1L]]
-expect(length(sm$filter_results_by_tu$grp_a) == 2L, "stitched: two replicates")
-expect(
+expect_true(
+  length(sm$filter_results_by_tu$grp_a) == 2L,
+  info = "stitched: two replicates"
+)
+expect_true(
   identical(r1$gids, c("ETH_1", "KEN_1", "KEN_2")),
-  "stitched: members' gids concatenated"
+  info = "stitched: members' gids concatenated"
 )
-expect(
+expect_true(
   isTRUE(all.equal(r1$logLik, -11)),
-  "stitched: logLik summed over members (rep 1)"
+  info = "stitched: logLik summed over members (rep 1)"
 )
-expect(
+expect_true(
   identical(sm$handoff_by_tu$grp_a, as.Date("2015-04-01")),
-  "stitched: handoff = last filt month + 1"
+  info = "stitched: handoff = last filt month + 1"
 )
 
 # (b) members with different replicate sets refused
@@ -317,9 +327,9 @@ e <- err_of(suppressWarnings(load_smoothing_distribution(
   partition_by = "registry",
   region_members = list(grp_a = c("ETH", "KEN"))
 )))
-expect(
+expect_true(
   !is.null(e) && grepl("different replicate sets", e),
-  "different member replicate sets refused"
+  info = "different member replicate sets refused"
 )
 
 # (c) native per-TU cache preferred
@@ -336,14 +346,14 @@ sm <- load_smoothing_distribution(
   region_members = list(grp_a = c("ETH", "KEN")),
   expect_meta = exp_reg
 )
-expect(
+expect_true(
   length(sm$filter_results_by_tu$grp_a) == 1L &&
     identical(sm$filter_results_by_tu$grp_a[[1L]]$gids, c("ETH_1", "KEN_1")),
-  "native per-TU cache loaded directly (not grp_a_x's)"
+  info = "native per-TU cache loaded directly (not grp_a_x's)"
 )
 bad_exp <- exp_reg
 bad_exp$partition_source <- "hmm_clusters"
-expect(
+expect_true(
   !is.null(err_of(load_smoothing_distribution(
     "grp_a",
     dn,
@@ -352,7 +362,7 @@ expect(
     region_members = list(grp_a = c("ETH", "KEN")),
     expect_meta = bad_exp
   ))),
-  "load refuses a cache dir of another partition identity"
+  info = "load refuses a cache dir of another partition identity"
 )
 
 # (d) unit = union of whole fit groups, assembled from fit-group caches
@@ -373,12 +383,12 @@ sm <- suppressWarnings(load_smoothing_distribution(
   region_pieces = list(grp_a = list(groups = c("enso_east", "enso_horn"))),
   tu_gids = list(grp_a = c("ETH_1", "KEN_1", "KEN_2"))
 ))
-expect(
+expect_true(
   setequal(
     sm$filter_results_by_tu$grp_a[[1L]]$gids,
     c("ETH_1", "KEN_1", "KEN_2")
   ),
-  "unit assembled from its fit groups' caches when per-country caches are absent"
+  info = "unit assembled from its fit groups' caches when per-country caches are absent"
 )
 
 # (e) gid coverage check: records that do not tile the TU are refused
@@ -390,9 +400,9 @@ e <- err_of(suppressWarnings(load_smoothing_distribution(
   region_members = list(grp_a = c("ETH", "KEN")),
   tu_gids = list(grp_a = c("ETH_1", "KEN_1", "KEN_2"))
 )))
-expect(
+expect_true(
   !is.null(e) && grepl("another partition", e),
-  "native cache missing a TU unit refused (gid check)"
+  info = "native cache missing a TU unit refused (gid check)"
 )
 
 # --- [6] pre-flight -----------------------------------------------------------------
@@ -403,9 +413,9 @@ fr6 <- out$frame
 fr6$tu <- fr6$part
 nbr_enso <- list(use = TRUE, registry = load_grouping("enso_grouping"))
 # enso blocks: enso_east = KEN only, enso_horn = ETH, enso_west = NGA+CMR -> all inside one TU
-expect(
+expect_true(
   is.null(err_of(check_partition_vs_grouping(fr6, "registry", NULL, nbr_enso))),
-  "contagion blocks inside one TU each: accepted"
+  info = "contagion blocks inside one TU each: accepted"
 )
 # a contagion registry that couples KEN (grp_a) with NGA (grp_b) spans TUs
 span_reg <- data.frame(
@@ -418,25 +428,25 @@ e <- err_of(check_partition_vs_grouping(
   NULL,
   list(use = TRUE, registry = span_reg)
 ))
-expect(
+expect_true(
   !is.null(e) && grepl("b2", e) && grepl("span several TUs", e),
-  "spanning contagion block refused under registry"
+  info = "spanning contagion block refused under registry"
 )
 frc <- frame4()
 frc$tu <- frc$country
 w <- warn_of(check_partition_vs_grouping(frc, "country", NULL, nbr_enso))
-expect(
+expect_true(
   any(grepl("enso_west", w)),
-  "spanning block only warned under partition_by = country"
+  info = "spanning block only warned under partition_by = country"
 )
-expect(
+expect_true(
   is.null(err_of(check_partition_vs_grouping(
     fr6,
     "registry",
     NULL,
     list(use = FALSE)
   ))),
-  "contagion off: no refinement check"
+  info = "contagion off: no refinement check"
 )
 frg <- fr6
 frg$group[1L] <- NA
@@ -448,15 +458,16 @@ grp <- list(
   )
 )
 e <- err_of(check_partition_vs_grouping(frg, "registry", grp, NULL))
-expect(!is.null(e) && grepl("ETH", e), "country without a fit group refused")
+expect_true(
+  !is.null(e) && grepl("ETH", e),
+  info = "country without a fit group refused"
+)
 res <- suppressMessages(check_partition_vs_grouping(fr6, "registry", grp, NULL))
-expect(
+expect_true(
   identical(res$draw_ceiling[["grp_a"]], 80L),
-  "mixed TU draw ceiling = min S over its groups"
+  info = "mixed TU draw ceiling = min S over its groups"
 )
 
 unlink(c(td, dc, dl, dm, ds, dx, dn, dg), recursive = TRUE)
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+
+test_done()

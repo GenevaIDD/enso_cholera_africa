@@ -20,8 +20,6 @@ for (.m in c("season_calendar", "loo_lags", "kl_sweep")) {
 }
 source("analysis/utils/results_derive.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 throws <- function(expr, pattern = NULL) {
   r <- tryCatch(
@@ -50,14 +48,14 @@ LAGS_FX <- c(
 # bad mode / missing lag refused.
 cat("# [1] group_display_meta()\n")
 dr <- group_display_meta(meta, mode = "registry")
-expect(
+expect_true(
   identical(unname(dr$label), unname(meta$label[meta$order])) &&
     identical(unname(dr$short_fig), unname(meta$short_fig[meta$order])) &&
     identical(dr$order, meta$order),
-  "registry: the sidecar's labels, short names and order"
+  info = "registry: the sidecar's labels, short names and order"
 )
 dl <- group_display_meta(meta, LAGS_FX, "lag")
-expect(
+expect_true(
   identical(
     unname(dl$letter[c(
       "enso_west",
@@ -68,36 +66,36 @@ expect(
     )]),
     LETTERS[1:5]
   ),
-  "lag: A West, B East, C South, D NGA, E Horn (ascending occurrence lag)"
+  info = "lag: A West, B East, C South, D NGA, E Horn (ascending occurrence lag)"
 )
-expect(
+expect_true(
   identical(
     dl$order,
     c("enso_west", "enso_east", "enso_south", "enso_nga", "enso_horn")
   ),
-  "lag: display order = letter order"
+  info = "lag: display order = letter order"
 )
-expect(
+expect_true(
   identical(dl$label[["enso_west"]], "Class A (ENSO lead 6)") &&
     identical(dl$label[["enso_nga"]], "Class D (ENSO lag +7)") &&
     identical(dl$label[["enso_east"]], "Class B (ENSO lag 0)"),
-  "lag: 'Class A (ENSO lead 6)', 'Class D (ENSO lag +7)', 'Class B (ENSO lag 0)'"
+  info = "lag: 'Class A (ENSO lead 6)', 'Class D (ENSO lag +7)', 'Class B (ENSO lag 0)'"
 )
-expect(
+expect_true(
   identical(dl$short[["enso_west"]], "A −6") &&
     identical(dl$short[["enso_horn"]], "E +10") &&
     identical(dl$short[["enso_east"]], "B 0") &&
     identical(dl$short_fig, dl$short),
-  "lag: short 'A −6' (true minus), 'E +10', 'B 0'; short_fig = short"
+  info = "lag: short 'A −6' (true minus), 'E +10', 'B 0'; short_fig = short"
 )
-expect(
+expect_true(
   identical(names(dl$label), dl$order) &&
     identical(names(dl$short_fig), dl$order),
-  "lag: label vectors named in display order (legends / facets list A, B, C, ...)"
+  info = "lag: label vectors named in display order (legends / facets list A, B, C, ...)"
 )
-expect(
+expect_true(
   identical(dl$colour, dr$colour) && identical(names(dl$colour), meta$order),
-  "colours keyed by id, unchanged by the mode"
+  info = "colours keyed by id, unchanged by the mode"
 )
 tie <- group_display_meta(
   meta,
@@ -110,7 +108,7 @@ tie <- group_display_meta(
   ),
   "lag"
 )
-expect(
+expect_true(
   identical(
     unname(tie$letter[c(
       "enso_west",
@@ -121,65 +119,65 @@ expect(
     )]),
     LETTERS[1:5]
   ),
-  "ties keep the sidecar order"
+  info = "ties keep the sidecar order"
 )
-expect(
+expect_true(
   throws(
     group_display_meta(meta, LAGS_FX[-1], "lag"),
     "no deployed occurrence lag"
   ),
-  "lag mode with a group missing its lag stops"
+  info = "lag mode with a group missing its lag stops"
 )
-expect(
+expect_true(
   throws(group_display_meta(meta, NULL, "lag"), "needs each group"),
-  "lag mode without lags stops"
+  info = "lag mode without lags stops"
 )
-expect(
+expect_true(
   throws(
     group_display_meta(meta, LAGS_FX, "letters"),
     "group_labels must be one of"
   ),
-  "an unknown mode stops"
+  info = "an unknown mode stops"
 )
 gl_tab <- tibble(enso_group = names(LAGS_FX), lag_occ = unname(LAGS_FX))
-expect(
+expect_true(
   identical(group_display_meta(meta, gl_tab, "lag")$label, dl$label),
-  "lags given as the group_labels artefact's table"
+  info = "lags given as the group_labels artefact's table"
 )
 
 # Centroid mode: GW / GG / GH / GE / GS from the sidecar, "West [GW]", display
 # order centroid_order; missing sidecar fields refused.
 cat("# [1b] group_display_meta(): centroid\n")
 dc <- group_display_meta(meta, mode = "centroid")
-expect(
+expect_true(
   identical(
     dc$order,
     c("enso_west", "enso_nga", "enso_horn", "enso_east", "enso_south")
   ) &&
     identical(names(dc$label), dc$order) &&
     identical(names(dc$short), dc$order),
-  "centroid: display order GW, GG, GH, GE, GS (sidecar centroid_order), vectors named in that order"
+  info = "centroid: display order GW, GG, GH, GE, GS (sidecar centroid_order), vectors named in that order"
 )
-expect(
+expect_true(
   identical(unname(dc$short), c("GW", "GG", "GH", "GE", "GS")) &&
     identical(dc$short_fig, dc$short),
-  "centroid: short GW / GG / GH / GE / GS; short_fig = short"
+  info = "centroid: short GW / GG / GH / GE / GS; short_fig = short"
 )
-expect(
+expect_true(
   identical(dc$label[["enso_nga"]], "Guinean Gulf [GG]") &&
     identical(dc$label[["enso_west"]], "West [GW]") &&
     identical(dc$label[["enso_south"]], "South [GS]"),
-  "centroid: labels 'West [GW]', 'Guinean Gulf [GG]', 'South [GS]'"
+  info = "centroid: labels 'West [GW]', 'Guinean Gulf [GG]', 'South [GS]'"
 )
-expect(
+expect_true(
   identical(dc$colour, dr$colour) && is.null(dc$lag) && all(is.na(dc$letter)),
-  "centroid: colours keyed by id, no lags or letters"
+  info = "centroid: colours keyed by id, no lags or letters"
 )
-expect(
+expect_true(
   identical(group_display_meta(meta, LAGS_FX, "centroid")$label, dc$label),
-  "centroid ignores lags"
+  info = "centroid ignores lags"
 )
-expect(
+expect_true(
   identical(
     relabel_groups(
       c("enso_horn", "Nigeria+Ghana", "NGA+GHA", "South", "Africa"),
@@ -187,27 +185,27 @@ expect(
     ),
     c("Horn [GH]", "GG", "GG", "GS", "Africa")
   ),
-  "centroid relabel: id -> label, stored short / short_fig -> GG / GS, Africa untouched"
+  info = "centroid relabel: id -> label, stored short / short_fig -> GG / GS, Africa untouched"
 )
 meta_nc <- meta
 meta_nc$centroid_short[["enso_east"]] <- NA_character_
-expect(
+expect_true(
   throws(
     group_display_meta(meta_nc, mode = "centroid"),
     "needs centroid_short"
   ),
-  "centroid without a sidecar centroid_short stops"
+  info = "centroid without a sidecar centroid_short stops"
 )
 meta_no <- meta
 meta_no$centroid_order <- character(0)
-expect(
+expect_true(
   identical(group_display_meta(meta_no, mode = "centroid")$order, meta$order),
-  "centroid without centroid_order: sidecar order"
+  info = "centroid without centroid_order: sidecar order"
 )
 m_prior <- load_grouping_meta("enso_grouping_prod_run_prior")
-expect(
+expect_true(
   identical(group_display_meta(m_prior, mode = "centroid")$label, dc$label),
-  "enso_grouping_prod_run_prior sidecar carries the same centroid names"
+  info = "enso_grouping_prod_run_prior sidecar carries the same centroid names"
 )
 
 # Identity under registry; ids -> label, stored short and short_fig -> display
@@ -223,39 +221,39 @@ df <- tibble(
   West = 1:3,
   n = 1:3
 )
-expect(identical(relabel_groups(df, dr), df), "registry: identity")
+expect_true(identical(relabel_groups(df, dr), df), info = "registry: identity")
 rl <- relabel_groups(df, dl)
-expect(
+expect_true(
   identical(
     rl$enso_group,
     c("Class A (ENSO lead 6)", "Class C (ENSO lag +4)", NA)
   ),
-  "ids -> label"
+  info = "ids -> label"
 )
-expect(
+expect_true(
   identical(rl$region, c("A −6", "C +4", "Africa")),
-  "stored short -> display short; Africa untouched"
+  info = "stored short -> display short; Africa untouched"
 )
-expect(
+expect_true(
   identical(levels(rl$scope), c("Africa", "A −6", "C +4")) &&
     identical(as.character(rl$scope), c("C +4", "A −6", "Africa")),
-  "factor levels mapped in place (short_fig 'South' and short 'West')"
+  info = "factor levels mapped in place (short_fig 'South' and short 'West')"
 )
-expect(
+expect_true(
   identical(names(rl), c("enso_group", "region", "scope", "A −6", "n")),
-  "column names mapped"
+  info = "column names mapped"
 )
-expect(
+expect_true(
   identical(names(relabel_groups(df, dl, rename_cols = FALSE)), names(df)),
-  "rename_cols = FALSE keeps names"
+  info = "rename_cols = FALSE keeps names"
 )
-expect(
+expect_true(
   identical(relabel_groups(df, dl, cols = "region")$enso_group, df$enso_group),
-  "cols restricts the columns"
+  info = "cols restricts the columns"
 )
-expect(
+expect_true(
   identical(relabel_groups(c("Horn", "x"), dl), c("E +10", "x")),
-  "a character vector is mapped"
+  info = "a character vector is mapped"
 )
 
 # group_deployed_lags() / derive_group_labels() on a synthetic best-lag archive
@@ -314,17 +312,17 @@ mk_ctx <- function(MAN = man, dir = arch) {
 }
 ctx <- mk_ctx()
 lg <- group_deployed_lags(ctx, meta$order)
-expect(
+expect_true(
   identical(lg$lag_occ, unname(LAGS_FX[meta$order])) &&
     identical(lg$lag_dur[lg$enso_group == "enso_west"], -4L) &&
     identical(lg$lag_mon[lg$enso_group == "enso_east"], 2L),
-  "occ / dur / mon lags read from the fit files (slm<k> = lead)"
+  info = "occ / dur / mon lags read from the fit files (slm<k> = lead)"
 )
 bad_man <- man
 bad_man$groups$enso_horn$best_lag_occ <- 9L
-expect(
+expect_true(
   throws(group_deployed_lags(mk_ctx(bad_man), meta$order), "forecast manifest"),
-  "a forecast manifest disagreeing with the fit files stops"
+  info = "a forecast manifest disagreeing with the fit files stops"
 )
 m2 <- read.csv(file.path(arch, "MANIFEST.csv"))
 m2$lag[m2$track == "mon" & m2$group == "ensonga"] <- 3L
@@ -332,47 +330,47 @@ arch2 <- file.path(td, "arch2")
 dir.create(arch2)
 invisible(file.copy(list.files(arch, full.names = TRUE), arch2))
 write.csv(m2, file.path(arch2, "MANIFEST.csv"), row.names = FALSE)
-expect(
+expect_true(
   throws(
     group_deployed_lags(mk_ctx(dir = arch2), meta$order),
     "archive MANIFEST"
   ),
-  "an archive MANIFEST disagreeing with the fit files stops"
+  info = "an archive MANIFEST disagreeing with the fit files stops"
 )
 unlink(list.files(arch2, "outbreaks_survival.*enso_horn", full.names = TRUE))
-expect(
+expect_true(
   throws(
     group_deployed_lags(mk_ctx(dir = arch2), meta$order),
     "no deployed occurrence fit"
   ),
-  "a missing occurrence fit stops"
+  info = "a missing occurrence fit stops"
 )
 gl <- suppressMessages(derive_group_labels(ctx))
-expect(
+expect_true(
   identical(gl$groups$enso_group, meta$order) &&
     all(gl$groups$in_manifest) &&
     sum(gl$groups$n_countries) == nrow(gl$members) &&
     nrow(gl$members) == 30L,
-  "group_labels: groups in sidecar order, 30 members, counts"
+  info = "group_labels: groups in sidecar order, 30 members, counts"
 )
-expect(
+expect_true(
   !any(vapply(
     gl$groups,
     function(x) is.character(x) && any(grepl("Class|ENSO lead", x)),
     logical(1)
   )),
-  "group_labels stores no display string"
+  info = "group_labels stores no display string"
 )
-expect(
+expect_true(
   all(is.na(gl$season_ends$season_end_month)) &&
     all(is.na(gl$season_ends$calendar_default)) &&
     !nrow(gl$season_windows),
-  "without panel / manifests: season columns NA, no windows"
+  info = "without panel / manifests: season columns NA, no windows"
 )
 dl2 <- group_display_meta(meta, gl$groups, "lag")
-expect(
+expect_true(
   identical(dl2$label, dl$label),
-  "labels built from the artefact equal the fixture's A-E"
+  info = "labels built from the artefact equal the fixture's A-E"
 )
 
 # season_ends_country_table() / season_windows_table(): per-country season
@@ -392,16 +390,16 @@ cgr <- c(
   BDI = "enso_east"
 )
 st <- season_ends_country_table(se, cgr, c(enso_east = 7L, enso_south = 4L))
-expect(
+expect_true(
   identical(st$iso3, c("BDI", "KEN", "MOZ", "TZA")) &&
     identical(st$season_end_month, c(NA, 7L, 9L, 12L)) &&
     identical(st$group_season_end_month, c(7L, 7L, 4L, 7L)) &&
     isTRUE(all.equal(st$modal_share[2], 2 / 3)),
-  "per country: end = modal min_seas - 1, ties -> the later end month (TZA 1/6 -> 12), group month kept"
+  info = "per country: end = modal min_seas - 1, ties -> the later end month (TZA 1/6 -> 12), group month kept"
 )
-expect(
+expect_true(
   all(is.na(st$calendar_default)),
-  "calendar_default NA without the 03 .min_seas_source.csv"
+  info = "calendar_default NA without the 03 .min_seas_source.csv"
 )
 src <- data.frame(
   gid = cal$gid,
@@ -421,10 +419,10 @@ st2 <- season_ends_country_table(
   src,
   stats::setNames(cal$country, cal$gid)
 )
-expect(
+expect_true(
   identical(st2$n_gid_default, c(NA, 1L, 0L, 2L)) &&
     identical(st2$calendar_default, c(NA, FALSE, FALSE, TRUE)),
-  "with the sidecar: default counts and an all-default flag"
+  info = "with the sidecar: default counts and an all-default flag"
 )
 hc <- list(
   groups = list(
@@ -470,22 +468,22 @@ hc <- list(
   )
 )
 hw <- season_windows_table(hc, "hindcast")
-expect(
+expect_true(
   identical(hw$firm_horizon_end, as.Date(c("2016-07-01", "2016-05-01"))) &&
     identical(hw$unit_horizon_end, as.Date(c("2016-09-01", "2016-09-01"))) &&
     identical(hw$season_end, as.Date(c("2016-07-01", "2016-05-01"))) &&
     identical(hw$launch, as.Date(c("2015-05-01", "2015-05-01"))),
-  "hindcast windows: each country's own firm horizon and season end, the unit's horizon"
+  info = "hindcast windows: each country's own firm horizon and season end, the unit's horizon"
 )
 hc_g <- hc
 hc_g$countries <- lapply(hc$countries, function(x) x["group"])
 hc_g$countries$KEN$unit <- hc_g$countries$TZA$unit <- "u1"
-expect(
+expect_true(
   identical(
     season_windows_table(hc_g, "hindcast")$firm_horizon_end,
     as.Date(c("2016-07-01", "2016-07-01"))
   ),
-  "by_group manifest: every country at its group's horizon"
+  info = "by_group manifest: every country at its group's horizon"
 )
 
 # manifest_country_horizons() on an event view.
@@ -494,7 +492,7 @@ em <- read_event_manifest(
   "analysis/tests/fixtures/event_attribution_horizons_fixture.yml"
 )
 ew <- season_windows_table(em, "event")
-expect(
+expect_true(
   nrow(ew) == length(em$events) * 30L &&
     all(
       ew$firm_horizon_end ==
@@ -506,31 +504,28 @@ expect(
           ""
         ))
     ),
-  "by_group event manifest: country windows = their group's horizon_end"
+  info = "by_group event manifest: country windows = their group's horizon_end"
 )
 ev1 <- names(em$events)[1]
 em_c <- em
 em_c$events[[ev1]]$countries$KEN$firm_horizon_end <- "2016-07-01"
 ce <- as.Date(manifest_country_horizons(event_manifest_view(em_c, ev1), "firm"))
-expect(
+expect_true(
   identical(ce[["KEN"]], as.Date("2016-07-01")) &&
     identical(
       ce[["TZA"]],
       as.Date(em$events[[ev1]]$groups$enso_east$horizon_end)
     ),
-  "a country's own firm_horizon_end wins over the group's (the AF model's row filter)"
+  info = "a country's own firm_horizon_end wins over the group's (the AF model's row filter)"
 )
 obs <- tibble(
   country = c("KEN", "KEN", "TZA"),
   t_start = as.Date(c("2016-07-01", "2016-08-01", "2016-08-01"))
 )
 kept <- dplyr::filter(obs, t_start <= ce[country])
-expect(
+expect_true(
   identical(kept$country, c("KEN", "TZA")),
-  "rows past a country's own window end are dropped"
+  info = "rows past a country's own window end are dropped"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

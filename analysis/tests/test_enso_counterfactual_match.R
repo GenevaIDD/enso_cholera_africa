@@ -14,8 +14,6 @@ suppressPackageStartupMessages({
 })
 source("analysis/utils/base.R")
 source("analysis/utils/enso.R")
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 errmsg <- function(expr) {
   tryCatch(
@@ -103,7 +101,7 @@ models <- list(
 # in-script originals of 03_prepare_lenssen_analogs.R (trajectories, rescale,
 # init indices) on synthetic piControl series.
 cat("# [1] 8.1 legacy helpers moved verbatim\n")
-expect(
+expect_true(
   identical(
     LENSSEN_MODELS,
     c(
@@ -120,7 +118,7 @@ expect(
       "MIROC6"
     )
   ),
-  "LENSSEN_MODELS = the 11 zip names, in the builders' order"
+  info = "LENSSEN_MODELS = the 11 zip names, in the builders' order"
 )
 for (m in names(models)) {
   e <- models[[m]]
@@ -146,19 +144,22 @@ for (m in names(models)) {
       cfg$sep,
       cfg$lead
     )
-    expect(
+    expect_true(
       identical(a, b),
-      sprintf("model %s target %.2f: init indices identical", m, cfg$t)
+      info = sprintf("model %s target %.2f: init indices identical", m, cfg$t)
     )
     ta <- old_extract_trajectories(e$nino34, a, cfg$lead)
     tb <- .lenssen_extract_trajectories_legacy(e$nino34, b, cfg$lead)
-    expect(identical(ta, tb), sprintf("model %s: trajectories identical", m))
-    expect(
+    expect_true(
+      identical(ta, tb),
+      info = sprintf("model %s: trajectories identical", m)
+    )
+    expect_true(
       identical(
         old_rescale_trajectories(ta, e$nino34, 0.7858),
         .lenssen_rescale_legacy(tb, e$nino34, 0.7858)
       ),
-      sprintf("model %s: rescale identical (trajectories + factor)", m)
+      info = sprintf("model %s: rescale identical (trajectories + factor)", m)
     )
   }
 }
@@ -295,19 +296,22 @@ for (args in list(
 )) {
   a <- do.call(old_neighbours, c(list(lib, st), args))
   b <- do.call(enso_analog_neighbours, c(list(lib, st), args))
-  expect(
+  expect_true(
     identical(a, b),
-    sprintf("enso_analog_neighbours(horizon = NULL) == frozen (k %d)", args$k)
+    info = sprintf(
+      "enso_analog_neighbours(horizon = NULL) == frozen (k %d)",
+      args$k
+    )
   )
 }
 nn_h <- enso_analog_neighbours(lib, st, k = Inf, min_sep = 12L, horizon = 400L)
-expect(
+expect_true(
   all(nn_h$i + 400L <= vapply(lib$series, length, integer(1))[nn_h$model]),
-  "horizon = 400: every start has 400 months of future"
+  info = "horizon = 400: every start has 400 months of future"
 )
-expect(
+expect_true(
   nrow(nn_h) < nrow(enso_analog_neighbours(lib, st, k = Inf, min_sep = 12L)),
-  "horizon = 400 drops late starts"
+  info = "horizon = 400 drops late starts"
 )
 seam_v <- c(0.4, 0.4, 1.1)
 seam_t <- c(0.3, 0.3, 0.5)
@@ -335,9 +339,9 @@ for (bm in c(3, Inf)) {
     k = 10L,
     blend_months = bm
   )
-  expect(
+  expect_true(
     identical(a, b),
-    sprintf(
+    info = sprintf(
       "continue_enso_analog(blend %s) identical to the frozen copy, same seed",
       bm
     )
@@ -347,11 +351,11 @@ nn <- enso_analog_neighbours(lib, st, k = 5L)
 P <- enso_analog_paths(lib, nn, 0.4, 12L, 3)
 s1 <- lib$series[[nn$model[1]]]
 i1 <- nn$i[1]
-expect(
+expect_true(
   isTRUE(all.equal(P[1, ], s1[i1 + 1:12] + (0.4 - s1[i1]) * exp(-(1:12) / 3))),
-  "enso_analog_paths: path(j) = analog(i + j) + (seam - analog(i)) rho^j"
+  info = "enso_analog_paths: path(j) = analog(i + j) + (seam - analog(i)) rho^j"
 )
-expect(
+expect_true(
   isTRUE(all.equal(
     enso_analog_paths(lib, nn, 0.4, 1L, 1e-9)[, 1],
     vapply(
@@ -362,20 +366,20 @@ expect(
       numeric(1)
     )
   )),
-  "blend -> 0: the analog itself"
+  info = "blend -> 0: the analog itself"
 )
 oni_lkp <- stats::setNames(
   c(0.1, 0.2, 0.3, 0.5, 0.6, 0.8, 0.9, 1.0),
   format(seq(as.Date("2026-01-01"), by = "1 month", length.out = 8))
 )
 ss <- enso_seam_state(oni_lkp, "2026-08-01")
-expect(
+expect_true(
   isTRUE(all.equal(ss, list(mon = 8L, v = 1.0, tend = 0.4, phase = 0.2))),
-  "enso_seam_state: v = ONI(m), tend = v - ONI(m-3), phase = ONI(m-6)"
+  info = "enso_seam_state: v = ONI(m), tend = v - ONI(m-3), phase = ONI(m-6)"
 )
-expect(
+expect_true(
   !is.null(errmsg(enso_seam_state(oni_lkp, "2026-05-01"))),
-  "enso_seam_state: missing ONI stops"
+  info = "enso_seam_state: missing ONI stops"
 )
 
 # --- [3] library matcher, multi-winter sets, read winters, cache identity --
@@ -400,17 +404,20 @@ pool <- build_lenssen_counterfactual_pool(
   blend_months = 3
 )
 tab <- table(pool$model)
-expect(
+expect_true(
   all(tab <= 15L) && !"C" %in% names(tab),
-  "per-model quota 15 and exclusion of C respected"
+  info = "per-model quota 15 and exclusion of C respected"
 )
 sep_ok <- all(vapply(
   split(pool$init_index, pool$model),
   function(i) all(diff(sort(i)) >= 12L),
   logical(1)
 ))
-expect(sep_ok, "within-model starts at least min_sep = 12 months apart")
-expect(
+expect_true(
+  sep_ok,
+  info = "within-model starts at least min_sep = 12 months apart"
+)
+expect_true(
   all(
     lib$features$mon[match(
       paste(pool$model, pool$init_index),
@@ -418,19 +425,19 @@ expect(
     )] ==
       4L
   ),
-  "every start is in the seam's calendar month (April)"
+  info = "every start is in the seam's calendar month (April)"
 )
 nn <- data.frame(model = pool$model, i = pool$init_index)
-expect(
+expect_true(
   identical(pool$traj, enso_analog_paths(lib, nn, st$v, 30L, 3)),
-  "pool trajectories = faded-join paths from the seam (column 1 = the launch month = path(1))"
+  info = "pool trajectories = faded-join paths from the seam (column 1 = the launch month = path(1))"
 )
-expect(
+expect_true(
   identical(
     build_lenssen_counterfactual_pool(lib, st, 30L, 15L, 12L, "C", 3),
     pool
   ),
-  "deterministic"
+  info = "deterministic"
 )
 # Level matching: library pool's seam-month level is near the target; the legacy
 # matcher (raw distance, rescale after) is biased for scaled models.
@@ -460,9 +467,9 @@ bias <- function(m, legacy) {
 }
 b_leg <- vapply(c("A", "B"), bias, numeric(1), legacy = TRUE)
 b_lib <- vapply(c("A", "B"), bias, numeric(1), legacy = FALSE)
-expect(
+expect_true(
   max(b_lib) < max(b_leg),
-  sprintf(
+  info = sprintf(
     "per-model seam-level bias: library %s < legacy %s (raw matching, rescale after)",
     paste(round(b_lib, 3), collapse = "/"),
     paste(round(b_leg, 3), collapse = "/")
@@ -477,12 +484,12 @@ tm[3, 8:10] <- 0.0
 tm[4, 8:10] <- 0.1
 tm[4, 20:22] <- 1.2 # neutral first winter, El Nino second
 one <- classify_enso_analog_sets(tm, launch, peak_season_year = 2026L)
-expect(
+expect_true(
   identical(
     classify_enso_analog_sets_multi(tm, launch, primary_years = 2026L),
     one
   ),
-  "no other winter: classify_enso_analog_sets_multi == classify_enso_analog_sets"
+  info = "no other winter: classify_enso_analog_sets_multi == classify_enso_analog_sets"
 )
 mw <- classify_enso_analog_sets_multi(
   tm,
@@ -490,9 +497,9 @@ mw <- classify_enso_analog_sets_multi(
   primary_years = 2026L,
   other_years = 2027L
 )
-expect(
+expect_true(
   identical(mw$labels, c("elnino", "nina", "neutral", "mixed")),
-  "other_winters neutral: the row whose DJF 2027/28 is El Nino is 'mixed', the others keep their label"
+  info = "other_winters neutral: the row whose DJF 2027/28 is El Nino is 'mixed', the others keep their label"
 )
 mw_any <- classify_enso_analog_sets_multi(
   tm,
@@ -501,39 +508,39 @@ mw_any <- classify_enso_analog_sets_multi(
   other_years = 2027L,
   other_winters = "any"
 )
-expect(
+expect_true(
   identical(mw_any$labels, one$labels),
-  "other_winters any: primary labels only"
+  info = "other_winters any: primary labels only"
 )
-expect(
+expect_true(
   identical(dim(mw$stat_matrix), c(4L, 2L)) &&
     identical(colnames(mw$stat_matrix), c("2026", "2027")),
-  "stat_matrix per winter"
+  info = "stat_matrix per winter"
 )
 
 cat("# [3b] read winters / read end\n")
-expect(
+expect_true(
   identical(as.integer(enso_read_winters("2026-05-01", "2027-06-01")), 2026L),
-  "forecast launch 2026-05, reads to 2027-06: DJF 2026/27 only"
+  info = "forecast launch 2026-05, reads to 2027-06: DJF 2026/27 only"
 )
-expect(
+expect_true(
   identical(
     as.integer(enso_read_winters("2026-05-01", "2028-06-01")),
     c(2026L, 2027L)
   ),
-  "reads to 2028-06 (West, Africa window to 2027-10): DJF 2026/27 and 2027/28"
+  info = "reads to 2028-06 (West, Africa window to 2027-10): DJF 2026/27 and 2027/28"
 )
 rw15 <- enso_read_winters("2014-09-01", "2017-07-01")
-expect(
+expect_true(
   identical(as.integer(rw15), c(2014L, 2015L, 2016L)),
-  "elnino_2015 (launch 2014-09, reads to 2017-07): DJF 2014/15, 2015/16, 2016/17"
+  info = "elnino_2015 (launch 2014-09, reads to 2017-07): DJF 2014/15, 2015/16, 2016/17"
 )
-expect(
+expect_true(
   identical(
     attr(enso_read_winters("2015-01-01", "2016-03-01"), "partial"),
     2014L
   ),
-  "a winter begun before the launch is partial (not classifiable)"
+  info = "a winter begun before the launch is partial (not classifiable)"
 )
 win <- data.frame(
   group = c("enso_west", "enso_east"),
@@ -541,13 +548,13 @@ win <- data.frame(
   end = as.Date(c("2027-10-01", "2028-01-01"))
 )
 lags <- list(enso_west = c(-6L, -4L, -8L), enso_east = c(0L, -1L, 2L))
-expect(
+expect_true(
   identical(enso_read_end(win, lags, "direct"), as.Date("2028-06-01")),
-  "direct: West 2027-10 - (-8) = 2028-06 (East 2028-01 + 1 = 2028-02)"
+  info = "direct: West 2027-10 - (-8) = 2028-06 (East 2028-01 + 1 = 2028-02)"
 )
-expect(
+expect_true(
   identical(enso_read_end(win, lags, "unit"), as.Date("2028-09-01")),
-  "unit: unit end 2028-01 with the unit's min lag -8 = 2028-09"
+  info = "unit: unit end 2028-01 with the unit's min lag -8 = 2028-09"
 )
 
 cat("# [3c] cache spec / digest / status / provenance\n")
@@ -575,16 +582,16 @@ tmp <- tempfile("lenssen_")
 dir.create(tmp)
 path <- file.path(tmp, "lenssen_nino34_analogs.rds")
 cache <- build_lenssen_cache(spec, oni, lib, out_path = path)
-expect(
+expect_true(
   file.exists(path) &&
     file.exists(file.path(tmp, "lenssen_nino34_analogs_meta.yml")),
-  "cache + meta written"
+  info = "cache + meta written"
 )
-expect(
+expect_true(
   identical(cache$oni_trajectories, pool$traj),
-  "cache trajectories = the pool"
+  info = "cache trajectories = the pool"
 )
-expect(
+expect_true(
   all(
     c(
       "oni_trajectories",
@@ -598,13 +605,13 @@ expect(
     ) %in%
       names(cache)
   ),
-  "legacy cache contract kept"
+  info = "legacy cache contract kept"
 )
 cache2 <- build_lenssen_cache(spec, oni, lib)
-expect(
+expect_true(
   identical(cache2$meta$digest, cache$meta$digest) &&
     identical(cache2$set_labels, cache$set_labels),
-  "deterministic: same digest and labels"
+  info = "deterministic: same digest and labels"
 )
 stt <- lenssen_cache_status(
   path,
@@ -612,16 +619,16 @@ stt <- lenssen_cache_status(
   sets = c("all", "neutral"),
   min_set_size = 5L
 )
-expect(
+expect_true(
   isTRUE(stt$ok) && identical(stt$digest, cache$meta$digest),
-  "status ok for its own spec"
+  info = "status ok for its own spec"
 )
 spec_b <- spec
 spec_b$n_analogs <- 20L
-expect(
+expect_true(
   !isTRUE(lenssen_cache_status(path, spec_b)$ok) &&
     grepl("n_analogs", lenssen_cache_status(path, spec_b)$reason),
-  "spec mismatch -> not ok, naming the field"
+  info = "spec mismatch -> not ok, naming the field"
 )
 stt_big <- lenssen_cache_status(
   path,
@@ -629,9 +636,9 @@ stt_big <- lenssen_cache_status(
   sets = "neutral",
   min_set_size = 10000L
 )
-expect(
+expect_true(
   isTRUE(stt_big$ok) && identical(stt_big$small, "neutral"),
-  "a set under min_set_size is reported"
+  info = "a set under min_set_size is reported"
 )
 legacy_path <- file.path(tmp, "legacy.rds")
 saveRDS(
@@ -641,18 +648,18 @@ saveRDS(
   ),
   legacy_path
 )
-expect(
+expect_true(
   !isTRUE(lenssen_cache_status(legacy_path, spec)$ok),
-  "a legacy cache never satisfies a library spec"
+  info = "a legacy cache never satisfies a library spec"
 )
-expect(
+expect_true(
   is.null(lenssen_cache_provenance(legacy_path)),
-  "provenance of a legacy cache: NULL (nothing recorded)"
+  info = "provenance of a legacy cache: NULL (nothing recorded)"
 )
 pv <- lenssen_cache_provenance(path)
-expect(
+expect_true(
   identical(pv$digest, cache$meta$digest) && identical(pv$match, "library"),
-  "provenance carries the digest"
+  info = "provenance carries the digest"
 )
 ev <- list(
   id = "elnino_2015",
@@ -669,7 +676,7 @@ old_cmd <- sprintf(
   2015L,
   "generated_data/lenssen_events/elnino_2015"
 )
-expect(
+expect_true(
   identical(
     lenssen_build_command(
       ev$launch,
@@ -679,9 +686,9 @@ expect(
     ),
     old_cmd
   ),
-  "lenssen_build_command(legacy) == the former event command"
+  info = "lenssen_build_command(legacy) == the former event command"
 )
-expect(
+expect_true(
   grepl(
     "--match library",
     lenssen_build_command(
@@ -692,11 +699,11 @@ expect(
       cf = list(match = "library")
     )
   ),
-  "library mode adds the matcher flags"
+  info = "library mode adds the matcher flags"
 )
-expect(
+expect_true(
   !is.null(errmsg(enso_counterfactual_cfg(list(match = "bogus")))),
-  "unknown match refused"
+  info = "unknown match refused"
 )
 unlink(tmp, recursive = TRUE)
 
@@ -739,22 +746,22 @@ samp <- function(...) {
 }
 a_def <- suppressMessages(samp())
 a_exp <- suppressMessages(samp(analog_seam = "last_cfsv2"))
-expect(
+expect_true(
   identical(a_def, a_exp),
-  "analog_seam default == explicit last_cfsv2 (bit-identical)"
+  info = "analog_seam default == explicit last_cfsv2 (bit-identical)"
 )
 a_full <- suppressMessages(samp(analog_seam = "last_full_oni"))
 last_cfs <- max(cfs_t)
 pre <- simm < last_cfs
-expect(
+expect_true(
   identical(a_full$enso_lag0[pre, ], a_def$enso_lag0[pre, ]),
-  "last_full_oni: every month before the last CFSv2 month unchanged"
+  info = "last_full_oni: every month before the last CFSv2 month unchanged"
 )
 at_last <- simm == last_cfs
-expect(
+expect_true(
   !identical(a_full$enso_lag0[at_last, ], a_def$enso_lag0[at_last, ]) &&
     all(is.finite(a_full$enso_lag0[at_last, ])),
-  "last_full_oni: the last CFSv2 month (a 2-month ONI mean before) comes from the continuation"
+  info = "last_full_oni: the last CFSv2 month (a 2-month ONI mean before) comes from the continuation"
 )
 e <- errmsg(suppressMessages(sample_enso_cfsv2_trajectories(
   cfsv2_data = cfs,
@@ -767,11 +774,11 @@ e <- errmsg(suppressMessages(sample_enso_cfsv2_trajectories(
   beyond_cfsv2 = "neutral",
   analog_seam = "last_full_oni"
 )))
-expect(
+expect_true(
   !is.null(e) && grepl("needs beyond_cfsv2 = 'analog'", e, fixed = TRUE),
-  "a non-analog continuation refuses last_full_oni"
+  info = "a non-analog continuation refuses last_full_oni"
 )
-expect(
+expect_true(
   is.null(enso_continuation_provenance(list(method = "neutral"))$seam) &&
     identical(
       enso_continuation_provenance(list(
@@ -780,11 +787,11 @@ expect(
       ))$seam,
       "last_full_oni"
     ),
-  "enso_continuation_provenance records the seam only off the default"
+  info = "enso_continuation_provenance records the seam only off the default"
 )
 
 la <- lenssen_counterfactual_args(NULL, as.Date("2026-05-01"))
-expect(
+expect_true(
   identical(
     la,
     list(
@@ -795,7 +802,7 @@ expect(
       analog_set = "all"
     )
   ),
-  "lenssen_counterfactual_args defaults"
+  info = "lenssen_counterfactual_args defaults"
 )
 lb <- lenssen_counterfactual_args(
   list(
@@ -806,14 +813,14 @@ lb <- lenssen_counterfactual_args(
   ),
   as.Date("2026-05-01")
 )
-expect(
+expect_true(
   identical(lb$horizon_start, as.Date("2026-04-01")) &&
     identical(lb$cache_path, "x.rds") &&
     identical(lb$analog_set, "neutral") &&
     identical(lb$mean_offset, 1),
-  "lenssen_counterfactual_args reads the block"
+  info = "lenssen_counterfactual_args reads the block"
 )
-expect(
+expect_true(
   identical(
     lenssen_counterfactual_args(
       list(lenssen_horizon_start = ""),
@@ -821,7 +828,7 @@ expect(
     )$horizon_start,
     as.Date("2026-05-01")
   ),
-  "empty anchor = the arm's horizon.start"
+  info = "empty anchor = the arm's horizon.start"
 )
 
 # --- [5] in-process cache build / verify (generators) -------------------
@@ -852,7 +859,7 @@ cf_lib <- list(
   min_set_size = 3L
 )
 cpath <- file.path(gd, "lenssen_prod_run", "lenssen_nino34_analogs.rds")
-expect(
+expect_true(
   is.null(ensure_lenssen_counterfactual_cache(
     cpath,
     launch,
@@ -862,9 +869,9 @@ expect(
     "2028-06-01",
     oni_dir = gd
   )),
-  "legacy (no enso_counterfactual block): nothing built, NULL"
+  info = "legacy (no enso_counterfactual block): nothing built, NULL"
 )
-expect(!file.exists(cpath), "legacy: no file written")
+expect_true(!file.exists(cpath), info = "legacy: no file written")
 r1 <- suppressMessages(ensure_lenssen_counterfactual_cache(
   cpath,
   launch,
@@ -876,18 +883,18 @@ r1 <- suppressMessages(ensure_lenssen_counterfactual_cache(
   primary_set = "all",
   oni_dir = gd
 ))
-expect(
+expect_true(
   file.exists(cpath) && isTRUE(r1$status$ok),
-  "library: built in-process and verified"
+  info = "library: built in-process and verified"
 )
-expect(
+expect_true(
   identical(r1$winters$primary, 2026L) &&
     identical(as.integer(r1$winters$other), 2027L),
-  "winters: primary DJF 2026/27, constrained DJF 2027/28 (read end 2028-06)"
+  info = "winters: primary DJF 2026/27, constrained DJF 2027/28 (read end 2028-06)"
 )
-expect(
+expect_true(
   !"C" %in% readRDS(cpath)$model,
-  "continuation exclusion applied to the counterfactual pool (D7: both uses)"
+  info = "continuation exclusion applied to the counterfactual pool (D7: both uses)"
 )
 mt <- file.mtime(cpath)
 Sys.sleep(1.1)
@@ -901,10 +908,10 @@ r2 <- suppressMessages(ensure_lenssen_counterfactual_cache(
   sets = "all",
   oni_dir = gd
 ))
-expect(
+expect_true(
   identical(file.mtime(cpath), mt) &&
     identical(r2$provenance$digest, r1$provenance$digest),
-  "second call verifies the cache (no rebuild, same digest)"
+  info = "second call verifies the cache (no rebuild, same digest)"
 )
 e <- errmsg(suppressMessages(ensure_lenssen_counterfactual_cache(
   "generated_data/lenssen_nino34_analogs.rds",
@@ -915,9 +922,9 @@ e <- errmsg(suppressMessages(ensure_lenssen_counterfactual_cache(
   "2028-06-01",
   oni_dir = gd
 )))
-expect(
+expect_true(
   !is.null(e) && grepl("shared legacy cache", e),
-  "library mode refuses the shared legacy cache path"
+  info = "library mode refuses the shared legacy cache path"
 )
 e <- errmsg(suppressMessages(ensure_lenssen_counterfactual_cache(
   cpath,
@@ -930,17 +937,17 @@ e <- errmsg(suppressMessages(ensure_lenssen_counterfactual_cache(
   primary_set = "neutral",
   oni_dir = gd
 )))
-expect(
+expect_true(
   !is.null(e) && grepl("under enso_counterfactual.min_set_size", e),
-  "primary set under min_set_size: refused"
+  info = "primary set under min_set_size: refused"
 )
-expect(
+expect_true(
   identical(r1$spec$seam_at, "launch") &&
     isTRUE(all.equal(
       readRDS(cpath)$oni_trajectories[, 1],
       rep(oni_lkp[["2026-05-01"]], nrow(readRDS(cpath)$oni_trajectories))
     )),
-  "generators: the in-process build pins column 1 by default (seam_at launch)"
+  info = "generators: the in-process build pins column 1 by default (seam_at launch)"
 )
 unlink(gd, recursive = TRUE)
 
@@ -950,20 +957,20 @@ cat(
 )
 source("analysis/utils/config.R")
 dflt <- get_default_options()$deploy
-expect(
+expect_true(
   identical(dflt$enso_counterfactual, ENSO_COUNTERFACTUAL_DEFAULTS),
-  "deploy.enso_counterfactual default = ENSO_COUNTERFACTUAL_DEFAULTS"
+  info = "deploy.enso_counterfactual default = ENSO_COUNTERFACTUAL_DEFAULTS"
 )
-expect(
+expect_true(
   identical(
     enso_counterfactual_cfg(dflt$enso_counterfactual),
     enso_counterfactual_cfg(NULL)
   ),
-  "the default block resolves as a missing block (legacy)"
+  info = "the default block resolves as a missing block (legacy)"
 )
-expect(
+expect_true(
   identical(dflt$enso_continuation$seam, "last_cfsv2"),
-  "deploy.enso_continuation.seam default last_cfsv2"
+  info = "deploy.enso_continuation.seam default last_cfsv2"
 )
 
 # --- [6] launch-month seam pin (seam_at) ---------------------------------------
@@ -1013,13 +1020,13 @@ old_spec <- function(
     other_years = as.list(as.integer(other_years))
   )
 }
-expect(
+expect_true(
   identical(enso_counterfactual_cfg(NULL)$seam_at, "launch"),
-  "default seam_at is launch (library mode)"
+  info = "default seam_at is launch (library mode)"
 )
-expect(
+expect_true(
   !is.null(errmsg(enso_counterfactual_cfg(list(seam_at = "peak")))),
-  "unknown seam_at refused"
+  info = "unknown seam_at refused"
 )
 cf_lm1 <- list(
   match = "library",
@@ -1051,21 +1058,21 @@ a_lm1 <- lenssen_cache_spec(
   read_end = "2028-06-01",
   exclude_models = "C"
 )
-expect(
+expect_true(
   identical(a_old, a_lm1),
-  "launch_minus_1: the spec is the pre-pin spec, field for field (same digests)"
+  info = "launch_minus_1: the spec is the pre-pin spec, field for field (same digests)"
 )
 obs_l <- enso_launch_oni(oni_lkp, launch)
-expect(
+expect_true(
   is.null(enso_launch_oni(oni_lkp, launch, "launch_minus_1")) &&
     identical(obs_l, oni_lkp[["2026-05-01"]]),
-  "enso_launch_oni: the published launch ONI (NULL under launch_minus_1)"
+  info = "enso_launch_oni: the published launch ONI (NULL under launch_minus_1)"
 )
-expect(
+expect_true(
   !is.null(errmsg(enso_launch_oni(oni_lkp, "2027-01-01"))),
-  "enso_launch_oni: an unpublished launch month stops"
+  info = "enso_launch_oni: an unpublished launch month stops"
 )
-expect(
+expect_true(
   !is.null(errmsg(lenssen_cache_spec(
     launch,
     30L,
@@ -1074,7 +1081,7 @@ expect(
     st,
     primary_years = 2026L
   ))),
-  "seam_at launch without launch_oni: refused"
+  info = "seam_at launch without launch_oni: refused"
 )
 a_l <- lenssen_cache_spec(
   launch,
@@ -1088,71 +1095,71 @@ a_l <- lenssen_cache_spec(
   exclude_models = "C",
   launch_oni = obs_l
 )
-expect(
+expect_true(
   identical(a_l[names(a_lm1)], a_lm1) &&
     identical(a_l$seam_at, "launch") &&
     identical(a_l$launch_oni, round(obs_l, 6)),
-  "launch: the pre-pin spec + seam_at + launch_oni"
+  info = "launch: the pre-pin spec + seam_at + launch_oni"
 )
 c_lm1 <- build_lenssen_cache(a_lm1, oni, lib)
 c_l <- build_lenssen_cache(a_l, oni, lib)
 pool_lm1 <- build_lenssen_counterfactual_pool(lib, st, 30L, 15L, 12L, "C", 3)
-expect(
+expect_true(
   identical(c_lm1$oni_trajectories, pool_lm1$traj) &&
     is.null(c_lm1$meta$seam_at),
-  "launch_minus_1 cache = the unpinned pool, no seam_at in the meta"
+  info = "launch_minus_1 cache = the unpinned pool, no seam_at in the meta"
 )
-expect(
+expect_true(
   identical(c_l$model, c_lm1$model) &&
     identical(c_l$init_index, c_lm1$init_index) &&
     identical(c_l$distance, c_lm1$distance),
-  "launch: same analogs (selection on the launch - 1 state)"
+  info = "launch: same analogs (selection on the launch - 1 state)"
 )
-expect(
+expect_true(
   all(c_l$oni_trajectories[, 1] == obs_l),
-  "launch: column 1 = the observed launch-month ONI, every row"
+  info = "launch: column 1 = the observed launch-month ONI, every row"
 )
 r <- 3L
 s_r <- lib$series[[c_l$model[r]]]
 i_r <- c_l$init_index[r]
-expect(
+expect_true(
   isTRUE(all.equal(
     c_l$oni_trajectories[r, 2:30],
     s_r[i_r + 2:30] + (obs_l - s_r[i_r + 1L]) * exp(-(1:29) / 3)
   )),
-  "launch: column j = analog(i + j) + (obs - analog(i + 1)) rho^(j - 1)"
+  info = "launch: column j = analog(i + j) + (obs - analog(i + 1)) rho^(j - 1)"
 )
-expect(
+expect_true(
   all(abs(vapply(c_l$meta$sets, `[[`, numeric(1), "seam_error")) < 1e-9),
-  "launch: seam error 0 in every set (S35 / D29)"
+  info = "launch: seam error 0 in every set (S35 / D29)"
 )
-expect(
+expect_true(
   any(abs(vapply(c_lm1$meta$sets, `[[`, numeric(1), "seam_error")) > 1e-3),
-  "launch_minus_1: a non-zero seam error (what the pin removes)"
+  info = "launch_minus_1: a non-zero seam error (what the pin removes)"
 )
-expect(
+expect_true(
   !identical(c_l$meta$digest, c_lm1$meta$digest) &&
     identical(c_l$meta$seam_at, "launch"),
-  "the pin enters the content digest and the meta"
+  info = "the pin enters the content digest and the meta"
 )
 tp <- tempfile("pin_")
 dir.create(tp)
 pp <- file.path(tp, "lenssen_nino34_analogs.rds")
 invisible(build_lenssen_cache(a_l, oni, lib, out_path = pp))
-expect(
+expect_true(
   isTRUE(lenssen_cache_status(pp, a_l)$ok) &&
     grepl("seam_at", lenssen_cache_status(pp, a_lm1)$reason),
-  "a pinned cache does not satisfy a launch_minus_1 spec (and vice versa by field)"
+  info = "a pinned cache does not satisfy a launch_minus_1 spec (and vice versa by field)"
 )
-expect(
+expect_true(
   identical(lenssen_cache_provenance(pp)$seam_at, "launch"),
-  "provenance records seam_at launch"
+  info = "provenance records seam_at launch"
 )
 pp2 <- file.path(tp, "lm1", "lenssen_nino34_analogs.rds")
 invisible(build_lenssen_cache(a_lm1, oni, lib, out_path = pp2))
-expect(
+expect_true(
   !"seam_at" %in% names(lenssen_cache_provenance(pp2)),
-  "launch_minus_1 provenance: no seam_at element"
+  info = "launch_minus_1 provenance: no seam_at element"
 )
 pin1 <- build_lenssen_counterfactual_pool(
   lib,
@@ -1164,12 +1171,12 @@ pin1 <- build_lenssen_counterfactual_pool(
   3,
   pin = 0.7
 )
-expect(
+expect_true(
   identical(dim(pin1$traj), c(nrow(pool_lm1$traj), 1L)) &&
     all(pin1$traj == 0.7),
-  "one-month pinned pool"
+  info = "one-month pinned pool"
 )
-expect(
+expect_true(
   grepl(
     "--seam_at launch",
     lenssen_build_command(launch, 30L, 2026L, "x", cf = list(match = "library"))
@@ -1178,15 +1185,8 @@ expect(
       "--seam_at launch_minus_1",
       lenssen_build_command(launch, 30L, 2026L, "x", cf = cf_lm1)
     ),
-  "the library build command carries --seam_at"
+  info = "the library build command carries --seam_at"
 )
 unlink(tp, recursive = TRUE)
 
-cat(sprintf(
-  "\n[test_enso_counterfactual_match] %d passed, %d failed\n",
-  PASS,
-  FAIL
-))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

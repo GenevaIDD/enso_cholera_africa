@@ -15,8 +15,6 @@ suppressPackageStartupMessages({
 source("analysis/utils/base.R")
 source("analysis/utils/deploy_core.R") # config, paths, diagnostics, deploy_convergence_cfg()
 source("analysis/utils/results_core.R") # TRACK_CODE
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 env <- new.env()
 sys.source("analysis/utils/results_derive.R", envir = env, keep.source = FALSE)
@@ -75,7 +73,10 @@ gc0 <- list(
   dep = NULL
 )
 r <- env$.convergence_gate_rows(conv, gc0)
-expect(identical(r$enso_group, names(ds)), "one row per fit, in order")
+expect_true(
+  identical(r$enso_group, names(ds)),
+  info = "one row per fit, in order"
+)
 same <- all(vapply(
   names(ds),
   function(g) {
@@ -87,30 +88,33 @@ same <- all(vapply(
   },
   logical(1)
 ))
-expect(same, "verdict = fit_diagnostics_gate() on each fit's own diagnostics")
-expect(
-  identical(r$gate_verdict, c("pass", "fail", "fail")),
-  "pass / fail (R-hat) / fail (tail ESS)"
+expect_true(
+  same,
+  info = "verdict = fit_diagnostics_gate() on each fit's own diagnostics"
 )
-expect(
+expect_true(
+  identical(r$gate_verdict, c("pass", "fail", "fail")),
+  info = "pass / fail (R-hat) / fail (tail ESS)"
+)
+expect_true(
   identical(r$gate_reasons[2], "rhat") &&
     identical(r$gate_reasons[3], "ess_tail"),
-  "reasons"
+  info = "reasons"
 )
 gc1 <- gc0
 gc1$cfg$allow <- "occ:west"
-expect(
+expect_true(
   identical(
     env$.convergence_gate_rows(conv, gc1)$gate_verdict,
     c("pass", "allowed", "fail")
   ),
-  "an allow-listed failing fit is `allowed`"
+  info = "an allow-listed failing fit is `allowed`"
 )
 gc2 <- gc0
 gc2$cfg$scope <- "all"
-expect(
+expect_true(
   identical(env$.convergence_gate_rows(conv, gc2)$gate_scope, rep("all", 3L)),
-  "scope from the deploy block"
+  info = "scope from the deploy block"
 )
 
 # [2] .convergence_gate_cfg(): no deploy -> the in-function defaults (off,
@@ -118,11 +122,11 @@ expect(
 #     fixture copy with refuse and default thresholds -> refuse
 cat("# [2] the deploy's convergence block\n")
 g0 <- env$.convergence_gate_cfg(list(RES = list(deploy_config = "")))
-expect(
+expect_true(
   is.null(g0$dep) &&
     identical(g0$cfg$action, "off") &&
     identical(g0$cfg$scope, "population"),
-  "no deploy: action off, scope population"
+  info = "no deploy: action off, scope population"
 )
 # Fixture: prod_run.yml with convergence.action refuse and the default R-hat.
 dep_refuse <- tempfile("conv_refuse_", fileext = ".yml")
@@ -132,20 +136,17 @@ yr$deploy$convergence$action <- "refuse"
 yr$deploy$convergence$rhat_max <- "default"
 yaml::write_yaml(yr, dep_refuse)
 gr <- env$.convergence_gate_cfg(list(RES = list(deploy_config = dep_refuse)))
-expect(
+expect_true(
   identical(gr$cfg$action, "refuse") &&
     identical(gr$cfg$rhat_max, unname(DIAG_THRESHOLDS[["rhat"]])),
-  "action refuse, rhat_max default: refuse at the default thresholds"
+  info = "action refuse, rhat_max default: refuse at the default thresholds"
 )
 gw <- env$.convergence_gate_cfg(list(
   RES = list(deploy_config = "analysis/configs/deploy/prod_run.yml")
 ))
-expect(
+expect_true(
   identical(gw$cfg$action, "warn") && identical(gw$cfg$rhat_max, 1.05),
-  "prod_run.yml: warn, rhat_max 1.05"
+  info = "prod_run.yml: warn, rhat_max 1.05"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

@@ -45,8 +45,6 @@ local({
   eval(hit[[1]], envir = globalenv())
 })
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 throws <- function(expr, pattern = NULL) {
   r <- tryCatch(
@@ -106,44 +104,50 @@ cat(
 res <- build_canonical_episodes(cal_in, level_of)
 ep <- res$episodes %>% arrange(gid)
 a <- ep %>% filter(gid == "AAA_1_2_1")
-expect(nrow(ep) == 2L, "two gids -> two episodes")
-expect(
+expect_true(nrow(ep) == 2L, info = "two gids -> two episodes")
+expect_true(
   a$TL == as.Date("2010-03-05") && a$TR == as.Date("2010-07-01"),
-  "onset = earliest member TL, end = latest member TR"
+  info = "onset = earliest member TL, end = latest member TR"
 )
-expect(
+expect_true(
   a$suspected_cases == 110,
-  "cases = finest-level total (ADM3: 60 + 50), not 210"
+  info = "cases = finest-level total (ADM3: 60 + 50), not 210"
 )
-expect(a$pop == 500, "pop = the same counted members' population (300 + 200)")
-expect(a$admin_level == "ADM2", "admin_level is the GEOMETRY level of the gid")
-expect(
+expect_true(
+  a$pop == 500,
+  info = "pop = the same counted members' population (300 + 200)"
+)
+expect_true(
+  a$admin_level == "ADM2",
+  info = "admin_level is the GEOMETRY level of the gid"
+)
+expect_true(
   a$admin_level_corpus == "ADM3",
-  "admin_level_corpus records the counted reporting level"
+  info = "admin_level_corpus records the counted reporting level"
 )
-expect(
+expect_true(
   as.character(a$censor_lp_id) == "102",
-  "censoring member = the one whose report ends last"
+  info = "censoring member = the one whose report ends last"
 )
-expect(a$n_members == 3L && a$n_levels == 2L, "membership counts")
+expect_true(a$n_members == 3L && a$n_levels == 2L, info = "membership counts")
 m <- res$members %>% filter(gid == "AAA_1_2_1") %>% arrange(location_period_id)
-expect(
+expect_true(
   identical(m$in_total, c(FALSE, TRUE, TRUE)),
-  "members flag exactly the counted ones"
+  info = "members flag exactly the counted ones"
 )
-expect(
+expect_true(
   all(m$admin_level == "ADM2") &&
     identical(m$report_level, c("ADM2", "ADM3", "ADM3")),
-  "members carry the episode level AND their own reporting level"
+  info = "members carry the episode level AND their own reporting level"
 )
-expect(
+expect_true(
   a$uid == "101-1" && a$location_period_id == 101,
-  "representative uid/LP per gid = smallest location_period_id"
+  info = "representative uid/LP per gid = smallest location_period_id"
 )
-expect(
+expect_true(
   res$report$n_episodes_canonical == 2L &&
     res$report$n_multi_level_episodes == 1L,
-  "report counts"
+  info = "report counts"
 )
 
 cat("\n[1b] a tie between levels goes to the FINER level\n")
@@ -153,9 +157,9 @@ tie <- cal_in %>%
   )
 rt <- build_canonical_episodes(tie, level_of)$episodes %>%
   filter(gid == "AAA_1_2_1")
-expect(
+expect_true(
   rt$admin_level_corpus == "ADM3" && rt$suspected_cases == 110,
-  "tie -> ADM3"
+  info = "tie -> ADM3"
 )
 
 cat(
@@ -169,9 +173,9 @@ lk <- function(g) {
   }
   v
 }
-expect(
+expect_true(
   throws(build_canonical_episodes(cal_in, lk)),
-  "missing canonical level stops"
+  info = "missing canonical level stops"
 )
 
 # --- 2. parity with the simulator's observation rule ------------------------
@@ -186,7 +190,10 @@ ag <- .aggregate_footprint_counts(
   keys = c("gid", "year_seas")
 )
 j <- inner_join(fl, ag, by = c("gid", "year_seas"))
-expect(nrow(j) == 2L && all(j$total == j$v), "same totals on every key")
+expect_true(
+  nrow(j) == 2L && all(j$total == j$v),
+  info = "same totals on every key"
+)
 
 # --- 3. one season calendar per gid ------------------------------------------
 cat("\n[3] canonical_season_calendar(): mode of min_seas per gid, re-dated\n")
@@ -201,16 +208,19 @@ cc <- bind_rows(
     year_seas = year(TL_seas)
   )
 ccal <- canonical_season_calendar(cc)
-expect(all(ccal$min_seas == 3L), "mode wins (3 x2 vs 1 x1)")
-expect(attr(ccal, "n_min_seas_reassigned") == 1L, "one row reassigned")
-expect(
+expect_true(all(ccal$min_seas == 3L), info = "mode wins (3 x2 vs 1 x1)")
+expect_true(
+  attr(ccal, "n_min_seas_reassigned") == 1L,
+  info = "one row reassigned"
+)
+expect_true(
   ccal$year_seas[ccal$location_period_id == 303] == 2011L,
-  "a February onset on a March calendar falls in the previous season-year"
+  info = "a February onset on a March calendar falls in the previous season-year"
 )
 tie2 <- cc %>% filter(location_period_id != 302)
-expect(
+expect_true(
   all(canonical_season_calendar(tie2)$min_seas == 1L),
-  "ties -> smallest month"
+  info = "ties -> smallest month"
 )
 dup <- bind_rows(
   mk(401, "DDD_1_1", "ADM1", "2013-01-05", "2013-01-20", 1, ms = 1L),
@@ -223,11 +233,11 @@ dup <- bind_rows(
     year_seas = year(TL)
   )
 dcal <- canonical_season_calendar(dup)
-expect(
+expect_true(
   nrow(dcal) == 1L &&
     attr(dcal, "n_redate_dropped") == 1L &&
     dcal$TL == as.Date("2013-01-05"),
-  "first outbreak per (LP, gid, season) re-applied after re-dating"
+  info = "first outbreak per (LP, gid, season) re-applied after re-dating"
 )
 
 # --- 4. the gid-season occurrence builder ----------------------------------
@@ -240,18 +250,18 @@ all_ts_dat <- tibble(
 lp_gid <- res$member_rows %>% distinct(location_period_id, gid, min_seas)
 ar <- gid_at_risk_years(lp_gid, all_ts_dat) %>% arrange(gid, year_seas)
 arA <- ar %>% filter(gid == "AAA_1_2_1")
-expect(
+expect_true(
   identical(as.integer(arA$year_seas), 2009:2012),
-  "union of member coverage years"
+  info = "union of member coverage years"
 )
-expect(
+expect_true(
   arA$TR_seas[arA$year_seas == 2012] == as.Date("2012-06-30"),
-  "a no-episode year is at risk until the LATEST member coverage end"
+  info = "a no-episode year is at risk until the LATEST member coverage end"
 )
 si <- gid_season_surv_input(res$episodes, ar)
-expect(
+expect_true(
   sum(si$.has_onset) == 2L && nrow(si) == nrow(distinct(si, gid, year_seas)),
-  "one input row per (gid, season); onsets = episodes"
+  info = "one input row per (gid, season); onsets = episodes"
 )
 # make_surv_data() with stubbed climate lookups.
 get_precip_vars <- function() "precip"
@@ -291,14 +301,17 @@ sv <- si %>%
       mutate(outbreak = outbreak & x$.has_onset[1])
   })
 svA <- sv %>% filter(gid == "AAA_1_2_1")
-expect(sum(svA$outbreak) == 1L, "exactly one onset for the 3-LP gid-season")
-expect(
-  max(svA$t_end[year(svA$t_start) == 2010]) == as.Date("2010-03-05"),
-  "the gid is censored at the canonical onset -- no post-onset rows that season"
+expect_true(
+  sum(svA$outbreak) == 1L,
+  info = "exactly one onset for the 3-LP gid-season"
 )
-expect(
+expect_true(
+  max(svA$t_end[year(svA$t_start) == 2010]) == as.Date("2010-03-05"),
+  info = "the gid is censored at the canonical onset -- no post-onset rows that season"
+)
+expect_true(
   nrow(sv) == nrow(distinct(sv, gid, t_start)),
-  "one row per (gid, t_start)"
+  info = "one row per (gid, t_start)"
 )
 
 cat(
@@ -306,17 +319,17 @@ cat(
 )
 x101 <- cal_in %>% filter(location_period_id == 101)
 pad <- add_no_outbreak_years(x101, all_ts_dat) %>% arrange(year_seas)
-expect(
+expect_true(
   identical(as.integer(pad$year_seas), 2009:2010),
-  "padded years = covered years"
+  info = "padded years = covered years"
 )
-expect(
+expect_true(
   pad$TR_seas[pad$year_seas == 2010] == x101$TL_seas,
-  "the outbreak year's padded window ends at the outbreak's own onset"
+  info = "the outbreak year's padded window ends at the outbreak's own onset"
 )
-expect(
+expect_true(
   pad$TR_seas[pad$year_seas == 2009] == as.Date("2009-12-31"),
-  "a full covered year"
+  info = "a full covered year"
 )
 
 # --- 5. monthly aggregation through the canonical membership ----------------
@@ -344,22 +357,25 @@ ag5 <- aggregate_monthly_to_footprint(
     select(gid, year_seas, suspected_cases),
   key = footprint_key("gid_season")
 )
-expect(all(ag5$recon$conserved), "every canonical episode reconciles exactly")
-expect(
+expect_true(
+  all(ag5$recon$conserved),
+  info = "every canonical episode reconciles exactly"
+)
+expect_true(
   sum(ag5$monthly$cases_month[ag5$monthly$gid == "AAA_1_2_1"]) == 110,
-  "the ADM2 report is not added on top of its ADM3 children"
+  info = "the ADM2 report is not added on top of its ADM3 children"
 )
 cat("\n[5b] the default key is unchanged (gid, year_seas, admin_level)\n")
-expect(
+expect_true(
   identical(footprint_key(), FOOTPRINT_KEY) &&
     identical(footprint_key("lp_season"), c("gid", "year_seas", "admin_level")),
-  "lp_season key = FOOTPRINT_KEY"
+  info = "lp_season key = FOOTPRINT_KEY"
 )
 mem_lp <- footprint_member_rows(cal_in)
 ag5b <- aggregate_monthly_to_footprint(monthly, mem_lp)
-expect(
+expect_true(
   nrow(ag5b$monthly %>% distinct(gid, year_seas, admin_level)) == 3L,
-  "default key still splits the AAA gid-season by reporting level"
+  info = "default key still splits the AAA gid-season by reporting level"
 )
 
 # --- 6. the digest -----------------------------------------------------------
@@ -369,12 +385,12 @@ d2 <- digest_episodes(
   res$episodes[nrow(res$episodes):1, ] %>%
     mutate(gid = sub("^AAA_1_2_1$", "AAA.1.2_1", gid))
 )
-expect(
+expect_true(
   !is.na(d1) && identical(d1, d2),
-  "invariant to row order and dotted/flat gid spelling"
+  info = "invariant to row order and dotted/flat gid spelling"
 )
 d3 <- digest_episodes(res$episodes %>% mutate(TL = TL + 1))
-expect(!identical(d1, d3), "changes when an onset changes")
+expect_true(!identical(d1, d3), info = "changes when an onset changes")
 
 # --- 7. guards -----------------------------------------------------------------
 cat("\n[7] assert_episode_key() / assert_episode_coherence()\n")
@@ -416,41 +432,41 @@ persist_prep_policy_stamp(
 )
 opt_lp <- list(baseline = "1990_2019")
 opt_gs <- list(baseline = "1990_2019", episodes = list(key = "gid_season"))
-expect(
+expect_true(
   !throws(assert_episode_key(opt_lp, f_none, "occurrence")),
-  "default config + unstamped (historical) artefact passes"
+  info = "default config + unstamped (historical) artefact passes"
 )
-expect(
+expect_true(
   !throws(assert_episode_key(opt_lp, f_lp, "size")),
-  "lp config + lp artefact passes"
+  info = "lp config + lp artefact passes"
 )
-expect(
+expect_true(
   throws(assert_episode_key(opt_lp, f_gs, "size"), "Re-run"),
-  "lp config + gid_season artefact stops with the re-run command"
+  info = "lp config + gid_season artefact stops with the re-run command"
 )
-expect(
+expect_true(
   throws(assert_episode_key(opt_gs, f_lp, "occurrence"), "03_prepare_occ.R"),
-  "gid_season config + lp artefact stops naming the prep script"
+  info = "gid_season config + lp artefact stops naming the prep script"
 )
-expect(
+expect_true(
   identical(assert_episode_key(opt_gs, f_gs, "monthly")$digest, d1),
-  "gid_season config + gid_season artefact returns the record"
+  info = "gid_season config + gid_season artefact returns the record"
 )
-expect(
+expect_true(
   !throws(assert_episode_coherence(list(
     a = episode_stamp_of(f_lp),
     b = episode_stamp_of(f_none)
   ))),
-  "all lp_season -> silent"
+  info = "all lp_season -> silent"
 )
-expect(
+expect_true(
   throws(assert_episode_coherence(list(
     a = episode_stamp_of(f_lp),
     b = episode_stamp_of(f_gs)
   ))),
-  "a lp/gid mix stops"
+  info = "a lp/gid mix stops"
 )
-expect(
+expect_true(
   throws(
     assert_episode_coherence(list(
       occ = episode_stamp_of(f_gs),
@@ -458,30 +474,30 @@ expect(
     )),
     "pop_source=legacy"
   ),
-  "digest mismatch stops and names each side's pop_source"
+  info = "digest mismatch stops and names each side's pop_source"
 )
-expect(
+expect_true(
   throws(assert_episode_coherence(list(
     surv = episode_stamp_of(f_gs),
     fit = fit_episode_stamp_of(structure(list(), class = "x"))
   ))),
-  "a gid_season artefact paired with an unstamped (lp_season) fit stops"
+  info = "a gid_season artefact paired with an unstamped (lp_season) fit stops"
 )
 fit_ok <- structure(
   list(),
   episode_stamp = list(key = "gid_season", digest = d1)
 )
-expect(
+expect_true(
   !throws(assert_episode_coherence(list(
     surv = episode_stamp_of(f_gs),
     fit = fit_episode_stamp_of(fit_ok)
   ))),
-  "matching fit record passes"
+  info = "matching fit record passes"
 )
 
 # --- 8. paths ---------------------------------------------------------------
 cat("\n[8] artefact names: unchanged by default, _ep-gs under gid_season\n")
-expect(
+expect_true(
   make_surv_dat_file(opt_lp) ==
     "generated_data/outbreaks_survival_data_base-1990_2019.rds" &&
     make_size_dat_file() == "generated_data/outbreak_size_analysis_data.rds" &&
@@ -491,20 +507,20 @@ expect(
       "generated_data/outbreaks_duration_data_base-1990_2019.rds" &&
     make_monthly_dat_file(opt_lp) ==
       "generated_data/outbreaks_monthly_data_base-1990_2019.rds",
-  "default prep paths are the historical literals"
+  info = "default prep paths are the historical literals"
 )
-expect(
+expect_true(
   make_surv_dat_file(opt_gs) ==
     "generated_data/outbreaks_survival_data_base-1990_2019_ep-gs.rds" &&
     make_size_dat_file(opt_gs) ==
       "generated_data/outbreak_size_analysis_data_ep-gs.rds" &&
     make_footprint_members_file(opt_gs) ==
       "generated_data/outbreak_footprint_members_ep-gs.rds",
-  "gid_season prep paths carry _ep-gs"
+  info = "gid_season prep paths carry _ep-gs"
 )
-expect(
+expect_true(
   throws(episode_key_of(list(episodes = list(key = "gid"))), "Refusing"),
-  "an unknown key is an error, not a fallback"
+  info = "an unknown key is an error, not a fallback"
 )
 
 # --- 9. TZA mainland ------------------------------------------------------------
@@ -513,12 +529,9 @@ tz <- tibble(
   uid = c("AFR::TZA::Mainland-1", "x-1"),
   admin_level = c("ADM1", "ADM2")
 )
-expect(
+expect_true(
   identical(mark_tza_mainland_adm0(tz)$admin_level, c("ADM0", "ADM2")),
-  "TZA mainland -> ADM0, everything else untouched"
+  info = "TZA mainland -> ADM0, everything else untouched"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

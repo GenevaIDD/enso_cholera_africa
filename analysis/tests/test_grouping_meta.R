@@ -13,8 +13,6 @@ source("analysis/utils/base.R")
 source("analysis/utils/config.R")
 source("analysis/utils/enso.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 err_of <- function(expr) {
   tryCatch(
@@ -65,16 +63,22 @@ OLD_COLOURS <- c(
   enso_central = "#e7298a"
 )
 m <- load_grouping_meta("enso_grouping")
-expect(identical(m$label, OLD_LABELS), "label == GROUP_LABELS")
-expect(identical(m$short, OLD_SHORT), "short == GROUP_SHORT")
-expect(identical(m$order, OLD_ORDER), "order == GROUP_ORDER")
-expect(identical(m$short_fig, OLD_SHORT_FIG), "short_fig == GROUP_SHORT_FIG")
-expect(identical(m$colour, OLD_COLOURS), "colour == old enso_group_colours()")
-expect(
-  identical(enso_group_colours(), OLD_COLOURS),
-  "enso_group_colours() unchanged"
+expect_true(identical(m$label, OLD_LABELS), info = "label == GROUP_LABELS")
+expect_true(identical(m$short, OLD_SHORT), info = "short == GROUP_SHORT")
+expect_true(identical(m$order, OLD_ORDER), info = "order == GROUP_ORDER")
+expect_true(
+  identical(m$short_fig, OLD_SHORT_FIG),
+  info = "short_fig == GROUP_SHORT_FIG"
 )
-expect(identical(m$label_prefix, "enso_"), "label_prefix enso_")
+expect_true(
+  identical(m$colour, OLD_COLOURS),
+  info = "colour == old enso_group_colours()"
+)
+expect_true(
+  identical(enso_group_colours(), OLD_COLOURS),
+  info = "enso_group_colours() unchanged"
+)
+expect_true(identical(m$label_prefix, "enso_"), info = "label_prefix enso_")
 
 # results_core.R globals (sourced in a child env so its side effects stay local)
 rc <- new.env()
@@ -83,28 +87,28 @@ ok <- is.null(err_of(sys.source(
   envir = rc,
   chdir = FALSE
 )))
-expect(ok, "results_core.R sources")
+expect_true(ok, info = "results_core.R sources")
 if (ok) {
-  expect(
+  expect_true(
     identical(rc$GROUP_LABELS, OLD_LABELS) &&
       identical(rc$GROUP_SHORT, OLD_SHORT) &&
       identical(rc$GROUP_ORDER, OLD_ORDER) &&
       identical(rc$GROUP_SHORT_FIG, OLD_SHORT_FIG) &&
       identical(rc$GROUP_COLOURS, OLD_COLOURS),
-    "results_core GROUP_* globals identical to the old literals"
+    info = "results_core GROUP_* globals identical to the old literals"
   )
-  expect(
+  expect_true(
     identical(
       rc$results_group_meta(list(
         MAN = list(grouping = "smoke_grouping")
       ))$source,
       "smoke_grouping"
     ),
-    "results_group_meta() follows MAN$grouping"
+    info = "results_group_meta() follows MAN$grouping"
   )
-  expect(
+  expect_true(
     identical(rc$results_group_meta(NULL)$source, "enso_grouping"),
-    "results_group_meta() defaults to enso_grouping"
+    info = "results_group_meta() defaults to enso_grouping"
   )
 }
 
@@ -118,68 +122,74 @@ writeLines(
   file.path(td, "nosc.csv")
 )
 f <- load_grouping_meta("nosc", groupings_dir = td)
-expect(identical(f$order, c("yy", "zz")), "order = sorted labels")
-expect(
+expect_true(identical(f$order, c("yy", "zz")), info = "order = sorted labels")
+expect_true(
   identical(unname(f$label), c("yy", "zz")) &&
     identical(f$short, f$label) &&
     identical(f$short_fig, f$label),
-  "label = short = short_fig = group string"
+  info = "label = short = short_fig = group string"
 )
-expect(
+expect_true(
   length(f$colour) == 2L && all(grepl("^#", f$colour)),
-  "fallback colours assigned"
+  info = "fallback colours assigned"
 )
-expect(identical(f$label_prefix, ""), "empty label_prefix")
+expect_true(identical(f$label_prefix, ""), info = "empty label_prefix")
 
 # --- [3] sidecar naming unknown groups is refused --------------------------------
 # A sidecar naming a group absent from the registry is refused.
 cat("\n[3] sidecar naming an unknown group\n")
 writeLines(c("order: [yy, ww]"), file.path(td, "nosc.yml"))
 e <- err_of(load_grouping_meta("nosc", groupings_dir = td))
-expect(!is.null(e) && grepl("ww", e), "unknown sidecar group refused, named")
+expect_true(
+  !is.null(e) && grepl("ww", e),
+  info = "unknown sidecar group refused, named"
+)
 unlink(file.path(td, "nosc.yml"))
 
 # --- [4] registry_digest ---------------------------------------------------------
 # registry_digest() is stable, file-content-based and changes with content.
 cat("\n[4] registry_digest\n")
 d1 <- registry_digest("nosc", groupings_dir = td)
-expect(identical(d1, registry_digest("nosc", groupings_dir = td)), "stable")
-expect(is.character(d1) && nchar(d1) == 16L, "16-hex xxhash64")
+expect_true(
+  identical(d1, registry_digest("nosc", groupings_dir = td)),
+  info = "stable"
+)
+expect_true(is.character(d1) && nchar(d1) == 16L, info = "16-hex xxhash64")
 writeLines(
   c("iso3,group", "AAA,zz", "BBB,yy", "CCC,yy"),
   file.path(td, "nosc.csv")
 )
-expect(
+expect_true(
   !identical(d1, registry_digest("nosc", groupings_dir = td)),
-  "changes with content"
+  info = "changes with content"
 )
-expect(
+expect_true(
   !is.null(err_of(registry_digest("absent", groupings_dir = td))),
-  "missing registry refused"
+  info = "missing registry refused"
 )
 
 # --- [5] resolve_group_label -------------------------------------------------------
 # Short and full forms; unknown refused.
 cat("\n[5] resolve_group_label\n")
-expect(
+expect_true(
   identical(
     resolve_group_label(m, c("east", "enso_horn")),
     c("enso_east", "enso_horn")
   ),
-  "short and full forms resolve"
+  info = "short and full forms resolve"
 )
-expect(
+expect_true(
   !is.null(err_of(resolve_group_label(m, "nowhere"))),
-  "unknown label refused"
+  info = "unknown label refused"
 )
 
 # --- [6] tokens -----------------------------------------------------------------
 # grouping_label_token() / grouping_source_from_token(): unique round trip for
 # every shipped registry; ambiguous and unknown tokens refused.
 cat("\n[6] grouping_label_token / grouping_source_from_token\n")
-expect(
+expect_true(
   identical(grouping_label_token("enso_east"), "ensoeast"),
-  "token strips non-alnum"
+  info = "token strips non-alnum"
 )
 srcs <- sub(
   "\\.csv$",
@@ -187,9 +197,9 @@ srcs <- sub(
   list.files("analysis/groupings", pattern = "\\.csv$")
 )
 toks <- tolower(grouping_label_token(srcs))
-expect(
+expect_true(
   !anyDuplicated(toks),
-  sprintf(
+  info = sprintf(
     "shipped registry tokens are unique (%s)",
     paste(toks, collapse = ", ")
   )
@@ -199,42 +209,40 @@ rt <- vapply(
   function(s) grouping_source_from_token(grouping_label_token(s)),
   character(1)
 )
-expect(
+expect_true(
   identical(unname(rt), srcs),
-  "token -> source round trip for every shipped registry"
+  info = "token -> source round trip for every shipped registry"
 )
 writeLines(c("iso3,group", "AAA,a"), file.path(td, "a_b.csv"))
 writeLines(c("iso3,group", "AAA,a"), file.path(td, "ab.csv"))
-expect(
+expect_true(
   !is.null(err_of(grouping_source_from_token("ab", groupings_dir = td))),
-  "ambiguous token refused"
+  info = "ambiguous token refused"
 )
-expect(
+expect_true(
   !is.null(err_of(grouping_source_from_token("nope", groupings_dir = td))),
-  "unknown token refused"
+  info = "unknown token refused"
 )
 
 # --- [7] assert_partition_labels ------------------------------------------------
 # Path-unsafe labels refused.
 cat("\n[7] assert_partition_labels\n")
-expect(
+expect_true(
   is.null(err_of(assert_partition_labels(c(
     "enso_east",
     "grp_a",
     "hmmCE",
     "TU-1"
   )))),
-  "safe labels accepted"
+  info = "safe labels accepted"
 )
 for (bad in c("a b", "_x", "a/b", "_NA_TU_", "x_Np=5", "y_set-neutral", "a*")) {
-  expect(
+  expect_true(
     !is.null(err_of(assert_partition_labels(bad))),
-    sprintf("'%s' refused", bad)
+    info = sprintf("'%s' refused", bad)
   )
 }
 
 unlink(td, recursive = TRUE)
-cat(sprintf("\n%d passed, %d failed\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+
+test_done()

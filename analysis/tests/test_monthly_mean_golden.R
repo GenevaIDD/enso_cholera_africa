@@ -32,8 +32,6 @@ cli <- parse_args(OptionParser(
 ))
 
 source("analysis/utils/smoothing_core.R") # sources simulator_core.R, spatpomp_core{,_c}.R, dlnm.R
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 GOLDEN_PATH <- "analysis/tests/golden/monthly_mean_golden.rds"
@@ -321,21 +319,21 @@ out <- list(
 
 # Fixture sanity: every site must actually produce live monthly means/draws,
 # or the golden would pin nothing.
-expect(
+expect_true(
   sum(!is.na(out$v1_ungrouped$cases_month)) > 20,
-  "fixture: v1 ungrouped draws cases"
+  info = "fixture: v1 ungrouped draws cases"
 )
-expect(
+expect_true(
   sum(!is.na(out$v1_grouped$cases_month)) > 20,
-  "fixture: v1 grouped draws cases"
+  info = "fixture: v1 grouped draws cases"
 )
-expect(
+expect_true(
   sum(!is.na(unlist(out$sm_ungrouped$cases))) > 10,
-  "fixture: smoothing ungrouped draws cases"
+  info = "fixture: smoothing ungrouped draws cases"
 )
-expect(
+expect_true(
   sum(!is.na(unlist(out$sm_grouped$cases))) > 10,
-  "fixture: smoothing grouped draws cases"
+  info = "fixture: smoothing grouped draws cases"
 )
 
 if (cli$capture) {
@@ -347,19 +345,16 @@ if (cli$capture) {
     stop("golden missing: run with --capture first")
   }
   gold <- readRDS(GOLDEN_PATH)
-  expect(
+  expect_true(
     identical(sort(names(gold)), sort(names(out))),
-    "same sites as the golden"
+    info = "same sites as the golden"
   )
   for (nm in names(out)) {
-    expect(
+    expect_true(
       identical(out[[nm]], gold[[nm]]),
-      sprintf("%s identical to golden", nm)
+      info = sprintf("%s identical to golden", nm)
     )
   }
 }
 
-cat(sprintf("\n# Results: %d PASS  %d FAIL\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

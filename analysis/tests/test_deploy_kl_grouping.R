@@ -14,8 +14,6 @@ suppressPackageStartupMessages({
   library(dplyr)
   library(yaml)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/deploy_core.R")
 source("analysis/utils/results_core.R") # group_display_meta() ([3b])
@@ -67,22 +65,22 @@ writeLines(
 # Argmax partition, chain subset, fill_from.
 cat("# [1] kl_grouping_from_fit\n")
 g <- kl_grouping_from_fit(fit, groupings_dir = gdir)
-expect(
+expect_true(
   identical(
     setNames(g$partition$group, g$partition$iso3)[ctry],
     setNames(labs[cls], ctry)
   ),
-  "argmax partition = the class each country was built in"
+  info = "argmax partition = the class each country was built in"
 )
-expect(
+expect_true(
   identical(g$partition, dplyr::arrange(g$partition, group, iso3)),
-  "partition sorted by (group, iso3)"
+  info = "partition sorted by (group, iso3)"
 )
-expect(
+expect_true(
   all(c("iso3", "group", "p_max", labs) %in% names(g$membership)) &&
     g$n_fit == 6L &&
     g$n_filled == 0L,
-  "membership has p_max + one column per class"
+  info = "membership has p_max + one column per class"
 )
 g2 <- kl_grouping_from_fit(
   fit,
@@ -90,15 +88,15 @@ g2 <- kl_grouping_from_fit(
   fill_from = "ref",
   groupings_dir = gdir
 )
-expect(
+expect_true(
   identical(g2$fit$source_chains, c(1L, 3L)) && g2$fit$chains == 2L,
-  "chain subset kept (source ids recorded)"
+  info = "chain subset kept (source ids recorded)"
 )
-expect(
+expect_true(
   g2$n_filled == 2L &&
     setequal(setdiff(g2$partition$iso3, ctry), c("GHA", "ZWE")) &&
     g2$partition$group[g2$partition$iso3 == "ZWE"] == "enso_south",
-  "fill_from carries the unfitted countries over unchanged"
+  info = "fill_from carries the unfitted countries over unchanged"
 )
 
 # It reproduces make_kl_grouping.R's former inline body byte for byte.
@@ -118,33 +116,33 @@ f_old <- file.path(tempdir(), "old_part.csv")
 f_new <- file.path(tempdir(), "new_part.csv")
 write_kl_partition(old_body(kl_subset_chains(fit, c(1L, 3L)), "ref"), f_old)
 write_kl_partition(g2$partition, f_new)
-expect(
+expect_true(
   identical(readBin(f_old, "raw", 1e5), readBin(f_new, "raw", 1e5)),
-  "registry CSV bytes identical"
+  info = "registry CSV bytes identical"
 )
 
 # Shared groups copy meta_from, a new group takes an unused fallback colour;
 # the sidecar reads back (load_grouping_meta).
 cat("# [3] kl_grouping_sidecar\n")
 side <- kl_grouping_sidecar(g$partition, "ref", gdir)
-expect(
+expect_true(
   identical(unlist(side$order), c("enso_east", "enso_west", "enso_nga")),
-  "order: meta_from's for shared groups, then the new ones"
+  info = "order: meta_from's for shared groups, then the new ones"
 )
-expect(
+expect_true(
   identical(side$groups$enso_west$label, "West Africa") &&
     identical(side$groups$enso_east$colour, "#1b9e77"),
-  "shared groups copy label / colour"
+  info = "shared groups copy label / colour"
 )
-expect(
+expect_true(
   identical(side$groups$enso_nga$label, "nga") &&
     identical(
       side$groups$enso_nga$colour,
       setdiff(.GROUP_FALLBACK_COLOURS, c("#1b9e77", "#d95f02", "#66a61e"))[1]
     ),
-  "a new group: name without prefix + first colour meta_from does not use"
+  info = "a new group: name without prefix + first colour meta_from does not use"
 )
-expect(identical(side$label_prefix, "enso_"), "label_prefix kept")
+expect_true(identical(side$label_prefix, "enso_"), info = "label_prefix kept")
 out <- write_grouping_registry(
   g$partition,
   "derived",
@@ -155,11 +153,11 @@ out <- write_grouping_registry(
   membership_dir = file.path(gdir, "memb")
 )
 meta <- load_grouping_meta("derived", gdir)
-expect(
+expect_true(
   identical(unname(meta$colour["enso_nga"]), side$groups$enso_nga$colour) &&
     identical(readLines(out$yml, n = 1), "# test header") &&
     file.exists(out$membership_csv),
-  "registry + sidecar + membership written and read back"
+  info = "registry + sidecar + membership written and read back"
 )
 
 # Centroid names: KL_CENTROID_NAMES fallback, a previous sidecar's kept,
@@ -167,19 +165,19 @@ expect(
 cat(
   "# [3b] kl_grouping_sidecar: centroid names (results.style.group_labels centroid)\n"
 )
-expect(
+expect_true(
   identical(
     unlist(side$centroid_order),
     c("enso_west", "enso_nga", "enso_east")
   ) &&
     identical(side$groups$enso_nga$centroid_short, "GG") &&
     identical(side$groups$enso_east$centroid_label, "East"),
-  "no previous centroid names: KL_CENTROID_NAMES by id, its order"
+  info = "no previous centroid names: KL_CENTROID_NAMES by id, its order"
 )
 cm <- group_display_meta(meta, mode = "centroid")
-expect(
+expect_true(
   identical(unname(cm$label), c("West [GW]", "Guinean Gulf [GG]", "East [GE]")),
-  "written sidecar works under group_labels centroid"
+  info = "written sidecar works under group_labels centroid"
 )
 prev <- yaml::read_yaml(out$yml)
 prev$groups$enso_east$centroid_short <- "GX"
@@ -192,25 +190,25 @@ side2 <- kl_grouping_sidecar(
   gdir,
   centroid_from = "derived"
 )
-expect(
+expect_true(
   identical(side2$groups$enso_east$centroid_short, "GX") &&
     identical(side2$groups$enso_east$centroid_label, "Kept") &&
     identical(
       unlist(side2$centroid_order),
       c("enso_east", "enso_nga", "enso_west")
     ),
-  "a previous sidecar's centroid fields and order are preserved (ids match)"
+  info = "a previous sidecar's centroid fields and order are preserved (ids match)"
 )
 odd <- g$partition
 odd$group[odd$group == "enso_nga"] <- "enso_zzz"
 side3 <- kl_grouping_sidecar(odd, "ref", gdir)
-expect(
+expect_true(
   is.null(side3$groups$enso_zzz$centroid_short) &&
     identical(
       unlist(side3$centroid_order),
       c("enso_west", "enso_east", "enso_zzz")
     ),
-  "unknown id: no centroid names, still listed in centroid_order"
+  info = "unknown id: no centroid names, still listed in centroid_order"
 )
 out3 <- write_grouping_registry(odd, "derived_odd", side3, groupings_dir = gdir)
 e3 <- tryCatch(
@@ -223,24 +221,24 @@ e3 <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   grepl("enso_zzz", e3) && grepl("KL_CENTROID_NAMES", e3),
-  "centroid mode on an unknown id stops naming it and KL_CENTROID_NAMES"
+  info = "centroid mode on an unknown id stops naming it and KL_CENTROID_NAMES"
 )
 writeLines(c("# test header", yaml::as.yaml(side)), out$yml) # restore for [4]-[5]
 
 # Absent / identical (row order ignored) / differs.
 cat("# [4] kl_grouping_status\n")
-expect(
+expect_true(
   identical(kl_grouping_status("nope", g$partition, gdir)$status, "absent"),
-  "absent"
+  info = "absent"
 )
-expect(
+expect_true(
   identical(
     kl_grouping_status("derived", g$partition[6:1, ], gdir)$status,
     "identical"
   ),
-  "identical (row order ignored)"
+  info = "identical (row order ignored)"
 )
 alt <- g$partition
 alt$group[alt$iso3 == "SEN"] <- "enso_east"
@@ -249,11 +247,11 @@ st <- kl_grouping_status(
   rbind(alt, data.frame(iso3 = "GHA", group = "enso_west")),
   gdir
 )
-expect(
+expect_true(
   identical(st$status, "differs") &&
     setequal(st$diff$iso3, c("SEN", "GHA")) &&
     identical(st$diff$change[st$diff$iso3 == "GHA"], "added"),
-  "differs: changed + added rows in the diff"
+  info = "differs: changed + added rows in the diff"
 )
 
 # Missing comparison, empty / unknown cell, agreeing chains, comparison
@@ -271,7 +269,7 @@ err <- function(expr) {
     error = function(e) conditionMessage(e)
   )
 }
-expect(
+expect_true(
   grepl(
     "comparison incomplete",
     err(kl_grouping_plan_from_sweep(
@@ -282,7 +280,7 @@ expect(
       groupings_dir = gdir
     ))
   ),
-  "no comparison yet -> error naming the sweep command"
+  info = "no comparison yet -> error naming the sweep command"
 )
 fit_rds <- file.path(gdir, "fit.rds")
 saveRDS(fit, fit_rds)
@@ -298,7 +296,7 @@ saveRDS(
   file.path(cmp, "loo.rds")
 )
 invisible(file.create(file.path(cmp, c("fits.csv", "partition.csv"))))
-expect(
+expect_true(
   grepl(
     "cell is empty.*ns5_K3",
     err(kl_grouping_plan_from_sweep(
@@ -309,9 +307,9 @@ expect(
       groupings_dir = gdir
     ))
   ),
-  "empty cell -> error listing the cells"
+  info = "empty cell -> error listing the cells"
 )
-expect(
+expect_true(
   grepl(
     "not in the sweep",
     err(kl_grouping_plan_from_sweep(
@@ -322,7 +320,7 @@ expect(
       groupings_dir = gdir
     ))
   ),
-  "unknown cell -> error"
+  info = "unknown cell -> error"
 )
 pl <- kl_grouping_plan_from_sweep(
   cmp,
@@ -334,20 +332,20 @@ pl <- kl_grouping_plan_from_sweep(
   c("east", "west", "nga"),
   gdir
 )
-expect(
+expect_true(
   identical(pl$chains, c(1L, 2L, 3L)) &&
     identical(pl$status, "absent") &&
     isTRUE(pl$groups_ok),
-  "agree -> the recorded agreeing chains; short fits.groups resolve"
+  info = "agree -> the recorded agreeing chains; short fits.groups resolve"
 )
-expect(
+expect_true(
   identical(
     setNames(pl$grouping$partition$group, pl$grouping$partition$iso3)[ctry],
     setNames(labs[cls], ctry)
   ),
-  "chain 4 (label swap) excluded by the agreeing chains"
+  info = "chain 4 (label swap) excluded by the agreeing chains"
 )
-expect(
+expect_true(
   identical(
     kl_grouping_plan_from_sweep(
       cmp,
@@ -363,7 +361,7 @@ expect(
     )$chains,
     c(1L, 2L, 3L)
   ),
-  "comparison settings equal to the deploy's -> accepted"
+  info = "comparison settings equal to the deploy's -> accepted"
 )
 e_n <- err(kl_grouping_plan_from_sweep(
   cmp,
@@ -377,12 +375,12 @@ e_n <- err(kl_grouping_plan_from_sweep(
   n_agree = 2L,
   mode_tol = 1.5
 ))
-expect(
+expect_true(
   grepl("n_agree 0 \\(deploy 2\\)", e_n) &&
     grepl("--n_agree 2 --mode_tol 1.5", e_n),
-  "comparison run with another n_agree -> refused, naming the re-run command"
+  info = "comparison run with another n_agree -> refused, naming the re-run command"
 )
-expect(
+expect_true(
   grepl(
     "mode_tol 1.5 \\(deploy 2\\)",
     err(kl_grouping_plan_from_sweep(
@@ -398,9 +396,9 @@ expect(
       mode_tol = 2
     ))
   ),
-  "comparison run with another mode_tol -> refused"
+  info = "comparison run with another mode_tol -> refused"
 )
-expect(
+expect_true(
   identical(
     kl_grouping_plan_from_sweep(
       cmp,
@@ -415,9 +413,9 @@ expect(
     )$chains,
     c(1L, 2L)
   ),
-  "explicit chains: the comparison settings are not checked"
+  info = "explicit chains: the comparison settings are not checked"
 )
-expect(
+expect_true(
   is.null(
     kl_grouping_plan_from_sweep(
       cmp,
@@ -430,9 +428,9 @@ expect(
       gdir
     )$chains
   ),
-  "all -> no subset"
+  info = "all -> no subset"
 )
-expect(
+expect_true(
   !kl_grouping_plan_from_sweep(
     cmp,
     "ns5_K3",
@@ -443,7 +441,7 @@ expect(
     c("east", "west"),
     gdir
   )$groups_ok,
-  "fits.groups missing a group -> not ok"
+  info = "fits.groups missing a group -> not ok"
 )
 invisible(write_grouping_registry(
   pl$grouping$partition,
@@ -452,7 +450,7 @@ invisible(write_grouping_registry(
   groupings_dir = gdir,
   membership_dir = file.path(gdir, "memb")
 ))
-expect(
+expect_true(
   identical(
     kl_grouping_plan_from_sweep(
       cmp,
@@ -466,7 +464,7 @@ expect(
     )$status,
     "identical"
   ),
-  "write then re-plan -> identical"
+  info = "write then re-plan -> identical"
 )
 
 # Resolve keys (GROUPS "" before the registry exists, KL_SWEEP_*), the sweep
@@ -491,22 +489,22 @@ kl_paths <- c(
   "KL_SWEEP_COMPARE_DIR",
   "KL_SWEEP_CELL"
 )
-expect(
+expect_true(
   all(kl_paths %in% names(k0)) &&
     all(unlist(k0[kl_paths]) == "") &&
     nzchar(k0$GROUPS),
-  "no sweep: KL_SWEEP_* paths empty, GROUPS from the registry"
+  info = "no sweep: KL_SWEEP_* paths empty, GROUPS from the registry"
 )
-expect(
+expect_true(
   identical(k0$KL_SWEEP_N_AGREE, "0") && identical(k0$KL_SWEEP_MODE_TOL, "1.5"),
-  "KL_SWEEP_N_AGREE / KL_SWEEP_MODE_TOL resolve to the defaults"
+  info = "KL_SWEEP_N_AGREE / KL_SWEEP_MODE_TOL resolve to the defaults"
 )
 dk <- dep
 dk$grouping <- "zz_not_written_yet"
 dk$kl_sweep$batch <- "prod_run_kl_sweep_classes"
 dk$kl_sweep$cell <- "ns5_K4"
 k1 <- deploy_resolved_keys(dk, "x.yml")
-expect(
+expect_true(
   identical(k1$GROUPS, "") &&
     identical(
       k1$KL_SWEEP_COMPARE_DIR,
@@ -521,13 +519,13 @@ expect(
       )$KL_SWEEP_N_AGREE,
       "3"
     ),
-  "sweep before the registry exists: GROUPS \"\", KL_SWEEP_* set"
+  info = "sweep before the registry exists: GROUPS \"\", KL_SWEEP_* set"
 )
 dn <- dep
 dn$grouping <- "zz_not_written_yet"
-expect(
+expect_true(
   grepl("registry not found", err(deploy_resolved_keys(dn, "x.yml"))),
-  "missing registry without a sweep is still an error"
+  info = "missing registry without a sweep is still an error"
 )
 env <- deploy_batch_env()
 tmp_cfg <- tempfile("cfgdir_")
@@ -537,19 +535,19 @@ assign("get_config_dir", function() tmp_cfg, envir = env)
 env$BATCH_REGISTRY$zz_fit_batch <- list(grouping = "zz_not_written_yet")
 dk$fits$occ_dir <- dk$fits$dur_dir <- dk$fits$mon_dir <- "zz_fit_batch"
 pb <- deploy_plan_batches(dk, env)
-expect(
+expect_true(
   identical(pb$status[pb$track == "kl"], "generate") &&
     identical(pb$status[pb$track == "occ"], "deferred"),
-  "sweep row planned; a fit batch whose registry is absent is deferred"
+  info = "sweep row planned; a fit batch whose registry is absent is deferred"
 )
-expect(
+expect_true(
   isTRUE(deploy_check_batch_groupings(dk, pb)),
-  "batch grouping == deploy.grouping passes"
+  info = "batch grouping == deploy.grouping passes"
 )
 dk$grouping <- "enso_grouping"
-expect(
+expect_true(
   grepl("another registry", err(deploy_check_batch_groupings(dk, pb))),
-  "batch grouped by another registry is refused"
+  info = "batch grouped by another registry is refused"
 )
 tmp_dep <- tempfile("klsweep_deploy_", fileext = ".yml")
 raw <- yaml::read_yaml(NOKL_DEP)
@@ -559,24 +557,21 @@ al <- deploy_plan_results_alignment(
   "analysis/configs/results/manuscript.yml",
   tmp_dep
 )
-expect(
+expect_true(
   identical(
     al$targets$kl_sweep_dir,
     "generated_data/kl_sweep_compare/prod_run_kl_sweep_classes"
   ),
-  "a sweep deploy aligns results.kl_sweep_dir"
+  info = "a sweep deploy aligns results.kl_sweep_dir"
 )
-expect(
+expect_true(
   is.null(
     deploy_plan_results_alignment(
       "analysis/configs/results/manuscript.yml",
       NOKL_DEP
     )$targets$kl_sweep_dir
   ),
-  "no sweep: results.kl_sweep_dir left alone"
+  info = "no sweep: results.kl_sweep_dir left alone"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

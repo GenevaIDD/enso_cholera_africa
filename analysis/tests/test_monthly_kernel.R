@@ -27,8 +27,6 @@ source("analysis/utils/base.R") # .TTLO_LEVELS (simulator_core.R TTLO bins; base
 source("analysis/utils/simulator_core.R")
 source("analysis/utils/spatpomp_core.R") # .inject_mso()
 
-.passes <- 0L
-.fails <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat("# test_monthly_kernel.R — mso cross-basis + active-gated mon emission\n\n")
@@ -82,19 +80,19 @@ if (!requireNamespace("dlnm", quietly = TRUE)) {
     tab <- build_mso_basis(cb_meta_mon)
     expect_true(
       !is.null(tab),
-      "build_mso_basis() returns a table when cb_meta_mon$mso is present"
+      info = "build_mso_basis() returns a table when cb_meta_mon$mso is present"
     )
 
     mso_max_expected <- max(1L, as.integer(ceiling(max(range(x_train)))))
     expect_equal(
       tab$mso_max,
       mso_max_expected,
-      "mso_max = ceiling(max(range)) of the fit-time training data"
+      info = "mso_max = ceiling(max(range)) of the fit-time training data"
     )
     expect_equal(
       dim(tab$B),
       c(mso_max_expected + 1L, ncol(ob)),
-      "B has one row per mso in [0, mso_max] and one column per basis df"
+      info = "B has one row per mso in [0, mso_max] and one column per basis df"
     )
 
     # Direct re-evaluation: replay the exact same onebasis() call
@@ -107,7 +105,7 @@ if (!requireNamespace("dlnm", quietly = TRUE)) {
 
     expect_true(
       identical(.plain_matrix(tab$B), .plain_matrix(direct)),
-      "build_mso_basis()'s B is bit-identical to a direct onebasis(0:mso_max) call"
+      info = "build_mso_basis()'s B is bit-identical to a direct onebasis(0:mso_max) call"
     )
   }
 
@@ -143,7 +141,7 @@ if (!requireNamespace("dlnm", quietly = TRUE)) {
       )
     )
     tab <- build_mso_basis(cb_meta_mon)
-    expect_equal(tab$mso_max, 3L, "narrow fixture: mso_max = 3")
+    expect_equal(tab$mso_max, 3L, info = "narrow fixture: mso_max = 3")
 
     # In-range sanity: mso_idx = 2 reads row 3 (mso=0 -> row 1) directly, no clamp.
     xm_in <- .inject_mso(list(), tab, 2L)
@@ -152,7 +150,7 @@ if (!requireNamespace("dlnm", quietly = TRUE)) {
         unlist(xm_in[cb_names], use.names = FALSE),
         unname(tab$B[3L, ])
       ),
-      "in-range mso_idx reads the corresponding row unmodified"
+      info = "in-range mso_idx reads the corresponding row unmodified"
     )
 
     # Negative mso floors to 0 (row 1).
@@ -162,7 +160,7 @@ if (!requireNamespace("dlnm", quietly = TRUE)) {
         unlist(xm_neg[cb_names], use.names = FALSE),
         unname(tab$B[1L, ])
       ),
-      "negative mso_idx clamps to 0 (row 1)"
+      info = "negative mso_idx clamps to 0 (row 1)"
     )
 
     # Out-of-range high mso clamps to mso_max's row (row 4), NOT a fresh
@@ -174,7 +172,7 @@ if (!requireNamespace("dlnm", quietly = TRUE)) {
         unlist(xm_out[cb_names], use.names = FALSE),
         unname(boundary_row)
       ),
-      "mso_idx = 50 (far out-of-range) reads the SAME row as mso_idx = mso_max (clamped)"
+      info = "mso_idx = 50 (far out-of-range) reads the SAME row as mso_idx = mso_max (clamped)"
     )
 
     # Positive control: what would an UNCLAMPED direct onebasis() evaluation
@@ -192,7 +190,7 @@ if (!requireNamespace("dlnm", quietly = TRUE)) {
     ))
     expect_true(
       divergence > 1,
-      "unclamped extrapolation at mso=50 diverges substantially from the clamped value (positive control)"
+      info = "unclamped extrapolation at mso=50 diverges substantially from the clamped value (positive control)"
     )
   }
 }
@@ -299,47 +297,52 @@ cat(
   ms_off <- res_off$monthly_summary
   expect_true(
     all(c("mu_mon", "cases_month") %in% names(ms_on)),
-    "monthly_summary carries mu_mon/cases_month once draws_mon is supplied"
+    info = "monthly_summary carries mu_mon/cases_month once draws_mon is supplied"
   )
 
-  expect_equal(nrow(ms_on), 3L, "3 monthly rows for the forced-onset run")
-  expect_equal(nrow(ms_off), 3L, "3 monthly rows for the forced-inactive run")
+  expect_equal(
+    nrow(ms_on),
+    3L,
+    info = "3 monthly rows for the forced-onset run"
+  )
+  expect_equal(
+    nrow(ms_off),
+    3L,
+    info = "3 monthly rows for the forced-inactive run"
+  )
 
   expect_true(
     all(ms_on$active == 1L),
-    "forced onset + never-cease: active = 1 every month of the horizon"
+    info = "forced onset + never-cease: active = 1 every month of the horizon"
   )
   expect_true(
     all(ms_off$active == 0L),
-    "forced no-onset: active = 0 every month of the horizon"
+    info = "forced no-onset: active = 0 every month of the horizon"
   )
 
   expect_true(
     all(!is.na(ms_on$mu_mon)) && all(ms_on$mu_mon > 0),
-    "mu_mon is finite and positive on every active (onset run) month"
+    info = "mu_mon is finite and positive on every active (onset run) month"
   )
   expect_true(
     all(!is.na(ms_on$cases_month)),
-    "cases_month is populated (non-NA) on every active (onset run) month"
+    info = "cases_month is populated (non-NA) on every active (onset run) month"
   )
 
   expect_true(
     all(is.na(ms_off$mu_mon)),
-    "mu_mon is NA on every inactive (never-onset run) month"
+    info = "mu_mon is NA on every inactive (never-onset run) month"
   )
   expect_true(
     all(is.na(ms_off$cases_month)),
-    "cases_month is NA on every inactive (never-onset run) month"
+    info = "cases_month is NA on every inactive (never-onset run) month"
   )
 
   ms_both <- dplyr::bind_rows(ms_on, ms_off)
   expect_true(
     all((!is.na(ms_both$mu_mon)) == (ms_both$active == 1L)),
-    "mu_mon non-NA exactly matches active == 1, across both runs"
+    info = "mu_mon non-NA exactly matches active == 1, across both runs"
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(save = "no", status = 1L)
-}
+test_done()

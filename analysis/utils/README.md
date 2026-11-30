@@ -139,13 +139,14 @@ use its internals (`test_size_batch_config_determinism.R` and
 - **`build_coverage_mask()`** — one definition (`coverage.R`, §1 table above),
   used by `utils/smoothing_core.R` and `07c_simulator_postprocess.R` directly
   or via the `utils.R` facade.
-- **Test-assertion micro-harness helpers** (`expect`, `fail`, `expect_true`,
-  `expect_equal`) — in `analysis/tests/helpers.R`, sourced by the test files.
-  A few files keep a local override (defined after the `source()` call, so it
-  shadows the shared one) where the behaviour genuinely differs: looser
-  floating-point tolerance for cross-kernel (R vs Csnippet)
-  numerical-equivalence checks, or extra failure-label tracking. `helpers.R`'s
-  header comment lists them.
+- **Test assertions** — `analysis/tests/helpers.R` attaches testthat's
+  `expect*()` family (edition 3) and counts every expectation through global
+  calling handlers, so a failed expectation prints its diff and the file runs
+  on; each test file ends with `test_done()` (exit 1 on a failure or when no
+  expectation ran) and stops early with `test_skip()`. Descriptions go in
+  `info =`; looser comparisons are stated at the call site (`tolerance =`,
+  `as.numeric()`). Gates: `tests/test_helpers_testthat.R`,
+  `tests/test_no_homemade_assertions.R`.
 
 ## 5. Further modules
 

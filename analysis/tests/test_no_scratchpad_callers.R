@@ -12,8 +12,6 @@
 #   scripts; this test keeps it that way. Pure text/parse -- no fit, no
 #   data, no network.
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/tests/helpers_parse.R") # parse_data_of()
 
@@ -45,9 +43,9 @@ sh_files <- list.files(
   recursive = TRUE
 )
 sh_files <- sh_files[!nzchar(Sys.readlink(sh_files))]
-expect(
+expect_true(
   length(r_files) > 20L && length(sh_files) > 0L,
-  "scanned the numbered scripts, utils and bash drivers"
+  info = "scanned the numbered scripts, utils and bash drivers"
 )
 
 callers <- character(0)
@@ -73,17 +71,17 @@ for (f in sh_files) {
 }
 
 new_callers <- setdiff(callers, KNOWN_SCRATCHPAD_CALLERS)
-expect(
+expect_true(
   length(new_callers) == 0L,
-  sprintf(
+  info = sprintf(
     "no file invokes a scratchpad (offenders: %s)",
     if (length(new_callers)) paste(new_callers, collapse = ", ") else "none"
   )
 )
 stale <- setdiff(KNOWN_SCRATCHPAD_CALLERS, callers)
-expect(
+expect_true(
   length(stale) == 0L,
-  sprintf(
+  info = sprintf(
     "no stale KNOWN_SCRATCHPAD_CALLERS entry (stale: %s)",
     if (length(stale)) paste(stale, collapse = ", ") else "none"
   )
@@ -100,9 +98,7 @@ promoted <- c(
 )
 for (f in promoted) {
   ok <- file.exists(f) && !inherits(try(parse(f), silent = TRUE), "try-error")
-  expect(ok, sprintf("promoted script exists and parses: %s", f))
+  expect_true(ok, info = sprintf("promoted script exists and parses: %s", f))
 }
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+
+test_done()

@@ -19,8 +19,6 @@ suppressPackageStartupMessages({
 source("analysis/utils/results_core.R")
 source("analysis/utils/results_derive.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 yml <- yaml::read_yaml(MODEL_TERMS_DEPLOYED)
@@ -92,18 +90,18 @@ fake_fit <- function(
 #     (a/b nesting expanded), family, link, response, coefficients, priors.
 cat("# [1] model_spec_of()\n")
 so <- model_spec_of(fake_fit("occurrence"))
-expect(
+expect_true(
   so$response == "y" && so$family == "poisson" && so$link == "log",
-  "response, family, link"
+  info = "response, family, link"
 )
-expect(
+expect_true(
   setequal(
     so$terms$term[so$terms$kind == "offset"],
     c("offset(log_offset)", "offset(log(base_rate_occ))")
   ),
-  "offsets read from the formula"
+  info = "offsets read from the formula"
 )
-expect(
+expect_true(
   all(
     c(
       "(1||country/ADM1/gid)",
@@ -111,25 +109,25 @@ expect(
     ) %in%
       so$terms$term[so$terms$kind == "re"]
   ),
-  "RE terms, normalised"
+  info = "RE terms, normalised"
 )
-expect(
+expect_true(
   setequal(so$re_groups, c("country", "country:ADM1", "country:ADM1:gid")),
-  "RE groups, nesting expanded"
+  info = "RE groups, nesting expanded"
 )
-expect(
+expect_true(
   "s(t_start_seas,bs='cc',k=8)" %in% so$terms$term[so$terms$kind == "fixed"],
-  "the cyclic baseline spline is a fixed term"
+  info = "the cyclic baseline spline is a fixed term"
 )
-expect(
+expect_true(
   NBR %in% so$fixef && !"Intercept" %in% so$fixef[0] && nrow(so$priors) == 3L,
-  "coefficients (b_ prefix dropped) and priors"
+  info = "coefficients (b_ prefix dropped) and priors"
 )
 sm <- model_spec_of(fake_fit("monthly"))
-expect(
+expect_true(
   identical(unique(sm$terms$component), c("mu", "shape")) &&
     "(1|country/ADM1)" %in% sm$terms$term[sm$terms$component == "shape"],
-  "dispersion (shape) terms"
+  info = "dispersion (shape) terms"
 )
 
 # [2] model_spec_check() against the yml, per track: all ok for the documented
@@ -141,9 +139,9 @@ for (tr in names(yml$tracks)) {
     model_spec_of(fake_fit(tr)),
     .deployed_terms_expected(yml$tracks[[tr]])
   )
-  expect(
+  expect_true(
     all(ck$ok),
-    sprintf(
+    info = sprintf(
       "%s: the documented fit checks clean (%s)",
       tr,
       paste(ck$item[!ck$ok], collapse = ", ")
@@ -159,19 +157,19 @@ ck <- model_spec_check(
   .deployed_terms_expected(yml$tracks$occurrence)
 )
 fx <- filter(ck, item == "fixed")
-expect(
+expect_true(
   !fx$ok &&
     fx$missing == "ongoing_outbreak_lag1" &&
     fx$unexpected == "mean_precip",
-  "a dropped term and an added climate term are flagged"
+  info = "a dropped term and an added climate term are flagged"
 )
 ckf <- model_spec_check(
   model_spec_of(fake_fit("duration", family = "negbinomial")),
   .deployed_terms_expected(yml$tracks$duration)
 )
-expect(
+expect_true(
   !filter(ckf, item == "family")$ok && all(filter(ckf, item != "family")$ok),
-  "a wrong family is flagged alone"
+  info = "a wrong family is flagged alone"
 )
 
 # [3] model_spec_tables(): one summary row per fit, terms / priors / check
@@ -187,21 +185,21 @@ tb <- model_spec_tables(
   list(enso_east = 0L, enso_west = -6L),
   yml
 )
-expect(
+expect_true(
   nrow(tb$fits) == 2L &&
     identical(tb$fits$matches_deployed_terms, c(TRUE, FALSE)) &&
     identical(tb$fits$lag, c(0L, -6L)),
-  "one summary row per fit, the yml check per fit, the deployed lag"
+  info = "one summary row per fit, the yml check per fit, the deployed lag"
 )
-expect(
+expect_true(
   all(c("track", "enso_group", "lag") %in% names(tb$terms)) &&
     all(tb$priors$track == "occurrence") &&
     nrow(tb$fixef) == 2L * length(specs$enso_east$fixef),
-  "terms / priors / fixef keyed by track, group, lag"
+  info = "terms / priors / fixef keyed by track, group, lag"
 )
-expect(
+expect_true(
   !nrow(model_spec_tables(specs, "occurrence", list(), NULL)$check),
-  "no yml: no check table"
+  info = "no yml: no check table"
 )
 
 # [4] registry and paths: the convergence step writes report_model_spec too;
@@ -211,10 +209,10 @@ row <- Filter(
   function(r) identical(r$stem, "convergence"),
   .RESULTS_STEP_TABLE
 )[[1]]
-expect(
+expect_true(
   identical(row$kinds, c("convergence", "report_model_spec")) &&
     !is.null(RESULTS_SCHEMA[["report_model_spec"]]),
-  "the convergence step writes report_model_spec (schema registered)"
+  info = "the convergence step writes report_model_spec (schema registered)"
 )
 opt <- list(outdir = "generated_data/")
 p <- make_results_run_file(
@@ -224,11 +222,11 @@ p <- make_results_run_file(
   schema = "v1",
   config_path = "analysis/configs/results/manuscript.yml"
 )
-expect(
+expect_true(
   grepl("report_model_spec_v1_track-monthly\\.qs$", p),
-  "track-keyed artefact path"
+  info = "track-keyed artefact path"
 )
-expect(
+expect_true(
   inherits(
     try(
       make_results_run_file(
@@ -241,10 +239,7 @@ expect(
     ),
     "try-error"
   ),
-  "the track is required"
+  info = "the track is required"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

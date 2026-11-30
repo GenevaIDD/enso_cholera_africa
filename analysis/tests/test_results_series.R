@@ -10,8 +10,6 @@
 suppressPackageStartupMessages(library(dplyr))
 source("analysis/utils/results_core.R")
 source("analysis/tests/helpers.R")
-PASS <- 0L
-FAIL <- 0L
 
 ev <- tibble::tibble(
   rep_id = 1:4,
@@ -23,26 +21,26 @@ grd <- tibble::tibble(
   cases_month = c(10, 20, NA),
   detected = c(1L, 0L, 0L)
 )
-expect(
+expect_true(
   identical(results_select_series(ev, "latent", "x"), ev),
-  "latent: events unchanged"
+  info = "latent: events unchanged"
 )
-expect(
+expect_true(
   identical(results_select_series(ev, NULL, "x"), ev),
-  "NULL series = latent"
+  info = "NULL series = latent"
 )
-expect(
+expect_true(
   identical(results_select_series(ev, "detected", "x")$rep_id, c(1L, 3L)),
-  "detected: event rows filtered to detected episodes"
+  info = "detected: event rows filtered to detected episodes"
 )
 g <- results_select_series(grd, "detected", "x", kind = "grid")
-expect(
+expect_true(
   nrow(g) == 3L &&
     identical(g$Y, c(1L, 0L, 0L)) &&
     identical(g$cases_month, c(10, NA, NA)),
-  "detected: grid kept complete, undetected Y/cases zeroed"
+  info = "detected: grid kept complete, undetected Y/cases zeroed"
 )
-expect(
+expect_true(
   inherits(
     try(
       results_select_series(dplyr::select(ev, -detected), "detected", "run X"),
@@ -50,16 +48,14 @@ expect(
     ),
     "try-error"
   ),
-  "detected on a run without the column -> error (no silent fall-back)"
+  info = "detected on a run without the column -> error (no silent fall-back)"
 )
-expect(
+expect_true(
   inherits(
     try(results_select_series(ev, "observed", "x"), silent = TRUE),
     "try-error"
   ),
-  "unknown series -> error"
+  info = "unknown series -> error"
 )
-cat(sprintf("\n%d passed, %d failed\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+
+test_done()

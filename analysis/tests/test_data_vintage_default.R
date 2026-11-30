@@ -13,8 +13,6 @@
 #   generated_data/prep_counts/<step>.yml. Pure parse + temp files: no data/,
 #   no secure files, no fit.
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/tests/helpers_parse.R") # parse_data_of()
 
@@ -32,20 +30,23 @@ sys.source("analysis/utils/provenance.R", env)
 # outbreak-data root.
 cat("\n[1] default_outbreak_data_dir()\n")
 d <- env$default_outbreak_data_dir()
-expect(
+expect_true(
   identical(d, "~/secure/cholera_outbreak_data/outbreak_data_Nov_2026"),
-  sprintf("default_outbreak_data_dir() is the Nov_2026 snapshot (got %s)", d)
+  info = sprintf(
+    "default_outbreak_data_dir() is the Nov_2026 snapshot (got %s)",
+    d
+  )
 )
-expect(
+expect_true(
   identical(basename(d), env$OUTBREAK_DATA_VINTAGE),
-  "its basename is OUTBREAK_DATA_VINTAGE"
+  info = "its basename is OUTBREAK_DATA_VINTAGE"
 )
-expect(
+expect_true(
   identical(
     normalizePath(dirname(path.expand(d)), mustWork = FALSE),
     normalizePath(sub("/+$", "", env$SECURE_OUTBREAK_DIR), mustWork = FALSE)
   ),
-  "it lies directly under SECURE_OUTBREAK_DIR"
+  info = "it lies directly under SECURE_OUTBREAK_DIR"
 )
 
 # 1b. CHOLERA_OUTBREAK_DATA_DIR replaces the root (a synthetic world) ---------
@@ -56,29 +57,29 @@ Sys.setenv(CHOLERA_OUTBREAK_DATA_DIR = paste0(.alt, "/"))
 env_alt <- new.env(parent = globalenv())
 sys.source("analysis/utils/base.R", env_alt)
 sys.source("analysis/utils/paths.R", env_alt)
-expect(
+expect_true(
   identical(
     env_alt$default_outbreak_data_dir(),
     file.path(.alt, env$OUTBREAK_DATA_VINTAGE)
   ),
-  "default_outbreak_data_dir() sits under the override (trailing slash dropped)"
+  info = "default_outbreak_data_dir() sits under the override (trailing slash dropped)"
 )
-expect(
+expect_true(
   identical(env_alt$SECURE_OUTBREAK_DIR, paste0(.alt, "/")),
-  "SECURE_OUTBREAK_DIR is the override with one trailing slash"
+  info = "SECURE_OUTBREAK_DIR is the override with one trailing slash"
 )
-expect(
+expect_true(
   identical(
     as.character(env_alt$make_outbreak_metadata_file()),
     file.path(.alt, "outbreak_metadata.rds")
   ),
-  "the root-level builders follow it (make_outbreak_metadata_file())"
+  info = "the root-level builders follow it (make_outbreak_metadata_file())"
 )
 env_cfg_alt <- new.env(parent = globalenv())
 sys.source("analysis/utils/base.R", env_cfg_alt)
 sys.source("analysis/utils/config.R", env_cfg_alt)
 .d_alt <- env_cfg_alt$get_default_options()
-expect(
+expect_true(
   identical(
     .d_alt$simulator$location_frame$outbreak_metadata_path,
     file.path(.alt, "outbreak_metadata.rds")
@@ -87,7 +88,7 @@ expect(
       dirname(.d_alt$population$lp_shapefiles),
       env_alt$default_outbreak_data_dir()
     ),
-  "config.R's two defaults under the root follow it too"
+  info = "config.R's two defaults under the root follow it too"
 )
 Sys.unsetenv("CHOLERA_OUTBREAK_DATA_DIR")
 if (!is.na(.env_root)) {
@@ -103,9 +104,9 @@ numbered <- list.files(
   pattern = "^[0-9][0-9].*\\.R$",
   full.names = TRUE
 )
-expect(
+expect_true(
   length(numbered) > 40L,
-  sprintf("scanned %d numbered scripts", length(numbered))
+  info = sprintf("scanned %d numbered scripts", length(numbered))
 )
 str_hits <- character()
 for (f in numbered) {
@@ -117,9 +118,9 @@ for (f in numbered) {
   s <- pd[pd$token == "STR_CONST" & grepl(VINTAGE_RX, pd$text), , drop = FALSE]
   if (nrow(s)) str_hits <- c(str_hits, sprintf("%s:%d %s", f, s$line1, s$text))
 }
-expect(
+expect_true(
   length(str_hits) == 0L,
-  sprintf(
+  info = sprintf(
     "no numbered script holds an outbreak_data_<Mon>_<YYYY> string literal (%s)",
     if (length(str_hits)) paste(str_hits, collapse = "; ") else "none"
   )
@@ -136,9 +137,9 @@ for (f in bash_files) {
   k <- which(grepl(VINTAGE_RX, l) & !grepl("^\\s*#", l))
   if (length(k)) bash_hits <- c(bash_hits, sprintf("%s:%d", f, k))
 }
-expect(
+expect_true(
   length(bash_hits) == 0L,
-  sprintf(
+  info = sprintf(
     "no maintained bash driver names a vintage outside comments (%s)",
     if (length(bash_hits)) paste(bash_hits, collapse = "; ") else "none"
   )
@@ -196,9 +197,9 @@ for (f in numbered) {
   with_indir <- c(with_indir, basename(f))
   for (cl in found) {
     def <- as.list(cl)$default
-    expect(
+    expect_true(
       is.call(def) && identical(deparse(def), "default_outbreak_data_dir()"),
-      sprintf(
+      info = sprintf(
         "%s: --indir default is default_outbreak_data_dir() (got %s)",
         basename(f),
         paste(deparse(def), collapse = " ")
@@ -225,14 +226,14 @@ for (f in numbered) {
     },
     logical(1)
   ))
-  expect(
+  expect_true(
     length(src_paths) && length(opt_list) && min(src_paths) < min(opt_list),
-    sprintf("%s sources utils/paths.R before its options", basename(f))
+    info = sprintf("%s sources utils/paths.R before its options", basename(f))
   )
 }
-expect(
+expect_true(
   setequal(with_indir, EXPECTED_INDIR),
-  sprintf(
+  info = sprintf(
     "the --indir scripts are the seven data-leg scripts (found: %s)",
     paste(sort(with_indir), collapse = ", ")
   )
@@ -245,9 +246,9 @@ n_calls <- 0L
 for (f in numbered) {
   walk_calls(parse(f, keep.source = FALSE), "write_step_counts", function(cl) {
     n_calls <<- n_calls + 1L
-    expect(
+    expect_true(
       "indir" %in% names(as.list(cl)),
-      sprintf(
+      info = sprintf(
         "%s: write_step_counts(%s, ...) passes indir =",
         basename(f),
         deparse(cl[[2]])
@@ -255,9 +256,12 @@ for (f in numbered) {
     )
   })
 }
-expect(
+expect_true(
   n_calls >= 3L,
-  sprintf("found %d write_step_counts() calls (00, 01, 02 crosswalk)", n_calls)
+  info = sprintf(
+    "found %d write_step_counts() calls (00, 01, 02 crosswalk)",
+    n_calls
+  )
 )
 
 # 5. round trip + backward compatibility --------------------------------------------
@@ -276,11 +280,11 @@ suppressMessages(env$write_step_counts(
   indir = "~/secure/cholera_outbreak_data/outbreak_data_Aug_2026/"
 ))
 raw <- yaml::read_yaml(env$step_counts_path("02_preprocess_crosswalk", tmp))
-expect(
+expect_true(
   identical(raw$data_vintage, "outbreak_data_Aug_2026"),
-  "data_vintage is the indir's basename"
+  info = "data_vintage is the indir's basename"
 )
-expect(
+expect_true(
   identical(
     raw$indir,
     normalizePath(
@@ -288,18 +292,18 @@ expect(
       mustWork = FALSE
     )
   ),
-  "indir is tilde-expanded, without a trailing slash"
+  info = "indir is tilde-expanded, without a trailing slash"
 )
 rd <- env$read_step_counts("02_preprocess_crosswalk", tmp)
-expect(
+expect_true(
   identical(names(rd), c("step", "written", names(cnt))),
-  "read_step_counts() returns step, written, counts (provenance left out)"
+  info = "read_step_counts() returns step, written, counts (provenance left out)"
 )
 pv <- env$read_step_provenance("02_preprocess_crosswalk", tmp)
-expect(
+expect_true(
   identical(pv$data_vintage, "outbreak_data_Aug_2026") &&
     identical(pv$indir, raw$indir),
-  "read_step_provenance() returns indir / data_vintage"
+  info = "read_step_provenance() returns indir / data_vintage"
 )
 
 # an old file (no provenance) and a file written without indir =
@@ -309,24 +313,24 @@ suppressMessages(env$write_step_counts(
   dir = tmp
 ))
 old <- yaml::read_yaml(env$step_counts_path("00_ingest_outbreakextractr", tmp))
-expect(
+expect_true(
   !any(c("indir", "data_vintage") %in% names(old)),
-  "indir = NULL writes the pre-2026-10-27 shape"
+  info = "indir = NULL writes the pre-2026-10-27 shape"
 )
-expect(
+expect_true(
   identical(env$read_step_counts("00_ingest_outbreakextractr", tmp), old),
-  "read_step_counts() of an old file is the file itself"
+  info = "read_step_counts() of an old file is the file itself"
 )
 pv0 <- env$read_step_provenance("00_ingest_outbreakextractr", tmp)
-expect(
+expect_true(
   is.na(pv0$indir) && is.na(pv0$data_vintage),
-  "read_step_provenance() of an old file: NA fields"
+  info = "read_step_provenance() of an old file: NA fields"
 )
-expect(
+expect_true(
   is.null(env$read_step_provenance("01_preprocess_outbreaks", tmp)),
-  "absent step: NULL"
+  info = "absent step: NULL"
 )
-expect(
+expect_true(
   inherits(
     try(
       suppressMessages(env$write_step_counts("x", list(indir = 1L), dir = tmp)),
@@ -334,9 +338,9 @@ expect(
     ),
     "try-error"
   ),
-  "a count named indir is refused"
+  info = "a count named indir is refused"
 )
-expect(
+expect_true(
   inherits(
     try(
       suppressMessages(env$write_step_counts(
@@ -349,7 +353,7 @@ expect(
     ),
     "try-error"
   ),
-  "a non-scalar indir is refused"
+  info = "a non-scalar indir is refused"
 )
 
 # report_cascade(): same table whether the files carry provenance or not.
@@ -390,21 +394,18 @@ quiet_cascade <- function(dir) {
 }
 a <- quiet_cascade(with_pv)
 b <- quiet_cascade(no_pv)
-expect(
+expect_true(
   identical(a$tbl, b$tbl),
-  "report_cascade(): identical table with and without the provenance fields"
+  info = "report_cascade(): identical table with and without the provenance fields"
 )
-expect(
+expect_true(
   nrow(a$tbl) == length(renv$.CASCADE_STEPS) * length(cnt) &&
     !anyNA(a$tbl$value),
-  "report_cascade(): only the counts, no NA metric from indir / data_vintage"
+  info = "report_cascade(): only the counts, no NA metric from indir / data_vintage"
 )
-expect(
+expect_true(
   !any(grepl("coercion", a$warnings)),
-  "report_cascade(): no coercion warning"
+  info = "report_cascade(): no coercion warning"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

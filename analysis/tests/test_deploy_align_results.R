@@ -17,8 +17,6 @@ suppressPackageStartupMessages({
 
 source("analysis/utils/deploy_core.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 cat("# deploy<->results alignment\n")
@@ -29,15 +27,15 @@ DEPLOYS <- sort(list.files(
   pattern = "\\.yml$",
   full.names = TRUE
 ))
-expect(
+expect_true(
   length(DEPLOYS) >= 2L,
-  "at least two deploy configs exist (need a target != current)"
+  info = "at least two deploy configs exist (need a target != current)"
 )
 current <- yaml::read_yaml(RESULTS)$results$deploy_config
 TARGET <- setdiff(DEPLOYS, current)[1] # some other run to align to
-expect(
+expect_true(
   !is.na(TARGET) && file.exists(TARGET),
-  sprintf("target deploy for the test: %s", TARGET)
+  info = sprintf("target deploy for the test: %s", TARGET)
 )
 
 tmpdir <- tempfile("align_test_")
@@ -68,33 +66,36 @@ lines <- c(
   "  scope:",
   "    default: \"scope\""
 )
-expect(
+expect_true(
   identical(.yaml_leaf_line(lines, "deploy_config"), 4L),
-  "finds results.deploy_config"
+  info = "finds results.deploy_config"
 )
-expect(
+expect_true(
   identical(.yaml_leaf_line(lines, "inputs.manifest"), 7L),
-  "finds results.inputs.manifest past a comment line"
+  info = "finds results.inputs.manifest past a comment line"
 )
-expect(
+expect_true(
   identical(.yaml_leaf_line(lines, "inputs.lag_loo_batch.default"), 9L),
-  "finds inputs.lag_loo_batch.default, not results.default nor scope.default"
+  info = "finds inputs.lag_loo_batch.default, not results.default nor scope.default"
 )
-expect(
+expect_true(
   identical(.yaml_leaf_line(lines, "default"), 3L),
-  "finds results.default (the child, not a grandchild)"
+  info = "finds results.default (the child, not a grandchild)"
 )
-expect(is.na(.yaml_leaf_line(lines, "inputs.nope")), "NA for an absent leaf")
-expect(
+expect_true(
+  is.na(.yaml_leaf_line(lines, "inputs.nope")),
+  info = "NA for an absent leaf"
+)
+expect_true(
   identical(
     .yaml_set_scalar_line(lines[4], "b.yml"),
     "  deploy_config: \"b.yml\"   # trailing"
   ),
-  "setter keeps padding and the trailing comment"
+  info = "setter keeps padding and the trailing comment"
 )
-expect(
+expect_true(
   identical(.yaml_set_scalar_line(lines[7], "x"), "    manifest:   \"x\""),
-  "setter keeps alignment padding"
+  info = "setter keeps alignment padding"
 )
 err <- tryCatch(
   {
@@ -103,9 +104,9 @@ err <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(!is.null(err), "setter refuses a mapping (non-scalar) line")
+expect_true(!is.null(err), info = "setter refuses a mapping (non-scalar) line")
 nz_line <- "    episode_national_zero_threshold: \"0\"   # c"
-expect(
+expect_true(
   identical(
     .yaml_set_scalar_line(nz_line, 60L),
     "    episode_national_zero_threshold: 60   # c"
@@ -118,16 +119,16 @@ expect(
       .yaml_set_scalar_line(nz_line, TRUE),
       "    episode_national_zero_threshold: true   # c"
     ),
-  "setter writes a number (60L, 2e5) and a logical bare, never quoted"
+  info = "setter writes a number (60L, 2e5) and a logical bare, never quoted"
 )
-expect(
+expect_true(
   identical(
     yaml::yaml.load(sub("#.*$", "", .yaml_set_scalar_line(nz_line, 60L)))[[1]],
     60L
   ),
-  "a bare 60 re-reads as the integer 60"
+  info = "a bare 60 re-reads as the integer 60"
 )
-expect(
+expect_true(
   .deploy_leaf_same(60L, 60L) &&
     .deploy_leaf_same(60, 60L) &&
     !.deploy_leaf_same("60", 60L) &&
@@ -136,14 +137,14 @@ expect(
     .deploy_leaf_same("a", "a") &&
     !.deploy_leaf_same("TRUE", TRUE) &&
     .deploy_leaf_same(TRUE, TRUE),
-  ".deploy_leaf_same(): a number must be a number (int == double), a logical a logical"
+  info = ".deploy_leaf_same(): a number must be a number (int == double), a logical a logical"
 )
-expect(
+expect_true(
   grepl("YAML number", .deploy_leaf_type_hint("60", 60L), fixed = TRUE) &&
     grepl("YAML boolean", .deploy_leaf_type_hint("TRUE", TRUE), fixed = TRUE) &&
     identical(.deploy_leaf_type_hint(50L, 60L), "") &&
     identical(.deploy_leaf_type_hint("a", "b"), ""),
-  ".deploy_leaf_type_hint(): the unquoting hint for a string number / logical only"
+  info = ".deploy_leaf_type_hint(): the unquoting hint for a string number / logical only"
 )
 
 # --- [2] write: owned leaves move, nothing else changes ----------------------
@@ -165,27 +166,27 @@ dep_derived <- .deploy_derived_results_inputs(
 )
 raw <- yaml::read_yaml(p)$results
 
-expect(
+expect_true(
   nrow(res$changes) >= 1L,
-  sprintf("%d line(s) changed", nrow(res$changes))
+  info = sprintf("%d line(s) changed", nrow(res$changes))
 )
-expect(
+expect_true(
   identical(raw$deploy_config, TARGET),
-  "results.deploy_config now names the target deploy"
+  info = "results.deploy_config now names the target deploy"
 )
 for (leaf in names(dep_derived)) {
-  expect(
+  expect_true(
     identical(
       .deploy_leaf_str(raw$inputs[[leaf]]),
       .deploy_leaf_str(dep_derived[[leaf]])
     ) &&
       .deploy_leaf_same(raw$inputs[[leaf]], dep_derived[[leaf]]),
-    sprintf("inputs.%s carries the deploy-derived value (typed)", leaf)
+    info = sprintf("inputs.%s carries the deploy-derived value (typed)", leaf)
   )
 }
-expect(
+expect_true(
   is.integer(raw$inputs$episode_national_zero_threshold),
-  sprintf(
+  info = sprintf(
     "inputs.episode_national_zero_threshold re-reads as an integer (%s)",
     class(raw$inputs$episode_national_zero_threshold)[1]
   )
@@ -198,9 +199,9 @@ want_cell <- if (
 } else {
   yaml::read_yaml(RESULTS)$results$kl_sweep_cell
 }
-expect(
+expect_true(
   identical(raw$kl_sweep_cell, want_cell),
-  sprintf(
+  info = sprintf(
     "results.kl_sweep_cell follows deploy.kl_sweep.cell when the deploy derives its grouping (%s)",
     want_cell
   )
@@ -229,26 +230,26 @@ p_nokl <- deploy_plan_results_alignment(
     k
   })
 )
-expect(
+expect_true(
   identical(p_kl$targets$kl_sweep_cell, "ns5_K5") &&
     is.null(p_nokl$targets$kl_sweep_cell),
-  "kl_sweep_cell is a target only for a deploy with a kl sweep (pinned ns5_K5; no sweep: none)"
+  info = "kl_sweep_cell is a target only for a deploy with a kl sweep (pinned ns5_K5; no sweep: none)"
 )
-expect(length(after) == length(before), "same number of lines")
+expect_true(length(after) == length(before), info = "same number of lines")
 untouched <- setdiff(seq_along(before), res$changes$line)
-expect(
+expect_true(
   all(after[untouched] == before[untouched]),
-  "every non-owned line is byte-identical"
+  info = "every non-owned line is byte-identical"
 )
-expect(
+expect_true(
   sum(grepl("^\\s*#", after)) == sum(grepl("^\\s*#", before)) &&
     sum(grepl("^\\s*#", before)) > 20L,
-  sprintf("all %d comment lines kept", sum(grepl("^\\s*#", before)))
+  info = sprintf("all %d comment lines kept", sum(grepl("^\\s*#", before)))
 )
-expect(
+expect_true(
   all(grepl("^results\\.", paste0("results.", res$changes$leaf))) &&
     all(res$changes$leaf %in% names(res$targets)),
-  "only owned leaves were changed"
+  info = "only owned leaves were changed"
 )
 bak_dir <- make_deploy_run_file(
   list(outdir = "generated_data/"),
@@ -264,27 +265,33 @@ baks <- list.files(
   ),
   full.names = TRUE
 )
-expect(length(baks) >= 1L, sprintf("pre-edit copy written under %s", bak_dir))
+expect_true(
+  length(baks) >= 1L,
+  info = sprintf("pre-edit copy written under %s", bak_dir)
+)
 if (length(baks)) {
   newest <- baks[which.max(file.mtime(baks))]
-  expect(
+  expect_true(
     identical(readLines(newest, warn = FALSE), before),
-    "pre-edit copy is the original text"
+    info = "pre-edit copy is the original text"
   )
   invisible(file.remove(newest))
 }
 tag_n <- sub("^.*run", "", derive_config_run_tag(TARGET))
-expect(
+expect_true(
   nrow(res$stale_comments) >= 1L &&
     all(grepl("#", after[res$stale_comments$line], fixed = TRUE)),
-  sprintf(
+  info = sprintf(
     "comment lines still naming a run other than run%s are reported (%d)",
     tag_n,
     nrow(res$stale_comments)
   )
 )
 tab <- capture.output(cmp <- compare_deploy_results(TARGET, p))
-expect(all(cmp$status == "match"), "post-align compare is all-match")
+expect_true(
+  all(cmp$status == "match"),
+  info = "post-align compare is all-match"
+)
 
 # A run id may carry one letter suffix (a run3b re-forecasting run3): under
 # prod_run3b, "run3b" is current and "run3" stale; "run9occ" names run9;
@@ -305,16 +312,16 @@ st_3 <- .results_stale_run_comments(
   lines_sfx,
   "analysis/configs/deploy/prod_run3.yml"
 )
-expect(
+expect_true(
   identical(st_b$line, c(2L, 3L)),
-  sprintf(
+  info = sprintf(
     "run-letter suffix under prod_run3b: stale lines %s",
     paste(st_b$line, collapse = ",")
   )
 )
-expect(
+expect_true(
   identical(st_3$line, c(1L, 2L, 3L)),
-  sprintf(
+  info = sprintf(
     "run-letter suffix under prod_run3: stale lines %s",
     paste(st_3$line, collapse = ",")
   )
@@ -328,21 +335,21 @@ md5_0 <- md5sum(q)
 invisible(capture.output(
   dry <- align_results_to_deploy(q, TARGET, write = FALSE)
 ))
-expect(
+expect_true(
   identical(md5sum(q), md5_0),
-  "write = FALSE leaves the file byte-identical"
+  info = "write = FALSE leaves the file byte-identical"
 )
-expect(
+expect_true(
   nrow(dry$changes) == nrow(res$changes),
-  "dry-run plans the same changes the write applied"
+  info = "dry-run plans the same changes the write applied"
 )
 md5_1 <- md5sum(p)
 invisible(capture.output(
   again <- align_results_to_deploy(p, TARGET, write = TRUE)
 ))
-expect(
+expect_true(
   nrow(again$changes) == 0L && identical(md5sum(p), md5_1),
-  "already-aligned file: no change, no write"
+  info = "already-aligned file: no change, no write"
 )
 
 # --- [4] the resolve guard -----------------------------------------------------
@@ -372,10 +379,10 @@ for (rp in sort(list.files(
   full.names = TRUE
 ))) {
   r <- resolve(rp)
-  expect(
+  expect_true(
     is.null(r$err) &&
       is.integer(r$opt$results$inputs$episode_national_zero_threshold),
-    sprintf(
+    info = sprintf(
       "shipped %s resolves, zero-fill threshold an integer (%s)",
       rp,
       r$err %||% "no error"
@@ -389,24 +396,27 @@ i_bl <- .yaml_leaf_line(gl, "inputs.best_lag_dir")
 gl[i_bl] <- .yaml_set_scalar_line(gl[i_bl], "generated_data/SOMEWHERE_ELSE")
 writeLines(gl, g)
 r <- resolve(g)
-expect(
+expect_true(
   !is.null(r$err) &&
     grepl("inputs.best_lag_dir", r$err, fixed = TRUE) &&
     grepl("--stage align_results", r$err, fixed = TRUE),
-  "explicit best_lag_dir != deploy-derived is refused, naming the leaf and the align command"
+  info = "explicit best_lag_dir != deploy-derived is refused, naming the leaf and the align command"
 )
 i_ao <- .yaml_leaf_line(gl, "allow_overrides")
-expect(!is.na(i_ao), "manuscript.yml carries results.allow_overrides")
+expect_true(
+  !is.na(i_ao),
+  info = "manuscript.yml carries results.allow_overrides"
+)
 gl[i_ao] <- sub("\\[\\]\\s*$", '["best_lag_dir"]', gl[i_ao])
 writeLines(gl, g)
 r <- resolve(g)
-expect(
+expect_true(
   is.null(r$err) &&
     identical(
       r$opt$results$inputs$best_lag_dir,
       "generated_data/SOMEWHERE_ELSE"
     ),
-  sprintf(
+  info = sprintf(
     "the same mismatch is admitted once named under allow_overrides (%s)",
     r$err %||% "ok"
   )
@@ -414,11 +424,10 @@ expect(
 gl[i_ao] <- sub('\\["best_lag_dir"\\]', '["not_a_leaf"]', gl[i_ao])
 writeLines(gl, g)
 r <- resolve(g)
-expect(
+expect_true(
   !is.null(r$err) && grepl("not_a_leaf", r$err, fixed = TRUE),
-  "an unknown allow_overrides name is refused"
+  info = "an unknown allow_overrides name is refused"
 )
-
 
 # A logical leaf written as a quoted string prints like the deploy's logical but
 # reads as FALSE through isTRUE(): refused, with the fix in the message.
@@ -432,16 +441,16 @@ nz_dep <- isTRUE(
 )
 ql[i_nz] <- .yaml_set_scalar_line(ql[i_nz], toupper(as.character(nz_dep))) # e.g. "TRUE" (quoted)
 writeLines(ql, q)
-expect(
+expect_true(
   grepl('"', ql[i_nz], fixed = TRUE),
-  "test setup: the zero-fill leaf is now a quoted string"
+  info = "test setup: the zero-fill leaf is now a quoted string"
 )
 r <- resolve(q)
-expect(
+expect_true(
   !is.null(r$err) &&
     grepl("inputs.episode_national_zero_fill", r$err, fixed = TRUE) &&
     grepl("YAML boolean", r$err, fixed = TRUE),
-  "a quoted logical leaf equal in print to the deploy's is refused as a string"
+  info = "a quoted logical leaf equal in print to the deploy's is refused as a string"
 )
 
 # Same for a number: a quoted "60" against the deploy's 60 is refused,
@@ -456,28 +465,28 @@ nt_dep <- .deploy_derived_results_inputs(
 )$episode_national_zero_threshold
 ql[i_nt] <- .yaml_set_scalar_line(ql[i_nt], as.character(nt_dep)) # e.g. "60" (quoted)
 writeLines(ql, q)
-expect(
+expect_true(
   grepl('"', ql[i_nt], fixed = TRUE),
-  sprintf(
+  info = sprintf(
     "test setup: the threshold leaf is now a quoted string (%s)",
     trimws(ql[i_nt])
   )
 )
 r <- resolve(q)
-expect(
+expect_true(
   !is.null(r$err) &&
     grepl("inputs.episode_national_zero_threshold", r$err, fixed = TRUE) &&
     grepl("YAML number", r$err, fixed = TRUE),
-  "a quoted number equal in print to the deploy's is refused, with the unquoting hint"
+  info = "a quoted number equal in print to the deploy's is refused, with the unquoting hint"
 )
 invisible(capture.output(cq <- compare_deploy_results(q_dep, q)))
-expect(
+expect_true(
   identical(
     cq$status[cq$leaf == "episode_national_zero_threshold"],
     "MISMATCH"
   ) &&
     all(cq$status[cq$leaf != "episode_national_zero_threshold"] == "match"),
-  "compare_deploy_results(): the quoted number is the only MISMATCH (typed status)"
+  info = "compare_deploy_results(): the quoted number is the only MISMATCH (typed status)"
 )
 
 # --- [4b] episode key: deploy-derived, copied to the top-level episodes.key ----
@@ -487,10 +496,10 @@ cat(
 r <- resolve(RESULTS)
 dep_key <- load_deploy_config(r$opt$results$deploy_config)$episodes$key %||%
   "lp_season"
-expect(
+expect_true(
   identical(r$opt$results$inputs$episode_key, dep_key) &&
     identical(r$opt$episodes$key, dep_key),
-  sprintf(
+  info = sprintf(
     "shipped config: inputs.episode_key == episodes.key == deploy.episodes.key (%s)",
     dep_key
   )
@@ -499,18 +508,21 @@ e <- tmp_copy("epkey")
 el <- readLines(e, warn = FALSE)
 writeLines(c(el, "episodes:", "  key: \"lp_season\""), e)
 r <- resolve(e)
-expect(
+expect_true(
   !is.null(r$err) && grepl("top-level episodes.key", r$err, fixed = TRUE),
-  "a top-level episodes.key disagreeing with results.inputs.episode_key is refused"
+  info = "a top-level episodes.key disagreeing with results.inputs.episode_key is refused"
 )
 i_ek <- .yaml_leaf_line(el, "inputs.episode_key")
-expect(!is.na(i_ek), "manuscript.yml carries results.inputs.episode_key")
+expect_true(
+  !is.na(i_ek),
+  info = "manuscript.yml carries results.inputs.episode_key"
+)
 el[i_ek] <- .yaml_set_scalar_line(el[i_ek], "lp_season")
 writeLines(el, e)
 r <- resolve(e)
-expect(
+expect_true(
   !is.null(r$err) && grepl("inputs.episode_key", r$err, fixed = TRUE),
-  "an explicit episode_key != deploy.episodes.key is refused"
+  info = "an explicit episode_key != deploy.episodes.key is refused"
 )
 
 nr <- file.path(tmpdir, "not_results.yml")
@@ -526,9 +538,9 @@ writeLines(
   nr
 )
 r <- resolve(nr)
-expect(
+expect_true(
   is.null(r$err) && identical(r$opt$episodes$key, "gid_season"),
-  "a config not stating results.inputs.episode_key (e.g. a dumped results: block) keeps its own episodes.key"
+  info = "a config not stating results.inputs.episode_key (e.g. a dumped results: block) keeps its own episodes.key"
 )
 
 # --- [5] CLI dry-run on the shipped files --------------------------------------
@@ -539,15 +551,19 @@ cli <- run_rscript(
   "analysis/utils/deploy_prod_run.R",
   c("-C", current, "--stage", "align_results", "--dry-run")
 )
-expect(cli$status == 0L, sprintf("exit status 0 (got %d)", cli$status))
-expect(any(grepl("dry-run", cli$out, fixed = TRUE)), "reports the dry-run")
-expect(
+expect_true(
+  cli$status == 0L,
+  info = sprintf("exit status 0 (got %d)", cli$status)
+)
+expect_true(
+  any(grepl("dry-run", cli$out, fixed = TRUE)),
+  info = "reports the dry-run"
+)
+expect_true(
   identical(md5sum(RESULTS), md5_ship),
-  "shipped manuscript.yml left byte-identical"
+  info = "shipped manuscript.yml left byte-identical"
 )
 
 unlink(tmpdir, recursive = TRUE)
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+
+test_done()

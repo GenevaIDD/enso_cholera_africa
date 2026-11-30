@@ -18,9 +18,9 @@ suppressPackageStartupMessages({
   library(dplyr)
   library(lubridate)
 })
+source("analysis/tests/helpers.R")
 if (inherits(try(cmdstanr::cmdstan_version(), silent = TRUE), "try-error")) {
-  message("SKIP test_kl_lp_equivalence: CmdStan not available")
-  quit(status = 0)
+  test_skip("test_kl_lp_equivalence: CmdStan not available")
 }
 for (m in c(
   "base",
@@ -34,10 +34,7 @@ for (m in c(
 )) {
   source(sprintf("analysis/utils/%s.R", m))
 }
-source("analysis/tests/helpers.R")
 source("analysis/tests/helpers_synth.R")
-PASS <- 0L
-FAIL <- 0L
 # Same likelihood (one class: log_sum_exp of one term), same priors, same
 # transforms (brms's bounded kmu and the patched ordered[1] mapped through
 # inv_logit carry the same Jacobian).
@@ -116,7 +113,7 @@ sd_brms <- unclass(brms::standata(
 code_kl <- patch_kl_latent_class_stancode(sc_brms, m$meta)
 pg <- kl_prior_partition(kcfg, levels(droplevels(m$data$country)))
 sd_kl <- build_kl_latent_standata(m, pg, NULL)
-expect(pg$K == 1L && !pg$use, "K = 1, no prior partition")
+expect_true(pg$K == 1L && !pg$use, info = "K = 1, no prior partition")
 
 f_brms <- fit1(compile(as.character(sc_brms), "brms_k1"), sd_brms)
 f_kl <- fit1(compile(as.character(code_kl), "occ_kl_k1"), sd_kl)
@@ -176,9 +173,9 @@ for (rep in 1:4) {
     lpk,
     lpb - lpk
   ))
-  expect(
+  expect_true(
     abs(lpb - lpk) < 1e-6 * max(1, abs(lpb)),
-    sprintf("point %d: log density equal (|diff| < 1e-6 relative)", rep)
+    info = sprintf("point %d: log density equal (|diff| < 1e-6 relative)", rep)
   )
 }
 
@@ -227,9 +224,9 @@ mod_d <- compile(
   "occ_kl_disc"
 )
 f_d <- fit1(mod_d, sdd)
-expect(
+expect_true(
   sdd$kl_M == choose(7 + 1, 2) && sdd$kl_S == 2L,
-  "discrete: 28 ordered pairs, 2 widths"
+  info = "discrete: 28 ordered pairs, 2 widths"
 )
 
 KB <- as.matrix(md$data[, md$meta$cb_col_names]) # N x (NL * J), lag-major
@@ -346,9 +343,9 @@ for (rep in 1:3) {
     d_brute,
     d_stan - d_brute
   ))
-  expect(
+  expect_true(
     abs(d_stan - d_brute) < 1e-6 * max(1, abs(d_brute)),
-    sprintf(
+    info = sprintf(
       "discrete point %d: log-density difference equals the labelled brute force",
       rep
     )
@@ -381,9 +378,9 @@ for (rep in 1:2) {
     d_brute,
     d_stan - d_brute
   ))
-  expect(
+  expect_true(
     abs(d_stan - d_brute) < 1e-6 * max(1, abs(d_brute)),
-    sprintf(
+    info = sprintf(
       "discrete + seeds point %d: log-density difference equals the brute force",
       rep
     )
@@ -436,9 +433,9 @@ for (rep in 1:2) {
     d_brute,
     d_stan - d_brute
   ))
-  expect(
+  expect_true(
     abs(d_stan - d_brute) < 1e-6 * max(1, abs(d_brute)),
-    sprintf(
+    info = sprintf(
       "discrete + random slopes point %d: log-density difference equals the brute force",
       rep
     )
@@ -460,9 +457,9 @@ cat(sprintf(
   d0b,
   d0 - d0b
 ))
-expect(
+expect_true(
   abs(d0) > 1e-3 && abs(d0 - d0b) < 1e-6 * max(1, abs(d0b)),
-  "random slopes: on-vs-off log-density difference equals the brute force (deviations used)"
+  info = "random slopes: on-vs-off log-density difference equals the brute force (deviations used)"
 )
 
 # --- [3] form gaussian, country path (reduce_sum) + seeds + fixed width + slopes --
@@ -494,12 +491,12 @@ mg <- kl_sort_by_country(assemble_kl_model(
 pgg <- kl_prior_partition(kcfgg, levels(droplevels(mg$data$country)))
 fixg <- c(1L, 0L, 0L, 2L)
 sdg <- build_kl_latent_standata(mg, pgg, NULL, fix = fixg)
-expect(
+expect_true(
   sdg$kl_rs == 1L &&
     sdg$kl_re == 1L &&
     sdg$kl_ksd_fix == 1L &&
     sdg$kl_mu_ordered == 1L,
-  "gaussian: country path, slopes, fixed width (no prior partition -> ordered centres)"
+  info = "gaussian: country path, slopes, fixed width (no prior partition -> ordered centres)"
 )
 mod_g <- compile(
   as.character(patch_kl_latent_class_stancode(
@@ -517,9 +514,9 @@ f_g <- fit1(mod_g, sdg)
 # the same model with every country split by rows (threads = 8 > N / (2 * 8) rule):
 # the per-class row reduce_sums must give the same log density
 sdg_split <- build_kl_latent_standata(mg, pgg, NULL, fix = fixg, threads = 8L)
-expect(
+expect_true(
   sdg_split$kl_nbig == 4L && sdg_split$kl_nsmall == 0L && sdg$kl_nbig == 0L,
-  "split variant: all 4 countries split by rows; default none"
+  info = "split variant: all 4 countries split by rows; default none"
 )
 f_gs <- fit1(mod_g, sdg_split)
 KBg <- as.matrix(mg$data[, mg$meta$cb_col_names])
@@ -619,9 +616,9 @@ for (rep in 1:2) {
     d_brute,
     d_stan - d_brute
   ))
-  expect(
+  expect_true(
     abs(d_stan - d_brute) < 1e-6 * max(1, abs(d_brute)),
-    sprintf(
+    info = sprintf(
       "gaussian country path point %d: log-density difference equals the brute force",
       rep
     )
@@ -634,17 +631,17 @@ for (rep in 1:2) {
     d_brute,
     d_split - d_brute
   ))
-  expect(
+  expect_true(
     abs(d_split - d_brute) < 1e-6 * max(1, abs(d_brute)),
-    sprintf(
+    info = sprintf(
       "gaussian row-split path point %d: log-density difference equals the brute force",
       rep
     )
   )
-  expect(
+  expect_true(
     abs(pg_(kb2, pi2, f_gs) - pg_(kb2, pi2)) <
       1e-6 * max(1, abs(pg_(kb2, pi2))),
-    sprintf(
+    info = sprintf(
       "gaussian point %d: row-split and country log density identical",
       rep
     )
@@ -697,7 +694,7 @@ pgr <- kl_prior_partition(
 )
 sdr <- build_kl_latent_standata(mr, pgr, NULL)
 sdr_t <- build_kl_latent_standata(mr, pgr, NULL, threads = 2L)
-expect(
+expect_true(
   pgr$K == 3L &&
     sdr$kl_rep_G == 2L &&
     sdr$kl_use_pg == 1L &&
@@ -705,7 +702,7 @@ expect(
     sdr$kl_rs == 0L &&
     sdr_t$kl_rs == 1L &&
     sdr_t$kl_pairs == 1L,
-  "repel: K 3, 2 registry groups pulled, free centres; serial and threaded pair paths"
+  info = "repel: K 3, 2 registry groups pulled, free centres; serial and threaded pair paths"
 )
 mod_r <- compile(
   as.character(patch_kl_latent_class_stancode(
@@ -830,9 +827,9 @@ for (rep in 1:3) {
       d_brute,
       d_stan - d_brute
     ))
-    expect(
+    expect_true(
       abs(d_stan - d_brute) < 1e-6 * max(1, abs(d_brute)),
-      sprintf(
+      info = sprintf(
         "repel %s point %d: log-density difference equals the brute force",
         path,
         rep
@@ -849,9 +846,9 @@ b$kbeta[, 2] <- b$kbeta[, 1] + 1e-3
 d_stan <- pr_(b$kmu, b$kbeta, b$kpi, b$kap, b$Z) -
   pr_(a$kmu, a$kbeta, a$kpi, a$kap, a$Z)
 d_brute <- do.call(brute_r, b) - do.call(brute_r, a)
-expect(
+expect_true(
   d_stan < -5 && abs(d_stan - d_brute) < 1e-6 * max(1, abs(d_brute)),
-  sprintf(
+  info = sprintf(
     "repel: near-duplicate classes penalised (%.1f log units), as the brute force",
     d_stan
   )
@@ -882,17 +879,14 @@ for (rep in 1:2) {
     dj,
     dj_stan - dj
   ))
-  expect(
+  expect_true(
     abs(dj_stan - dj) < 1e-6 * max(1, abs(dj)),
-    sprintf(
+    info = sprintf(
       "repel point %d: Jacobian of the bounded centres and kappa as analytic",
       rep
     )
   )
 }
 
-cat(sprintf("\n=== %d passed, %d failed ===\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1)
-}
-cat("PASS  test_kl_lp_equivalence\n")
+
+test_done()

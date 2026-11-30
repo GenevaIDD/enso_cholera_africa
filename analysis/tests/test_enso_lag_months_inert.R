@@ -26,8 +26,6 @@ source("analysis/utils/formula.R")
 source("analysis/utils/priors.R")
 source("analysis/utils/paths.R") # make_run_file(); nbr_covariate_name() (call-time dependency of formula.R)
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 ALL <- "--all" %in% commandArgs(trailingOnly = TRUE)
@@ -166,12 +164,12 @@ record_of <- function(opt, track) {
 # config, first and last included; --all for every config).
 cat("\n[1] results config -> deploy config -> fit batches\n")
 deploy_path <- yaml::read_yaml(RESULTS_PATH)$results$deploy_config %||% ""
-expect(
+expect_true(
   nzchar(deploy_path) && file.exists(deploy_path),
-  sprintf("results.deploy_config resolves (%s)", deploy_path)
+  info = sprintf("results.deploy_config resolves (%s)", deploy_path)
 )
 if (!nzchar(deploy_path) || !file.exists(deploy_path)) {
-  quit(status = 1)
+  fail(sprintf("results.deploy_config does not resolve (%s)", deploy_path))
 }
 fits <- yaml::read_yaml(deploy_path)$deploy$fits
 
@@ -197,9 +195,9 @@ for (key in names(TRACK_OF)) {
     fits[[key]] %||% "?",
     length(cfgs)
   ))
-  expect(
+  expect_true(
     length(cfgs) > 0L,
-    sprintf("batch %s has configs", fits[[key]] %||% "?")
+    info = sprintf("batch %s has configs", fits[[key]] %||% "?")
   )
   if (!length(cfgs)) {
     next
@@ -215,13 +213,13 @@ for (key in names(TRACK_OF)) {
   }
 
   raw <- lapply(cfgs, yaml::read_yaml)
-  expect(
+  expect_true(
     all(vapply(
       raw,
       function(y) !isTRUE(y[[track]][["covariates"]][["enso"]]),
       logical(1)
     )),
-    sprintf(
+    info = sprintf(
       "%s.covariates.enso is off in all %d sampled configs (the gate every read sits behind)",
       track,
       length(cfgs)
@@ -276,16 +274,16 @@ for (key in names(TRACK_OF)) {
       }
     }
   }
-  expect(
+  expect_true(
     !length(errs),
-    sprintf(
+    info = sprintf(
       "every variant resolves and builds (errors: %s)",
       paste(head(errs, 3), collapse = " / ")
     )
   )
-  expect(
+  expect_true(
     !length(bad),
-    sprintf(
+    info = sprintf(
       "%d configs x %d variants: identical terms, dlnm block, priors and run-file names%s",
       length(cfgs),
       length(VARIANTS) - 1L,
@@ -324,13 +322,13 @@ if (!is.null(ctrl_cfg)) {
     )),
     error = function(e) NA_character_
   )
-  expect(
+  expect_true(
     !is.na(f3) &&
       !is.na(f5) &&
       !identical(f3, f5) &&
       grepl("lag3", f3, fixed = TRUE) &&
       grepl("lag5", f5, fixed = TRUE),
-    sprintf(
+    info = sprintf(
       "with covariates.enso on, lag 3 vs 5 give different fit names (%s vs %s)",
       basename(f3 %||% "NA"),
       basename(f5 %||% "NA")
@@ -339,7 +337,4 @@ if (!is.null(ctrl_cfg)) {
 }
 unlink(VARIANT_DIR, recursive = TRUE)
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

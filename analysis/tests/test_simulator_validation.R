@@ -45,9 +45,6 @@ source("analysis/07c_simulator_postprocess.R")
 # Test harness
 # --------------------------------------------------------------------------
 
-.fails <- 0L
-.passes <- 0L
-
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat("# 09b_postprocess_sim validation tests\n\n")
@@ -114,20 +111,20 @@ cat("\n## 1) aggregate_partitions — synthetic partitions\n")
   expect_equal(
     nrow(res$event_table),
     6L,
-    "merged event_table has 6 rows (2 successful partitions × 3)"
+    info = "merged event_table has 6 rows (2 successful partitions × 3)"
   )
   expect_equal(
     nrow(res$monthly_summary),
     12L,
-    "merged monthly_summary has 12 rows (2 successful × 6)"
+    info = "merged monthly_summary has 12 rows (2 successful × 6)"
   )
   expect_true(
     file.exists(file.path(merged_dir, "event_table.qs")),
-    "event_table.qs written to merged_dir"
+    info = "event_table.qs written to merged_dir"
   )
   expect_true(
     file.exists(file.path(merged_dir, "monthly_summary.qs")),
-    "monthly_summary.qs written to merged_dir"
+    info = "monthly_summary.qs written to merged_dir"
   )
 }
 
@@ -161,20 +158,27 @@ if (!requireNamespace("nanoparquet", quietly = TRUE)) {
   et_back <- sim_io_read(tmp_et, "parquet")
   ms_back <- sim_io_read(tmp_ms, "parquet")
 
-  expect_equal(nrow(et_back), 1L, "parquet et: row count")
+  expect_equal(nrow(et_back), 1L, info = "parquet et: row count")
   expect_equal(
     as.character(et_back$gid),
     "AAA_1_1",
-    "parquet et: gid preserved"
+    info = "parquet et: gid preserved"
   )
-  expect_equal(et_back$duration_months, 100L, "parquet et: integer preserved")
-  expect_equal(ms_back$mu_mon, 0.42, "parquet ms: double preserved")
-  expect_equal(nrow(ms_back), 1L, "parquet ms: row count")
-  expect_true(is.na(ms_back$cases_month), "parquet ms: NA integer preserved")
+  expect_equal(
+    et_back$duration_months,
+    100L,
+    info = "parquet et: integer preserved"
+  )
+  expect_equal(ms_back$mu_mon, 0.42, info = "parquet ms: double preserved")
+  expect_equal(nrow(ms_back), 1L, info = "parquet ms: row count")
+  expect_true(
+    is.na(ms_back$cases_month),
+    info = "parquet ms: NA integer preserved"
+  )
   expect_equal(
     as.character(ms_back$month),
     "2018-01-01",
-    "parquet ms: month string preserved"
+    info = "parquet ms: month string preserved"
   )
 }
 
@@ -195,9 +199,13 @@ cat("\n## 2) load_observed_from_panel — synthetic panel\n")
   obs <- load_observed_from_panel(panel)
   expect_true(
     all(c("gid", "month", "Y_obs") %in% names(obs)),
-    "returns (gid, month, Y_obs) tibble"
+    info = "returns (gid, month, Y_obs) tibble"
   )
-  expect_equal(nrow(obs), 12L, "12 (gid, month) cells for 2 gids × 6 months")
+  expect_equal(
+    nrow(obs),
+    12L,
+    info = "12 (gid, month) cells for 2 gids × 6 months"
+  )
 
   # Horizon filter
   obs_filt <- load_observed_from_panel(
@@ -207,17 +215,24 @@ cat("\n## 2) load_observed_from_panel — synthetic panel\n")
   expect_equal(
     nrow(obs_filt),
     6L,
-    "horizon filter returns 6 cells (2 gids × 3 months)"
+    info = "horizon filter returns 6 cells (2 gids × 3 months)"
   )
   expect_true(
     all(obs_filt$month <= as.Date("2018-03-31")),
-    "all months within horizon"
+    info = "all months within horizon"
   )
 
   # gid filter
   obs_gid <- load_observed_from_panel(panel, gids = "AAA_1_1")
-  expect_equal(nrow(obs_gid), 6L, "gid filter returns 6 cells for single gid")
-  expect_true(all(obs_gid$gid == "AAA_1_1"), "only requested gid in output")
+  expect_equal(
+    nrow(obs_gid),
+    6L,
+    info = "gid filter returns 6 cells for single gid"
+  )
+  expect_true(
+    all(obs_gid$gid == "AAA_1_1"),
+    info = "only requested gid in output"
+  )
 }
 
 # --------------------------------------------------------------------------
@@ -241,9 +256,9 @@ cat("\n## 3) compute_pit_binom — deterministic calibration cases\n")
   pit_A <- compute_pit_binom(sim_A, obs_A, seed = 1L)
   expect_true(
     all(pit_A$pit >= 0 & pit_A$pit <= 1),
-    "Case A (p=0, y=0): all PIT in [0,1]"
+    info = "Case A (p=0, y=0): all PIT in [0,1]"
   )
-  expect_true(all(pit_A$p_hat == 0), "Case A: p_hat = 0 for all cells")
+  expect_true(all(pit_A$p_hat == 0), info = "Case A: p_hat = 0 for all cells")
 
   # Case B: all Y=1 (p_hat=1), y_obs=1 → PIT = runif(n, 1-1, 1) = runif(n, 0, 1)
   sim_B <- tidyr::expand_grid(
@@ -256,7 +271,7 @@ cat("\n## 3) compute_pit_binom — deterministic calibration cases\n")
   pit_B <- compute_pit_binom(sim_B, obs_B, seed = 2L)
   expect_true(
     all(pit_B$pit >= 0 & pit_B$pit <= 1),
-    "Case B (p=1, y=1): all PIT in [0,1]"
+    info = "Case B (p=1, y=1): all PIT in [0,1]"
   )
 
   # Case C: p=0.5, verify correct half-intervals
@@ -279,7 +294,7 @@ cat("\n## 3) compute_pit_binom — deterministic calibration cases\n")
   if (nrow(rows_y0) > 0) {
     expect_true(
       all(rows_y0$pit <= 1 - rows_y0$p_hat + 1e-12),
-      "Case C: y_obs=0 PIT in [0, 1-p_hat]"
+      info = "Case C: y_obs=0 PIT in [0, 1-p_hat]"
     )
   }
   # For y_obs=1: PIT in [1-p_hat, 1]
@@ -287,10 +302,13 @@ cat("\n## 3) compute_pit_binom — deterministic calibration cases\n")
   if (nrow(rows_y1) > 0) {
     expect_true(
       all(rows_y1$pit >= rows_y1$p_hat - 1 + 1e-12),
-      "Case C: y_obs=1 PIT in [1-p_hat, 1]"
+      info = "Case C: y_obs=1 PIT in [1-p_hat, 1]"
     )
   }
-  expect_true(all(pit_C$pit >= 0 & pit_C$pit <= 1), "Case C: all PIT in [0,1]")
+  expect_true(
+    all(pit_C$pit >= 0 & pit_C$pit <= 1),
+    info = "Case C: all PIT in [0,1]"
+  )
 }
 
 # --------------------------------------------------------------------------
@@ -321,16 +339,22 @@ cat("\n## 4) compute_monthly_freq — simple frame\n")
     dplyr::mutate(Y_obs = 0L)
 
   freq0 <- compute_monthly_freq(sim_all0, obs_all0, frame4)
-  expect_true(all(freq0$freq_obs == 0), "All Y=0: freq_obs = 0")
-  expect_true(all(freq0$freq_sim_mean == 0), "All Y=0: freq_sim_mean = 0")
+  expect_true(all(freq0$freq_obs == 0), info = "All Y=0: freq_obs = 0")
+  expect_true(
+    all(freq0$freq_sim_mean == 0),
+    info = "All Y=0: freq_sim_mean = 0"
+  )
 
   # All Y=1
   sim_all1 <- sim_all0 %>% dplyr::mutate(Y = 1L)
   obs_all1 <- obs_all0 %>% dplyr::mutate(Y_obs = 1L)
 
   freq1 <- compute_monthly_freq(sim_all1, obs_all1, frame4)
-  expect_true(all(freq1$freq_obs == 1), "All Y=1: freq_obs = 1")
-  expect_true(all(freq1$freq_sim_mean == 1), "All Y=1: freq_sim_mean = 1")
+  expect_true(all(freq1$freq_obs == 1), info = "All Y=1: freq_obs = 1")
+  expect_true(
+    all(freq1$freq_sim_mean == 1),
+    info = "All Y=1: freq_sim_mean = 1"
+  )
 }
 
 # --------------------------------------------------------------------------
@@ -354,8 +378,8 @@ cat("\n## 5) compute_crps_annual — known CRPS value\n")
   expect_equal(
     crps_perf$crps_count,
     0.0,
-    "Perfect forecast: CRPS = 0",
-    tol = 1e-9
+    info = "Perfect forecast: CRPS = 0",
+    tolerance = 1e-9
   )
 
   # Known case: R=2, sim={0,2}, obs=1 → CRPS=0.5
@@ -377,8 +401,8 @@ cat("\n## 5) compute_crps_annual — known CRPS value\n")
   expect_equal(
     crps_known$crps_count,
     0.5,
-    "Known case (sim={0,2}, obs=1): CRPS=0.5",
-    tol = 1e-9
+    info = "Known case (sim={0,2}, obs=1): CRPS=0.5",
+    tolerance = 1e-9
   )
 }
 
@@ -405,21 +429,40 @@ cat("\n## 6) compute_ar_metrics — known sequence\n")
 
   # Run lengths table
   run_tbl <- ar$run_length_table
-  expect_true("1" %in% names(run_tbl), "run_length_table has entry '1'")
-  expect_true("3" %in% names(run_tbl), "run_length_table has entry '3'")
-  expect_equal(as.integer(run_tbl["1"]), 1L, "run length 1 appears 1 time")
-  expect_equal(as.integer(run_tbl["3"]), 1L, "run length 3 appears 1 time")
+  expect_true("1" %in% names(run_tbl), info = "run_length_table has entry '1'")
+  expect_true("3" %in% names(run_tbl), info = "run_length_table has entry '3'")
+  expect_equal(
+    as.integer(run_tbl["1"]),
+    1L,
+    info = "run length 1 appears 1 time"
+  )
+  expect_equal(
+    as.integer(run_tbl["3"]),
+    1L,
+    info = "run length 3 appears 1 time"
+  )
 
   # Gap lengths table
   gap_tbl <- ar$gap_length_table
-  expect_true("1" %in% names(gap_tbl), "gap_length_table has entry '1'")
-  expect_true("2" %in% names(gap_tbl), "gap_length_table has entry '2'")
-  expect_equal(as.integer(gap_tbl["1"]), 1L, "gap length 1 appears 1 time")
-  expect_equal(as.integer(gap_tbl["2"]), 1L, "gap length 2 appears 1 time")
+  expect_true("1" %in% names(gap_tbl), info = "gap_length_table has entry '1'")
+  expect_true("2" %in% names(gap_tbl), info = "gap_length_table has entry '2'")
+  expect_equal(
+    as.integer(gap_tbl["1"]),
+    1L,
+    info = "gap length 1 appears 1 time"
+  )
+  expect_equal(
+    as.integer(gap_tbl["2"]),
+    1L,
+    info = "gap length 2 appears 1 time"
+  )
 
   # Transitions
   tr <- ar$transition
-  expect_true(!is.null(tr) && nrow(tr) > 0, "transition table is non-empty")
+  expect_true(
+    !is.null(tr) && nrow(tr) > 0,
+    info = "transition table is non-empty"
+  )
   get_n <- function(f, t) {
     row <- tr %>% dplyr::filter(from == f, to == t)
     if (nrow(row) == 0) {
@@ -427,10 +470,10 @@ cat("\n## 6) compute_ar_metrics — known sequence\n")
     }
     as.integer(row$n)
   }
-  expect_equal(get_n(1, 1), 2L, "transition (1→1) count = 2")
-  expect_equal(get_n(1, 0), 2L, "transition (1→0) count = 2")
-  expect_equal(get_n(0, 0), 1L, "transition (0→0) count = 1")
-  expect_equal(get_n(0, 1), 1L, "transition (0→1) count = 1")
+  expect_equal(get_n(1, 1), 2L, info = "transition (1→1) count = 2")
+  expect_equal(get_n(1, 0), 2L, info = "transition (1→0) count = 2")
+  expect_equal(get_n(0, 0), 1L, info = "transition (0→0) count = 1")
+  expect_equal(get_n(0, 1), 1L, info = "transition (0→1) count = 1")
 }
 
 # --------------------------------------------------------------------------
@@ -473,7 +516,7 @@ cat("\n## 7) reconstruct_lag_series — 2-location single-ADM1 frame\n")
     dplyr::pull(o_adm1)
   expect_true(
     all(o_adm1_m2 == 1L),
-    "o_adm1 at month2 = 1 for both locs (ADM1 active in m1)"
+    info = "o_adm1 at month2 = 1 for both locs (ADM1 active in m1)"
   )
 
   # At month3: o_adm1 should be 0 (nothing active in m2)
@@ -482,7 +525,7 @@ cat("\n## 7) reconstruct_lag_series — 2-location single-ADM1 frame\n")
     dplyr::pull(o_adm1)
   expect_true(
     all(o_adm1_m3 == 0L),
-    "o_adm1 at month3 = 0 (nothing active in m2)"
+    info = "o_adm1 at month3 = 0 (nothing active in m2)"
   )
 }
 
@@ -547,13 +590,17 @@ cat("\n## 8) compute_contagion_conditionals — forced patterns\n")
   # but the key test is that the metric is computable and o_adm1 lags are non-trivial.
   # The main check is that P(Y|lag=1) is not NA and >= P(Y|lag=0) when outbreaks cluster.
   # (In this fixture all Y=0 at months 2+3, so both are 0 — verify not NA)
-  expect_true(!is.null(cond8$adm1_cond), "adm1_cond is non-null")
+  expect_true(!is.null(cond8$adm1_cond), info = "adm1_cond is non-null")
   expect_true(
     !is.na(cond8$adm1_cond$lag_active) ||
-      is.na(cond8$adm1_cond$lag_active), # NA is OK if no lag-1 observations remain after dropping first month
-    "adm1_cond$lag_active is computed (may be NA if no lag-1 obs)"
+      is.na(cond8$adm1_cond$lag_active),
+    # NA is OK if no lag-1 observations remain after dropping first month
+    info = "adm1_cond$lag_active is computed (may be NA if no lag-1 obs)"
   )
-  expect_true(!is.null(cond8$unconditional), "unconditional P(Y) is computed")
+  expect_true(
+    !is.null(cond8$unconditional),
+    info = "unconditional P(Y) is computed"
+  )
 }
 
 # --------------------------------------------------------------------------
@@ -580,17 +627,17 @@ cat("\n## 9) scope.countries filter logic — unit test\n")
   expect_equal(
     nrow(filtered),
     3L,
-    "scope.countries filter keeps AAA (2 locs) + CCC (1 loc) = 3"
+    info = "scope.countries filter keeps AAA (2 locs) + CCC (1 loc) = 3"
   )
   expect_true(
     all(
       stringr::str_extract(filtered$adm1_unit, "^[A-Z]{3}") %in% iso3_req
     ),
-    "only AAA and CCC rows remain after filter"
+    info = "only AAA and CCC rows remain after filter"
   )
   expect_true(
     !"BBB" %in% (stringr::str_extract(filtered$adm1_unit, "^[A-Z]{3}")),
-    "BBB is excluded"
+    info = "BBB is excluded"
   )
 }
 
@@ -672,13 +719,22 @@ cat("\n## 10) fig_pit_calibration — smoke\n")
 {
   m <- make_synthetic_metrics()
   g <- fig_pit_calibration(m$pit)
-  expect_true(inherits(g, "gg"), "fig_pit_calibration returns a gg object")
+  expect_true(
+    inherits(g, "gg"),
+    info = "fig_pit_calibration returns a gg object"
+  )
 
   # Empty / NULL inputs return placeholder gg
   g_null <- fig_pit_calibration(NULL)
   g_empty <- fig_pit_calibration(tibble::tibble())
-  expect_true(inherits(g_null, "gg"), "fig_pit_calibration(NULL) returns gg")
-  expect_true(inherits(g_empty, "gg"), "fig_pit_calibration(empty) returns gg")
+  expect_true(
+    inherits(g_null, "gg"),
+    info = "fig_pit_calibration(NULL) returns gg"
+  )
+  expect_true(
+    inherits(g_empty, "gg"),
+    info = "fig_pit_calibration(empty) returns gg"
+  )
 }
 
 # --------------------------------------------------------------------------
@@ -688,14 +744,20 @@ cat("\n## 11) fig_seasonal_frequency — smoke\n")
 {
   m <- make_synthetic_metrics()
   g <- fig_seasonal_frequency(m$monthly_freq)
-  expect_true(inherits(g, "gg"), "fig_seasonal_frequency returns a gg object")
+  expect_true(
+    inherits(g, "gg"),
+    info = "fig_seasonal_frequency returns a gg object"
+  )
 
   g_null <- fig_seasonal_frequency(NULL)
   g_empty <- fig_seasonal_frequency(tibble::tibble())
-  expect_true(inherits(g_null, "gg"), "fig_seasonal_frequency(NULL) returns gg")
+  expect_true(
+    inherits(g_null, "gg"),
+    info = "fig_seasonal_frequency(NULL) returns gg"
+  )
   expect_true(
     inherits(g_empty, "gg"),
-    "fig_seasonal_frequency(empty) returns gg"
+    info = "fig_seasonal_frequency(empty) returns gg"
   )
 }
 
@@ -706,10 +768,10 @@ cat("\n## 12) fig_crps_annual — smoke\n")
 {
   m <- make_synthetic_metrics()
   g <- fig_crps_annual(m$crps)
-  expect_true(inherits(g, "gg"), "fig_crps_annual returns a gg object")
+  expect_true(inherits(g, "gg"), info = "fig_crps_annual returns a gg object")
 
   g_null <- fig_crps_annual(NULL)
-  expect_true(inherits(g_null, "gg"), "fig_crps_annual(NULL) returns gg")
+  expect_true(inherits(g_null, "gg"), info = "fig_crps_annual(NULL) returns gg")
 }
 
 # --------------------------------------------------------------------------
@@ -719,10 +781,16 @@ cat("\n## 13) fig_ar_run_lengths — smoke\n")
 {
   m <- make_synthetic_metrics()
   g <- fig_ar_run_lengths(m$ar_metrics)
-  expect_true(inherits(g, "gg"), "fig_ar_run_lengths returns a gg object")
+  expect_true(
+    inherits(g, "gg"),
+    info = "fig_ar_run_lengths returns a gg object"
+  )
 
   g_null <- fig_ar_run_lengths(NULL)
-  expect_true(inherits(g_null, "gg"), "fig_ar_run_lengths(NULL) returns gg")
+  expect_true(
+    inherits(g_null, "gg"),
+    info = "fig_ar_run_lengths(NULL) returns gg"
+  )
 
   # Empty table inputs
   empty_ar <- list(
@@ -733,7 +801,7 @@ cat("\n## 13) fig_ar_run_lengths — smoke\n")
   g_empty <- fig_ar_run_lengths(empty_ar)
   expect_true(
     inherits(g_empty, "gg"),
-    "fig_ar_run_lengths(empty tables) returns gg"
+    info = "fig_ar_run_lengths(empty tables) returns gg"
   )
 }
 
@@ -746,13 +814,13 @@ cat("\n## 14) fig_contagion_conditionals — smoke\n")
   g <- fig_contagion_conditionals(m$contagion)
   expect_true(
     inherits(g, "gg"),
-    "fig_contagion_conditionals returns a gg object"
+    info = "fig_contagion_conditionals returns a gg object"
   )
 
   g_null <- fig_contagion_conditionals(NULL)
   expect_true(
     inherits(g_null, "gg"),
-    "fig_contagion_conditionals(NULL) returns gg"
+    info = "fig_contagion_conditionals(NULL) returns gg"
   )
 
   # Contagion with no usable cond entries (all NULL lag_active)
@@ -765,7 +833,7 @@ cat("\n## 14) fig_contagion_conditionals — smoke\n")
   g_empty <- fig_contagion_conditionals(cong_empty)
   expect_true(
     inherits(g_empty, "gg"),
-    "fig_contagion_conditionals(no entries) returns gg"
+    info = "fig_contagion_conditionals(no entries) returns gg"
   )
 }
 
@@ -790,21 +858,21 @@ cat("\n## 15) make_sim_figures — writes 6 PNG files\n")
   for (f in expected_files) {
     expect_true(
       file.exists(file.path(tmp_fig, f)),
-      sprintf("make_sim_figures writes %s", f)
+      info = sprintf("make_sim_figures writes %s", f)
     )
   }
 
   expect_true(
     is.list(figs) && length(figs) == 6L,
-    "make_sim_figures returns list of 6 gg objects"
+    info = "make_sim_figures returns list of 6 gg objects"
   )
   expect_true(
     !file.exists(file.path(tmp_fig, "conditional_size.png")),
-    "make_sim_figures no longer writes conditional_size.png"
+    info = "make_sim_figures no longer writes conditional_size.png"
   )
   expect_true(
     all(sapply(figs, inherits, "gg")),
-    "all returned objects are gg instances"
+    info = "all returned objects are gg instances"
   )
 }
 
@@ -844,7 +912,7 @@ cat("\n## 16) reconstruct_lag_series — active_col replays persistent state\n")
     dplyr::pull(o_adm1)
   expect_true(
     all(o_adm1_m3_legacy == 0L),
-    "legacy (active_col=NULL) o_adm1 at month3 = 0 (Y pulse already decayed)"
+    info = "legacy (active_col=NULL) o_adm1 at month3 = 0 (Y pulse already decayed)"
   )
 
   # active_col = "active": o_adm1 at month3 must be 1, because AAAW_1_1 is
@@ -861,13 +929,13 @@ cat("\n## 16) reconstruct_lag_series — active_col replays persistent state\n")
     dplyr::pull(o_adm1)
   expect_true(
     all(o_adm1_m3_active == 1L),
-    "active_col='active' o_adm1 at month3 = 1 (persistent state still on in month2)"
+    info = "active_col='active' o_adm1 at month3 = 1 (persistent state still on in month2)"
   )
 
   # Y itself (onset) must be identical and untouched by active_col.
   expect_true(
     identical(lag_legacy$Y, lag_active$Y),
-    "Y (onset) column unchanged by active_col"
+    info = "Y (onset) column unchanged by active_col"
   )
 
   # Unknown active_col falls back to legacy behaviour (with a message).
@@ -881,7 +949,7 @@ cat("\n## 16) reconstruct_lag_series — active_col replays persistent state\n")
   )
   expect_true(
     identical(lag_fallback$o_adm1, lag_legacy$o_adm1),
-    "unknown active_col falls back to legacy Y-fed reconstruction"
+    info = "unknown active_col falls back to legacy Y-fed reconstruction"
   )
 }
 
@@ -916,18 +984,18 @@ cat("\n## 17) compute_contagion_conditionals — active_col threaded through\n")
   )
   expect_true(
     !is.null(cond_active$adm1_cond),
-    "adm1_cond computed with active_col supplied"
+    info = "adm1_cond computed with active_col supplied"
   )
   expect_true(
     !is.null(cond_active$unconditional),
-    "unconditional P(Y) computed with active_col supplied"
+    info = "unconditional P(Y) computed with active_col supplied"
   )
 
   # Sanity: passing active_col=NULL still works (back-compat default).
   cond_legacy <- compute_contagion_conditionals(sim17, frame17, max_reps = 1L)
   expect_true(
     !is.null(cond_legacy$adm1_cond),
-    "adm1_cond still computed with default active_col=NULL"
+    info = "adm1_cond still computed with default active_col=NULL"
   )
 }
 
@@ -942,25 +1010,25 @@ cat("\n## 18) .km_estimate — known Kaplan-Meier sample\n")
   expect_equal(
     km1$median,
     2,
-    "km_estimate: median readoff on a simple 4-event sample"
+    info = "km_estimate: median readoff on a simple 4-event sample"
   )
   expect_true(
     abs(km1$curve$surv[km1$curve$time == 4] - 0) < 1e-8,
-    "km_estimate: survival hits 0 at the last event with no censoring"
+    info = "km_estimate: survival hits 0 at the last event with no censoring"
   )
 
   # All censored -> no event times -> curve empty, median/p90 NA.
   km2 <- .km_estimate(time = c(1, 2, 3), event = c(0, 0, 0))
   expect_true(
     is.na(km2$median) && is.na(km2$p90),
-    "km_estimate: all-censored sample -> NA median/p90"
+    info = "km_estimate: all-censored sample -> NA median/p90"
   )
 
   # Empty input.
   km3 <- .km_estimate(time = numeric(0), event = integer(0))
   expect_true(
     is.na(km3$median) && nrow(km3$curve) == 0L,
-    "km_estimate: empty input handled without error"
+    info = "km_estimate: empty input handled without error"
   )
 }
 
@@ -978,7 +1046,7 @@ cat("\n## 19) compute_duration_dist — legacy vs duration-aware event tables\n"
   )
   expect_true(
     is.null(compute_duration_dist(et_legacy)),
-    "compute_duration_dist returns NULL for a legacy (no-duration) event table"
+    info = "compute_duration_dist returns NULL for a legacy (no-duration) event table"
   )
 
   # Duration-aware event table -> sim side computed; obs side NULL without a panel.
@@ -996,25 +1064,25 @@ cat("\n## 19) compute_duration_dist — legacy vs duration-aware event tables\n"
   )
   expect_true(
     !is.null(dd$sim),
-    "compute_duration_dist: sim side computed for duration-aware event table"
+    info = "compute_duration_dist: sim side computed for duration-aware event table"
   )
   expect_equal(
     dd$sim$n_episodes,
     6L,
-    "compute_duration_dist: sim n_episodes matches event table rows"
+    info = "compute_duration_dist: sim n_episodes matches event table rows"
   )
   expect_equal(
     dd$sim$n_censored,
     1L,
-    "compute_duration_dist: sim n_censored counts the one censored episode"
+    info = "compute_duration_dist: sim n_censored counts the one censored episode"
   )
   expect_true(
     is.null(dd$obs),
-    "compute_duration_dist: obs side NULL when no obs_dur_panel supplied"
+    info = "compute_duration_dist: obs side NULL when no obs_dur_panel supplied"
   )
   expect_true(
     is.null(dd$sim$by_group),
-    "compute_duration_dist: by_group NULL when enso_grouping_path doesn't exist"
+    info = "compute_duration_dist: by_group NULL when enso_grouping_path doesn't exist"
   )
 
   # With an obs_dur_panel supplied.
@@ -1033,12 +1101,12 @@ cat("\n## 19) compute_duration_dist — legacy vs duration-aware event tables\n"
   )
   expect_true(
     !is.null(dd2$obs),
-    "compute_duration_dist: obs side computed when obs_dur_panel supplied"
+    info = "compute_duration_dist: obs side computed when obs_dur_panel supplied"
   )
   expect_equal(
     dd2$obs$n_episodes,
     2L,
-    "compute_duration_dist: obs side collapses to one row per distinct episode_id"
+    info = "compute_duration_dist: obs side collapses to one row per distinct episode_id"
   )
 }
 
@@ -1061,7 +1129,7 @@ cat("\n## 20) compute_active_fraction — sim/obs duty-cycle fractions\n")
   )
   expect_true(
     is.null(compute_active_fraction(sim20_legacy, frame20)),
-    "compute_active_fraction returns NULL when `active` column is absent"
+    info = "compute_active_fraction returns NULL when `active` column is absent"
   )
 
   # AAAW_1_1 active in 2/4 months; AAAW_1_2 active in 0/4 months.
@@ -1083,16 +1151,16 @@ cat("\n## 20) compute_active_fraction — sim/obs duty-cycle fractions\n")
   expect_equal(
     frac_111,
     0.5,
-    "compute_active_fraction: AAAW_1_1 active 2/4 months = 0.5"
+    info = "compute_active_fraction: AAAW_1_1 active 2/4 months = 0.5"
   )
   expect_equal(
     frac_112,
     0.0,
-    "compute_active_fraction: AAAW_1_2 active 0/4 months = 0.0"
+    info = "compute_active_fraction: AAAW_1_2 active 0/4 months = 0.0"
   )
   expect_true(
     !"frac_active_obs" %in% names(af$by_gid),
-    "compute_active_fraction: no obs column when obs_dur_panel not supplied"
+    info = "compute_active_fraction: no obs column when obs_dur_panel not supplied"
   )
 
   # With an obs_dur_panel + mask supplied.
@@ -1119,12 +1187,12 @@ cat("\n## 20) compute_active_fraction — sim/obs duty-cycle fractions\n")
   expect_equal(
     obs_frac_111,
     0.5,
-    "compute_active_fraction: observed AAAW_1_1 active 2/4 months = 0.5"
+    info = "compute_active_fraction: observed AAAW_1_1 active 2/4 months = 0.5"
   )
   expect_equal(
     obs_frac_112,
     0.0,
-    "compute_active_fraction: observed AAAW_1_2 active 0/4 months = 0.0 (via full_join + coalesce)"
+    info = "compute_active_fraction: observed AAAW_1_2 active 0/4 months = 0.0 (via full_join + coalesce)"
   )
 }
 
@@ -1145,7 +1213,7 @@ cat(
   )
   expect_true(
     is.null(compute_sim_kendall_tau(et_legacy21)),
-    "compute_sim_kendall_tau returns NULL for an event table with no episode_cases (no mon track)"
+    info = "compute_sim_kendall_tau returns NULL for an event table with no episode_cases (no mon track)"
   )
 
   # Fixture built the way run_validation() builds it: a monthly_summary with
@@ -1182,29 +1250,29 @@ cat(
   expect_equal(
     et21$episode_cases,
     c(10, 20, 30, 40, 50, 1000),
-    "compute_sim_kendall_tau fixture: episode_cases = sum of cases_month per episode"
+    info = "compute_sim_kendall_tau fixture: episode_cases = sum of cases_month per episode"
   )
   tau21 <- compute_sim_kendall_tau(et21, min_n = 3L)
   expect_true(
     !is.null(tau21),
-    "compute_sim_kendall_tau computes a result with enough uncensored episodes"
+    info = "compute_sim_kendall_tau computes a result with enough uncensored episodes"
   )
   expect_equal(
     tau21$overall$n_episodes,
     5L,
-    "compute_sim_kendall_tau drops the censored episode before pooling"
+    info = "compute_sim_kendall_tau drops the censored episode before pooling"
   )
   expect_equal(
     tau21$overall$mean,
     1,
-    "compute_sim_kendall_tau: perfectly monotonic uncensored pairs -> tau = 1"
+    info = "compute_sim_kendall_tau: perfectly monotonic uncensored pairs -> tau = 1"
   )
 
   # Too few uncensored episodes -> NULL (below min_n).
   et21_small <- et21[1:2, ]
   expect_true(
     is.null(compute_sim_kendall_tau(et21_small, min_n = 5L)),
-    "compute_sim_kendall_tau returns NULL below min_n uncensored episodes"
+    info = "compute_sim_kendall_tau returns NULL below min_n uncensored episodes"
   )
 }
 
@@ -1252,11 +1320,11 @@ cat("\n## 22) write_validation_summary — Phase 7 report sections\n")
 
   expect_true(
     grepl("Duration distribution", report_txt),
-    "validation report includes the Duration distribution section"
+    info = "validation report includes the Duration distribution section"
   )
   expect_true(
     grepl("Fraction of active months", report_txt),
-    "validation report includes the Fraction of active months section"
+    info = "validation report includes the Fraction of active months section"
   )
   expect_true(
     grepl(
@@ -1264,11 +1332,11 @@ cat("\n## 22) write_validation_summary — Phase 7 report sections\n")
       report_txt,
       fixed = TRUE
     ),
-    "validation report includes the Kendall's tau section"
+    info = "validation report includes the Kendall's tau section"
   )
   expect_true(
     grepl("Observed \\(Phase 5 size fit, PIT-residual", report_txt),
-    "validation report includes the observed Phase-5 tau line when obs_kendall_tau is supplied"
+    info = "validation report includes the observed Phase-5 tau line when obs_kendall_tau is supplied"
   )
 }
 
@@ -1334,7 +1402,7 @@ cat("\n## 23) compute_crps_total_cases — exact_gid vs region_key basis\n")
   expect_equal(
     event23$episode_cases,
     c(800, 1200, 250, 350),
-    "compute_crps_total_cases fixture: episode_cases from cases_month sums"
+    info = "compute_crps_total_cases fixture: episode_cases from cases_month sums"
   )
 
   res_exact <- compute_crps_total_cases(
@@ -1362,28 +1430,28 @@ cat("\n## 23) compute_crps_total_cases — exact_gid vs region_key basis\n")
   # exact_gid: coarse NGA report is dropped (gid not in frame) — NGA absent.
   expect_true(
     !("NGA" %in% ct_e$geography),
-    "exact_gid: coarse ADM1 NGA report dropped (gid not a frame gid)"
+    info = "exact_gid: coarse ADM1 NGA report dropped (gid not a frame gid)"
   )
   # region_key: NGA recovered, with the full coarse case mass (1000).
   expect_true(
     "NGA" %in% ct_r$geography,
-    "region_key: coarse ADM1 NGA report recovered via region mapping"
+    info = "region_key: coarse ADM1 NGA report recovered via region mapping"
   )
   expect_equal(
     ct_r$total_obs[ct_r$geography == "NGA"],
     1000,
-    "region_key: NGA observed total = recovered coarse mass (1000)"
+    info = "region_key: NGA observed total = recovered coarse mass (1000)"
   )
   # MWI (ADM2 on a frame gid) is retained identically by both bases.
   expect_equal(
     ct_e$total_obs[ct_e$geography == "MWI"],
     300,
-    "exact_gid: MWI (frame-gid ADM2 report) retained = 300"
+    info = "exact_gid: MWI (frame-gid ADM2 report) retained = 300"
   )
   expect_equal(
     ct_r$total_obs[ct_r$geography == "MWI"],
     300,
-    "region_key: MWI retained unchanged = 300"
+    info = "region_key: MWI retained unchanged = 300"
   )
 
   # region_key mask branch: a (region_key, month) coverage mask must keep the
@@ -1403,7 +1471,7 @@ cat("\n## 23) compute_crps_total_cases — exact_gid vs region_key basis\n")
   )
   expect_true(
     "NGA" %in% res_region_m$country$geography,
-    "region_key + mask: coarse NGA report survives (region_key, month) coverage"
+    info = "region_key + mask: coarse NGA report survives (region_key, month) coverage"
   )
 
   # SIM-SIDE cross-level reconciliation: the REAL failure mode. build_coverage_mask()
@@ -1427,14 +1495,14 @@ cat("\n## 23) compute_crps_total_cases — exact_gid vs region_key basis\n")
   )
   expect_true(
     "NGA" %in% res_region_c$country$geography,
-    "region_key + coarse-gid mask: fine sim children survive via (region_key, month) sim join"
+    info = "region_key + coarse-gid mask: fine sim children survive via (region_key, month) sim join"
   )
   expect_true(
     res_region_c$country$total_sim_mean[
       res_region_c$country$geography == "NGA"
     ] >
       0,
-    "region_key + coarse-gid mask: NGA ensemble total is non-zero (children not masked out)"
+    info = "region_key + coarse-gid mask: NGA ensemble total is non-zero (children not masked out)"
   )
 }
 
@@ -1487,46 +1555,46 @@ cat("\n## 24) compute_episode_case_totals — episode sums of cases_month\n")
   expect_equal(
     nrow(tot24),
     3L,
-    "compute_episode_case_totals: 3 episodes (warm-start run and inactive rep excluded)"
+    info = "compute_episode_case_totals: 3 episodes (warm-start run and inactive rep excluded)"
   )
   expect_true(
     is.character(tot24$start_month),
-    "compute_episode_case_totals: start_month is character"
+    info = "compute_episode_case_totals: start_month is character"
   )
   expect_equal(
     tot24$start_month,
     c("2018-04-01", "2018-06-01", "2018-01-01"),
-    "compute_episode_case_totals: start_month = first active month of each episode"
+    info = "compute_episode_case_totals: start_month = first active month of each episode"
   )
   expect_equal(
     tot24$episode_cases,
     c(10, 24, 3),
-    "compute_episode_case_totals: back-to-back episodes split; NA month skipped; censored episode summed in-horizon"
+    info = "compute_episode_case_totals: back-to-back episodes split; NA month skipped; censored episode summed in-horizon"
   )
   expect_equal(
     tot24$n_months_cases,
     c(1L, 3L, 1L),
-    "compute_episode_case_totals: n_months_cases counts non-NA cases_month months"
+    info = "compute_episode_case_totals: n_months_cases counts non-NA cases_month months"
   )
   expect_true(
     !any(
       tot24$start_month %in% c("2018-01-01", "2018-02-01") & tot24$gid == "A_1"
     ),
-    "compute_episode_case_totals: warm-start active run (no onset) contributes no episode"
+    info = "compute_episode_case_totals: warm-start active run (no onset) contributes no episode"
   )
 
   # Missing columns (no-duration / no-monthly runs) -> NULL.
   expect_true(
     is.null(compute_episode_case_totals(dplyr::select(ms24, -cases_month))),
-    "compute_episode_case_totals: NULL without cases_month"
+    info = "compute_episode_case_totals: NULL without cases_month"
   )
   expect_true(
     is.null(compute_episode_case_totals(dplyr::select(ms24, -active))),
-    "compute_episode_case_totals: NULL without active"
+    info = "compute_episode_case_totals: NULL without active"
   )
   expect_true(
     is.null(compute_episode_case_totals(NULL)),
-    "compute_episode_case_totals: NULL on NULL input"
+    info = "compute_episode_case_totals: NULL on NULL input"
   )
 
   # attach: one event per onset + one event with no matching episode (unmatched).
@@ -1548,21 +1616,21 @@ cat("\n## 24) compute_episode_case_totals — episode sums of cases_month\n")
   expect_equal(
     nrow(et24j),
     4L,
-    "attach_episode_case_totals: event rows preserved (left join)"
+    info = "attach_episode_case_totals: event rows preserved (left join)"
   )
   expect_equal(
     et24j$episode_cases,
     c(10, 24, 3, NA),
-    "attach_episode_case_totals: totals keyed on (replicate_id, gid, start_month)"
+    info = "attach_episode_case_totals: totals keyed on (replicate_id, gid, start_month)"
   )
   expect_equal(
     attr(et24j, "n_unmatched"),
     1L,
-    "attach_episode_case_totals: unmatched event counted"
+    info = "attach_episode_case_totals: unmatched event counted"
   )
   expect_true(
     !is.null(w24) && grepl("1 of 4", w24),
-    "attach_episode_case_totals: unmatched events reported in a warning"
+    info = "attach_episode_case_totals: unmatched events reported in a warning"
   )
 
   # Date-typed start_month on the event table joins identically (type coercion).
@@ -1571,14 +1639,12 @@ cat("\n## 24) compute_episode_case_totals — episode sums of cases_month\n")
   expect_equal(
     et24dj$episode_cases,
     c(10, 24, 3),
-    "attach_episode_case_totals: Date start_month coerced to the same key"
+    info = "attach_episode_case_totals: Date start_month coerced to the same key"
   )
 }
 
 # --------------------------------------------------------------------------
 # Summary
 # --------------------------------------------------------------------------
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(save = "no", status = 1L)
-}
+
+test_done()

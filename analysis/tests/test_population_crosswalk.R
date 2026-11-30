@@ -21,8 +21,6 @@ sf::sf_use_s2(FALSE)
 
 source("analysis/utils/population_core.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 near <- function(a, b, tol = 1e-8) {
   isTRUE(length(a) == length(b)) && all(is.finite(a)) && all(abs(a - b) <= tol)
@@ -162,53 +160,59 @@ B <- run_task("BBB")
 
 # --- 1. one raster load per task --------------------------------------------
 cat("\n[1] a task extracts every geometry role in a single call\n")
-expect(N_CALLS$n == 2L, "exactly one extract_fn call per (country, year) task")
-expect(
+expect_true(
+  N_CALLS$n == 2L,
+  info = "exactly one extract_fn call per (country, year) task"
+)
+expect_true(
   setequal(unique(A$crosswalk$gadm_level), c("ADM1", "ADM2")),
-  "both GADM levels came out of that one call"
+  info = "both GADM levels came out of that one call"
 )
 
 # --- 2. LP membership is by positive-area overlap ----------------------------
 cat("\n[2] LP selection: positive-area overlap, not edge touching\n")
-expect(
+expect_true(
   setequal(
     A$lp_pop$lctn_pr,
     c("lp_single", "lp_comp7", "lp_sliver", "lp_cross")
   ),
-  "AAA's task sees all four LPs"
+  info = "AAA's task sees all four LPs"
 )
-expect(
+expect_true(
   setequal(B$lp_pop$lctn_pr, "lp_cross"),
-  "BBB's task sees only lp_cross — lp_comp7 merely abuts the border"
+  info = "BBB's task sees only lp_cross — lp_comp7 merely abuts the border"
 )
-expect(
+expect_true(
   isTRUE(A$lp_pop$cross_border[A$lp_pop$lctn_pr == "lp_cross"]) &&
     isTRUE(B$lp_pop$cross_border[B$lp_pop$lctn_pr == "lp_cross"]),
-  "lp_cross is flagged cross_border in BOTH tasks"
+  info = "lp_cross is flagged cross_border in BOTH tasks"
 )
-expect(
+expect_true(
   !any(A$lp_pop$cross_border[A$lp_pop$lctn_pr != "lp_cross"]),
-  "no single-country LP is flagged cross_border"
+  info = "no single-country LP is flagged cross_border"
 )
 
 # --- 3. gid populations Q_g --------------------------------------------------
 cat("\n[3] Q_g and the ADM2-tiles-ADM1 identity\n")
 qA <- A$gid_pop
-expect(near(qA$Q[qA$gid == "AAA.1_1"], 10000), "Q(ADM1 cell) == area x density")
-expect(
+expect_true(
+  near(qA$Q[qA$gid == "AAA.1_1"], 10000),
+  info = "Q(ADM1 cell) == area x density"
+)
+expect_true(
   near(
     sum(qA$Q[qA$gadm_level == "ADM2" & grepl("^AAA\\.1\\.", qA$gid)]),
     qA$Q[qA$gid == "AAA.1_1"]
   ),
-  "sum of ADM2 children == parent ADM1"
+  info = "sum of ADM2 children == parent ADM1"
 )
-expect(
+expect_true(
   near(sum(qA$Q[qA$gadm_level == "ADM1"]), 8 * 10000),
-  "ADM1 units tile the country"
+  info = "ADM1 units tile the country"
 )
-expect(
+expect_true(
   near(A$manifest$natl_ratio, 1),
-  "manifest natl_ratio == 1 against the WPP total"
+  info = "manifest natl_ratio == 1 against the WPP total"
 )
 
 # --- 4. w sums to 1; c <= 1 --------------------------------------------------
@@ -218,17 +222,17 @@ xwA <- derive_crosswalk_shares(A$crosswalk, A$gid_pop)
 wsum <- xwA %>%
   group_by(lctn_pr, gadm_level) %>%
   summarise(s = sum(w), .groups = "drop")
-expect(
+expect_true(
   near(wsum$s, rep(1, nrow(wsum)), tol = 1e-10),
-  sprintf("w sums to 1 for every (LP, level) — %d groups", nrow(wsum))
+  info = sprintf("w sums to 1 for every (LP, level) — %d groups", nrow(wsum))
 )
-expect(
+expect_true(
   all(xwA$c <= 1 + 1e-10),
-  "c[g<-l] <= 1 everywhere (an LP cannot hold more than the gid does)"
+  info = "c[g<-l] <= 1 everywhere (an LP cannot hold more than the gid does)"
 )
-expect(
+expect_true(
   near(xwA$c[xwA$lctn_pr == "lp_single" & xwA$gadm_level == "ADM1"], 1),
-  "an LP that IS a gid has c == 1"
+  info = "an LP that IS a gid has c == 1"
 )
 
 # --- 5. composites, with no string parsing -----------------------------------
@@ -236,47 +240,50 @@ cat("\n[5] composite detection is geometric\n")
 cov1 <- compute_gid_cover(A$crosswalk) %>% filter(gadm_level == "ADM1")
 g <- function(lp, col) cov1[[col]][cov1$lctn_pr == lp]
 
-expect(
+expect_true(
   g("lp_single", "n_gid") == 1L &&
     near(g("lp_single", "gid_cover"), 1) &&
     near(g("lp_single", "n_gid_eff"), 1) &&
     !g("lp_single", "is_composite"),
-  "singleton LP: n_gid 1, gid_cover 1, n_gid_eff 1, not composite"
+  info = "singleton LP: n_gid 1, gid_cover 1, n_gid_eff 1, not composite"
 )
-expect(
+expect_true(
   g("lp_comp7", "n_gid") == 7L &&
     near(g("lp_comp7", "gid_cover"), 1 / 7, tol = 1e-9) &&
     near(g("lp_comp7", "n_gid_eff"), 7, tol = 1e-7) &&
     g("lp_comp7", "is_composite"),
-  "7-way composite: gid_cover ~ 1/7, n_gid_eff ~ 7, flagged composite"
+  info = "7-way composite: gid_cover ~ 1/7, n_gid_eff ~ 7, flagged composite"
 )
 cov2 <- compute_gid_cover(A$crosswalk) %>% filter(gadm_level == "ADM2")
-expect(
+expect_true(
   near(cov2$gid_cover[cov2$lctn_pr == "lp_single"], 0.5) &&
     near(cov2$n_gid_eff[cov2$lctn_pr == "lp_single"], 2),
-  "the same LP is a 2-way composite at ADM2 — cover is level-relative"
+  info = "the same LP is a 2-way composite at ADM2 — cover is level-relative"
 )
-expect(
+expect_true(
   !any(compute_gid_cover(A$crosswalk, cover_threshold = 0.05)$is_composite) &&
     all(compute_gid_cover(A$crosswalk, cover_threshold = 0.99)$is_composite[
       compute_gid_cover(A$crosswalk)$n_gid > 1L
     ]),
-  "cover_threshold is live: 0.05 declares nothing composite, 0.99 declares every multi-gid LP composite"
+  info = "cover_threshold is live: 0.05 declares nothing composite, 0.99 declares every multi-gid LP composite"
 )
 
 # --- 6. slivers are dropped by mass and w is renormalised --------------------
 cat("\n[6] sliver handling\n")
 sl <- A$crosswalk %>% filter(lctn_pr == "lp_sliver", gadm_level == "ADM1")
-expect(
+expect_true(
   nrow(sl) == 1L && sl$gid == "AAA.1_1",
-  "the 1 m strip into cell 2 (H = 10 vs threshold 100.1) is dropped"
+  info = "the 1 m strip into cell 2 (H = 10 vs threshold 100.1) is dropped"
 )
-expect(
+expect_true(
   near(sl$w_dropped, 10 / 10010, tol = 1e-9),
-  "w_dropped records the discarded mass fraction (~1e-3)"
+  info = "w_dropped records the discarded mass fraction (~1e-3)"
 )
 sl_w <- xwA %>% filter(lctn_pr == "lp_sliver", gadm_level == "ADM1")
-expect(near(sum(sl_w$w), 1), "w is renormalised over the surviving pieces")
+expect_true(
+  near(sum(sl_w$w), 1),
+  info = "w is renormalised over the surviving pieces"
+)
 
 A_nofilter <- run_population_task(
   "AAA",
@@ -292,11 +299,11 @@ A_nofilter <- run_population_task(
 sl_all <- A_nofilter$crosswalk %>%
   filter(lctn_pr == "lp_sliver", gadm_level == "ADM1") %>%
   arrange(gid)
-expect(
+expect_true(
   nrow(sl_all) == 2L &&
     near(sl_all$H, c(10000, 10)) &&
     all(sl_all$w_dropped == 0),
-  "with the threshold off the strip survives — the filter is what dropped it"
+  info = "with the threshold off the strip survives — the filter is what dropped it"
 )
 
 # --- 7. reconciliation against the INDEPENDENT whole-LP extraction -----------
@@ -306,22 +313,22 @@ r <- function(lp, lvl, col) {
   rec[[col]][rec$lctn_pr == lp & rec$gadm_level == lvl]
 }
 
-expect(
+expect_true(
   near(r("lp_single", "ADM1", "P_l"), r("lp_single", "ADM1", "P_direct")),
-  "clean LP: sum_g H == P_direct exactly"
+  info = "clean LP: sum_g H == P_direct exactly"
 )
-expect(
+expect_true(
   near(r("lp_comp7", "ADM1", "P_l"), 7 * 10000) &&
     near(r("lp_comp7", "ADM1", "P_direct"), 7 * 10000),
-  "composite LP: both routes give 70000"
+  info = "composite LP: both routes give 70000"
 )
-expect(
+expect_true(
   near(r("lp_sliver", "ADM1", "rel_diff"), 10 / 10010, tol = 1e-9) &&
     r("lp_sliver", "ADM1", "ok"),
-  "sliver LP misses by exactly the dropped mass, still inside 1% tol"
+  info = "sliver LP misses by exactly the dropped mass, still inside 1% tol"
 )
-expect(all(rec$ok), "every LP in the AAA task reconciles within 1%")
-expect(
+expect_true(all(rec$ok), info = "every LP in the AAA task reconciles within 1%")
+expect_true(
   all(near(
     (A$crosswalk %>%
       filter(gadm_level == "ADM1") %>%
@@ -333,7 +340,7 @@ expect(
       summarise(s = sum(H), .groups = "drop"))$s,
     tol = 1e-6
   )),
-  "ADM1 and ADM2 routes give the same P_l (levels tile independently)"
+  info = "ADM1 and ADM2 routes give the same P_l (levels tile independently)"
 )
 
 # --- 8. a cross-border LP is only whole once the tasks are bound -------------
@@ -346,35 +353,35 @@ xc <- derive_crosswalk_shares(xw_bound, gid_bound) %>%
   filter(lctn_pr == "lp_cross", gadm_level == "ADM1") %>%
   arrange(gid)
 
-expect(
+expect_true(
   nrow(xc) == 2L && identical(xc$gid, c("AAA.8_1", "BBB.1_1")),
-  "pieces from both countries are present after binding"
+  info = "pieces from both countries are present after binding"
 )
-expect(
+expect_true(
   near(xc$H, c(5000, 10000)),
-  "each piece carries its OWN country's density (0.5 km2 x 10000 / x 20000)"
+  info = "each piece carries its OWN country's density (0.5 km2 x 10000 / x 20000)"
 )
-expect(
+expect_true(
   near(unique(xc$P_l), 15000),
-  "P_l = 15000 only once both tasks are bound"
+  info = "P_l = 15000 only once both tasks are bound"
 )
-expect(
+expect_true(
   near(xc$w, c(1 / 3, 2 / 3), tol = 1e-9) && near(sum(xc$w), 1),
-  "w is taken over the bound total, not per task"
+  info = "w is taken over the bound total, not per task"
 )
-expect(
+expect_true(
   near(xc$c, c(0.5, 0.5)),
-  "c = 0.5 in each gid — the LP covers half of each"
+  info = "c = 0.5 in each gid — the LP covers half of each"
 )
-expect(
+expect_true(
   near(unique(xc$gid_cover), 2 / 3, tol = 1e-9) &&
     near(unique(xc$n_gid_eff), 1.8, tol = 1e-9) &&
     all(xc$is_composite),
-  "gid_cover 2/3, n_gid_eff 1.8, composite"
+  info = "gid_cover 2/3, n_gid_eff 1.8, composite"
 )
 
 rec_b <- reconcile_crosswalk(xw_bound, lp_bound, tol = 0.01)
-expect(
+expect_true(
   near(
     rec_b$P_direct[
       rec_b$lctn_pr == "lp_cross" &
@@ -382,18 +389,18 @@ expect(
     ],
     15000
   ),
-  "P_direct sums the two country-clipped extractions to 15000"
+  info = "P_direct sums the two country-clipped extractions to 15000"
 )
-expect(
+expect_true(
   rec_b$ok[rec_b$lctn_pr == "lp_cross" & rec_b$gadm_level == "ADM1"],
-  "the cross-border LP reconciles once bound"
+  info = "the cross-border LP reconciles once bound"
 )
 
 # --- 9. failure modes are loud, not silent -----------------------------------
 cat("\n[9] silent-corruption guards fire\n")
 
 bad_len <- function(geom_sf, ...) rep(1, nrow(geom_sf) - 1L)
-expect(
+expect_true(
   inherits(
     try(
       run_population_task(
@@ -409,11 +416,11 @@ expect(
     ),
     "try-error"
   ),
-  "a length mismatch from extract_fn is an error, not a recycled vector"
+  info = "a length mismatch from extract_fn is an error, not a recycled vector"
 )
 
 all_na <- function(geom_sf, ...) rep(NA_real_, nrow(geom_sf))
-expect(
+expect_true(
   inherits(
     try(
       run_population_task(
@@ -429,18 +436,18 @@ expect(
     ),
     "try-error"
   ),
-  "an all-NA extraction (raster never loaded) is an error, not zeros"
+  info = "an all-NA extraction (raster never loaded) is an error, not zeros"
 )
 
-expect(
+expect_true(
   inherits(
     try(assert_boundary_cached("AAA", tempfile()), silent = TRUE),
     "try-error"
   ),
-  "a boundary-cache miss is an error — the UN adjustment cannot be skipped silently"
+  info = "a boundary-cache miss is an error — the UN adjustment cannot be skipped silently"
 )
 
-expect(
+expect_true(
   inherits(
     try(
       run_population_task(
@@ -456,7 +463,7 @@ expect(
     ),
     "try-error"
   ),
-  "a country with no GADM units is an error, not an empty crosswalk"
+  info = "a country with no GADM units is an error, not an empty crosswalk"
 )
 
 # --- 10. GEOMETRYCOLLECTION sanitising ---------------------------------------
@@ -467,22 +474,22 @@ mixed <- suppressWarnings(sf::st_intersection(
   touch
 ))
 san <- sanitize_polygons(mixed)
-expect(
+expect_true(
   all(san$empty),
-  "an edge-only intersection sanitises to empty (it would extract as NA)"
+  info = "an edge-only intersection sanitises to empty (it would extract as NA)"
 )
-expect(
+expect_true(
   !nrow(build_crosswalk_pieces(
     sf::st_sf(lctn_pr = "t", geometry = touch),
     gadm[gadm$gid == "AAA.8_1", ]
   )),
-  "build_crosswalk_pieces() emits no row for a zero-area overlap"
+  info = "build_crosswalk_pieces() emits no row for a zero-area overlap"
 )
 
 pure <- sanitize_polygons(sf::st_geometry(gadm[1:2, ]))
-expect(
+expect_true(
   all(pure$repair == "none") && !any(pure$empty),
-  "clean polygons are passed through untouched"
+  info = "clean polygons are passed through untouched"
 )
 
 # --- 11. duplicate/parent-inherited geometry detection ------------------------
@@ -522,43 +529,43 @@ d <- function(lp, lvl, col) {
   dup[[col]][dup$lctn_pr == lp & dup$gadm_level == lvl]
 }
 
-expect(
+expect_true(
   d("lp_a", "ADM1", "geom_dup_n") == 2L &&
     d("lp_b", "ADM1", "geom_dup_n") == 2L,
-  "lp_a and lp_b are flagged as a 2-member cluster at ADM1"
+  info = "lp_a and lp_b are flagged as a 2-member cluster at ADM1"
 )
-expect(
+expect_true(
   identical(
     d("lp_a", "ADM1", "geom_dup_group"),
     d("lp_b", "ADM1", "geom_dup_group")
   ) &&
     !is.na(d("lp_a", "ADM1", "geom_dup_group")),
-  "they share the same non-NA geom_dup_group label"
+  info = "they share the same non-NA geom_dup_group label"
 )
-expect(
+expect_true(
   d("lp_a", "ADM1", "geom_dup_group") == "ADM1:lp_a",
-  "the group label picks the lexicographically lowest lctn_pr, per house convention"
+  info = "the group label picks the lexicographically lowest lctn_pr, per house convention"
 )
-expect(
+expect_true(
   d("lp_c", "ADM1", "geom_dup_n") == 1L &&
     is.na(d("lp_c", "ADM1", "geom_dup_group")),
-  "lp_c has the same P_l as lp_a/lp_b but a different gid split -> not flagged"
+  info = "lp_c has the same P_l as lp_a/lp_b but a different gid split -> not flagged"
 )
-expect(
+expect_true(
   d("lp_d", "ADM1", "geom_dup_n") == 1L &&
     is.na(d("lp_d", "ADM1", "geom_dup_group")),
-  "a genuinely unique LP is not flagged"
+  info = "a genuinely unique LP is not flagged"
 )
-expect(
+expect_true(
   d("lp_a", "ADM2", "geom_dup_n") == 1L &&
     is.na(d("lp_a", "ADM2", "geom_dup_group")),
-  "the same LP pair diverges at ADM2 and is correctly NOT flagged at that level"
+  info = "the same LP pair diverges at ADM2 and is correctly NOT flagged at that level"
 )
 
 empty_dup <- detect_geom_dup_lps(mk_xw_dup()[0, ])
-expect(
+expect_true(
   nrow(empty_dup) == 0L,
-  "an empty crosswalk returns an empty (not erroring) result"
+  info = "an empty crosswalk returns an empty (not erroring) result"
 )
 
 # --- 12. per-country runner == per-(country, year) tasks ---------------------
@@ -606,20 +613,20 @@ for (k in c("AAA", "BBB")) {
     quiet = TRUE
   )
   n_cold <- seen_roles$n
-  expect(
+  expect_true(
     identical(names(cold), as.character(YEARS)),
-    sprintf("%s: one result per year, named by year", k)
+    info = sprintf("%s: one result per year, named by year", k)
   )
-  expect(
+  expect_true(
     identical(
       lapply(cold, strip_rt),
       setNames(lapply(per_year, strip_rt), YEARS)
     ),
-    sprintf("%s: cold cache gives the per-year tables exactly", k)
+    info = sprintf("%s: cold cache gives the per-year tables exactly", k)
   )
-  expect(
+  expect_true(
     !any(vapply(cold, function(r) r$manifest$gid_pop_cached, logical(1))),
-    sprintf("%s: cold cache is recorded as such", k)
+    info = sprintf("%s: cold cache is recorded as such", k)
   )
 
   seen_roles$n <- integer(0)
@@ -636,17 +643,17 @@ for (k in c("AAA", "BBB")) {
     gid_pop_cache = lapply(cold, `[[`, "gid_pop")
   )
   n_gadm <- sum(gadm$gid_iso3 == k)
-  expect(
+  expect_true(
     identical(lapply(warm, strip_rt), lapply(cold, strip_rt)),
-    sprintf("%s: warm Q_g cache gives the same tables", k)
+    info = sprintf("%s: warm Q_g cache gives the same tables", k)
   )
-  expect(
+  expect_true(
     identical(seen_roles$n, n_cold - n_gadm),
-    sprintf("%s: warm cache extracts the LP roles only", k)
+    info = sprintf("%s: warm cache extracts the LP roles only", k)
   )
-  expect(
+  expect_true(
     all(vapply(warm, function(r) r$manifest$gid_pop_cached, logical(1))),
-    sprintf("%s: warm cache is recorded in the manifest", k)
+    info = sprintf("%s: warm cache is recorded in the manifest", k)
   )
 }
 
@@ -675,15 +682,15 @@ ser1 <- run_population_country_task(
   quiet = TRUE,
   workers = 1L
 )
-expect(
+expect_true(
   identical(names(par2), as.character(YEARS)) &&
     identical(lapply(par2, strip_rt), lapply(ser1, strip_rt)),
-  "workers = 2 gives the serial tables, named by year"
+  info = "workers = 2 gives the serial tables, named by year"
 )
-expect(
+expect_true(
   identical(future::plan("list")[[1]], future::plan("list")[[1]]) &&
     inherits(future::plan(), "sequential"),
-  "the future plan is restored after a parallel country task"
+  info = "the future plan is restored after a parallel country task"
 )
 
 seen_roles$n <- integer(0)
@@ -701,9 +708,9 @@ no_lp <- run_population_country_task(
   quiet = TRUE,
   gid_pop_cache = list(`2020` = cold[["2020"]]$gid_pop)
 )
-expect(
+expect_true(
   !length(seen_roles$n) && !nrow(no_lp[["2020"]]$lp_pop),
-  "no LP in the country and Q_g cached: no extraction call at all"
+  info = "no LP in the country and Q_g cached: no extraction call at all"
 )
 
 # An LP-only call that is all NA (only unpopulated pieces) is not a raster
@@ -738,12 +745,9 @@ redo <- run_population_country_task(
     )$gid_pop
   )
 )
-expect(
+expect_true(
   !isTRUE(redo[["2020"]]$manifest$gid_pop_cached),
-  "an all-NA LP-only extraction with Q_g cached falls back to the full call"
+  info = "an all-NA LP-only extraction with Q_g cached falls back to the full call"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

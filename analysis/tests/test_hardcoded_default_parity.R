@@ -15,8 +15,6 @@
 source("analysis/utils/base.R") # `%||%`
 source("analysis/utils/config.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat(
@@ -355,9 +353,9 @@ if (length(new_sites)) {
     sep = ""
   )
 }
-expect(
+expect_true(
   length(new_sites) == 0L,
-  "no %||% \"literal\" site in paths.R is missing from SITE_MAP"
+  info = "no %||% \"literal\" site in paths.R is missing from SITE_MAP"
 )
 
 # --- 2. no SITE_MAP entry is stale -------------------------------------------
@@ -373,9 +371,9 @@ if (length(stale_sites)) {
     sep = ""
   )
 }
-expect(
+expect_true(
   length(stale_sites) == 0L,
-  "every SITE_MAP entry still has a matching site in paths.R"
+  info = "every SITE_MAP entry still has a matching site in paths.R"
 )
 
 # --- 3. mapped sites agree with get_default_options() ------------------------
@@ -384,7 +382,10 @@ cat("\n[3] mapped sites agree with get_default_options()\n")
 for (s in SITE_MAP) {
   label <- sprintf("%s %%||%% \"%s\"", s$expr, s$literal)
   if (!is.null(s$reason)) {
-    expect(TRUE, sprintf("%s: no counterpart (%s)", label, s$reason))
+    expect_true(
+      TRUE,
+      info = sprintf("%s: no counterpart (%s)", label, s$reason)
+    )
     next
   }
   norm <- if (!is.null(s$normalize)) s$normalize else identity
@@ -396,9 +397,9 @@ for (s in SITE_MAP) {
       },
       logical(1)
     ))
-    expect(
+    expect_true(
       ok,
-      sprintf(
+      info = sprintf(
         "%s: matches get_default_options() at all of %s",
         label,
         paste(
@@ -409,9 +410,9 @@ for (s in SITE_MAP) {
     )
   } else {
     val <- get_by_path(defaults, s$key_path)
-    expect(
+    expect_true(
       identical(norm(val), norm(s$literal)),
-      sprintf(
+      info = sprintf(
         "%s: matches get_default_options()$%s (got \"%s\")",
         label,
         paste(s$key_path, collapse = "$"),
@@ -426,9 +427,9 @@ cat(
   "\n[4] DEFAULT_* constants (paths.R:230-234) agree with get_default_options()\n"
 )
 
-expect(
+expect_true(
   setequal(dflt_sites$expr, names(DEFAULT_CONST_MAP)),
-  sprintf(
+  info = sprintf(
     "DEFAULT_* constants on disk match DEFAULT_CONST_MAP (on disk: %s | map: %s)",
     paste(sort(dflt_sites$expr), collapse = ","),
     paste(sort(names(DEFAULT_CONST_MAP)), collapse = ",")
@@ -443,9 +444,9 @@ for (i in seq_len(nrow(dflt_sites))) {
     next
   } # already failed by the setequal check above
   val <- get_by_path(defaults, kp)
-  expect(
+  expect_true(
     identical(val, lit),
-    sprintf(
+    info = sprintf(
       "%s <- \"%s\": matches get_default_options()$%s (got \"%s\")",
       nm,
       lit,
@@ -462,21 +463,21 @@ fit_run_txt <- paste(
   readLines("analysis/04_fit_run.R", warn = FALSE),
   collapse = "\n"
 )
-expect(
+expect_true(
   grepl(
     "get_default_options\\(\\)\\[\\[model\\]\\]\\$backend",
     fit_run_txt,
     perl = TRUE
   ),
-  "04_fit_run.R resolves an omitted --backend via get_default_options()[[model]]$backend"
+  info = "04_fit_run.R resolves an omitted --backend via get_default_options()[[model]]$backend"
 )
-expect(
+expect_true(
   !grepl(
     'if\\s*\\(model == "occurrence"\\)\\s*"stansurv"\\s*else\\s*"brms"',
     fit_run_txt,
     perl = TRUE
   ),
-  "04_fit_run.R no longer hardcodes the pre-fix two-way (occurrence/else) backend fallback"
+  info = "04_fit_run.R no longer hardcodes the pre-fix two-way (occurrence/else) backend fallback"
 )
 
 # =============================================================================
@@ -764,9 +765,9 @@ if (length(unclassified)) {
   cat("        unclassified (add the root to SIM_ROOT_MAP or SIM_IGNORED):\n")
   cat(paste0("          - ", unclassified, "\n"), sep = "")
 }
-expect(
+expect_true(
   length(unclassified) == 0L,
-  "every simulator-module %||% literal site has a mapped or ignored root"
+  info = "every simulator-module %||% literal site has a mapped or ignored root"
 )
 
 cat("\n[6b] mapped literals equal get_default_options() (or are allowlisted)\n")
@@ -774,9 +775,9 @@ if (length(mismatched)) {
   cat("        literal differs from the default:\n")
   cat(paste0("          - ", mismatched, "\n"), sep = "")
 }
-expect(
+expect_true(
   length(mismatched) == 0L,
-  "no simulator-module %||% literal disagrees with get_default_options() outside SIM_ALLOWLIST"
+  info = "no simulator-module %||% literal disagrees with get_default_options() outside SIM_ALLOWLIST"
 )
 
 cat("\n[6c] SIM_ALLOWLIST is not stale\n")
@@ -788,10 +789,13 @@ if (length(allowed_equal)) {
   cat("        allowlisted site now equals its default (delete the entry):\n")
   cat(paste0("          - ", allowed_equal, "\n"), sep = "")
 }
-expect(length(gone) == 0L, "every SIM_ALLOWLIST entry still has its site")
-expect(
+expect_true(
+  length(gone) == 0L,
+  info = "every SIM_ALLOWLIST entry still has its site"
+)
+expect_true(
   length(allowed_equal) == 0L,
-  "no SIM_ALLOWLIST entry now equals its default"
+  info = "no SIM_ALLOWLIST entry now equals its default"
 )
 
 cat(
@@ -814,9 +818,9 @@ if (nrow(pop_sites)) {
     sep = ""
   )
 }
-expect(
+expect_true(
   nrow(pop_sites) == 0L,
-  "no `pop_year %||% <literal>` site in the simulator modules (read via sim_pop_year_spec())"
+  info = "no `pop_year %||% <literal>` site in the simulator modules (read via sim_pop_year_spec())"
 )
 
 cat(
@@ -831,9 +835,9 @@ e6 <- tryCatch(
   },
   error = conditionMessage
 )
-expect(
+expect_true(
   grepl("occurrence.backend", e6, fixed = TRUE),
-  "an opt with no occurrence.backend is refused (no silent brms fallback)"
+  info = "an opt with no occurrence.backend is refused (no silent brms fallback)"
 )
 e6s <- tryCatch(
   {
@@ -845,9 +849,9 @@ e6s <- tryCatch(
   },
   error = conditionMessage
 )
-expect(
+expect_true(
   grepl("unknown occurrence backend", e6s, fixed = TRUE),
-  "a stated backend still dispatches"
+  info = "a stated backend still dispatches"
 )
 
 # =============================================================================
@@ -1506,9 +1510,9 @@ if (length(g7$unclassified)) {
   )
   cat(paste0("          - ", g7$unclassified, "\n"), sep = "")
 }
-expect(
+expect_true(
   length(g7$unclassified) == 0L,
-  "every %||% literal site outside the simulator modules has a mapped or ignored root"
+  info = "every %||% literal site outside the simulator modules has a mapped or ignored root"
 )
 
 cat("\n[7b] mapped literals equal get_default_options() (or are allowlisted)\n")
@@ -1516,9 +1520,9 @@ if (length(g7$mismatched)) {
   cat("        literal differs from the default:\n")
   cat(paste0("          - ", g7$mismatched, "\n"), sep = "")
 }
-expect(
+expect_true(
   length(g7$mismatched) == 0L,
-  "no %||% literal outside the simulator modules disagrees with get_default_options() outside NULLOR_ALLOWLIST"
+  info = "no %||% literal outside the simulator modules disagrees with get_default_options() outside NULLOR_ALLOWLIST"
 )
 
 cat("\n[7c] NULLOR_ALLOWLIST is not stale\n")
@@ -1532,10 +1536,13 @@ if (length(g7$allowed_equal)) {
   )
   cat(paste0("          - ", g7$allowed_equal, "\n"), sep = "")
 }
-expect(length(g7$gone) == 0L, "every NULLOR_ALLOWLIST entry still has its site")
-expect(
+expect_true(
+  length(g7$gone) == 0L,
+  info = "every NULLOR_ALLOWLIST entry still has its site"
+)
+expect_true(
   length(g7$allowed_equal) == 0L,
-  "no NULLOR_ALLOWLIST entry now equals its default"
+  info = "no NULLOR_ALLOWLIST entry now equals its default"
 )
 
 cat(
@@ -1558,23 +1565,20 @@ if (nrow(pop7)) {
     sep = ""
   )
 }
-expect(
+expect_true(
   nrow(pop7) == 0L,
-  "no `pop_year %||% <literal>` site outside the simulator modules"
+  info = "no `pop_year %||% <literal>` site outside the simulator modules"
 )
 fpa <- callers_of(
   "sim_frame_pop_args",
   c("analysis/07a_simulator_tasks.R", "analysis/07c_simulator_postprocess.R")
 )
-expect(
+expect_true(
   setequal(
     unique(basename(fpa$file[fpa$kind == "call"])),
     c("07a_simulator_tasks.R", "07c_simulator_postprocess.R")
   ),
-  "07a and 07c (the two former pop_year literal sites outside [6]) call sim_frame_pop_args()"
+  info = "07a and 07c (the two former pop_year literal sites outside [6]) call sim_frame_pop_args()"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

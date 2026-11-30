@@ -14,8 +14,6 @@ suppressPackageStartupMessages({
   library(dplyr)
   library(tibble)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 .md <- new.env()
 for (m in c("base", "enso", "who_annual")) {
@@ -99,37 +97,37 @@ w <- build_who_annual_cases(
 )
 a <- w$annual
 cell <- function(c, y, col = "cases") a[[col]][a$country == c & a$year == y]
-expect(
+expect_true(
   near(cell("AAA", 2020), 10),
-  "AAA 2020: the country rows' maximum (the admin1 row is not counted)"
+  info = "AAA 2020: the country rows' maximum (the admin1 row is not counted)"
 )
-expect(
+expect_true(
   near(cell("AAA", 2021), 6),
-  "AAA 2021: mean of the report (max 5) and the dashboard (3 + 4)"
+  info = "AAA 2021: mean of the report (max 5) and the dashboard (3 + 4)"
 )
-expect(
+expect_true(
   is.na(cell("AAA", 2022)) && cell("AAA", 2022, "source") == "not_in_report",
-  "AAA 2022: absent is NA"
+  info = "AAA 2022: absent is NA"
 )
-expect(
+expect_true(
   is.na(cell("AAA", 2026)) && cell("AAA", 2026, "source") == "not_on_dashboard",
-  "AAA 2026: off the dashboard is NA, not zero"
+  info = "AAA 2026: off the dashboard is NA, not zero"
 )
-expect(
+expect_true(
   near(cell("BBB", 2025), 2) && near(cell("BBB", 2026), 10),
-  "BBB: the 2025-12-29 week counts in epiweek year 2025"
+  info = "BBB: the 2025-12-29 week counts in epiweek year 2025"
 )
-expect(
+expect_true(
   identical(w$cutoff, as.Date("2026-09-14")),
-  "cut-off = the last 2026 week"
+  info = "cut-off = the last 2026 week"
 )
-expect(
+expect_true(
   identical(w$censored, "CCC") &&
     is.na(cell("CCC", 2026)) &&
     near(cell("CCC", 2026, "cases_censored"), 18),
-  "CCC stops in January: censored, NA, kept as cases_censored"
+  info = "CCC stops in January: censored, NA, kept as cases_censored"
 )
-expect(
+expect_true(
   errs(build_who_annual_cases(
     report,
     bind_rows(weekly, weekly[1, ]),
@@ -137,7 +135,7 @@ expect(
     2020:2026,
     2026L
   )),
-  "a duplicate week stops"
+  info = "a duplicate week stops"
 )
 
 # [2] who_window_totals(): a year with a partial or missing window month has no
@@ -156,9 +154,9 @@ mon <- tibble(
   partial = c(FALSE, FALSE, FALSE, TRUE, FALSE)
 )
 wt <- who_window_totals(mon, "AAA", 5:6)
-expect(
+expect_true(
   identical(wt$year, 2024L) && near(wt$cases, 3),
-  "only the complete window (2024) has a total"
+  info = "only the complete window (2024) has a total"
 )
 
 # [3] enso_year_states(): annual mean, the lag-shifted window, DJF starting and
@@ -170,25 +168,25 @@ oni <- tibble(
   enso_index = c(rep(-1, 12), rep(0, 12), rep(1, 12))
 )
 st <- enso_year_states(oni, 2019:2022, lag_months = -4L)
-expect(
+expect_true(
   near(st$oni_annual_mean[1:3], c(-1, 0, 1)) && is.na(st$oni_annual_mean[4]),
-  "annual means, NA past the record"
+  info = "annual means, NA past the record"
 )
-expect(
+expect_true(
   near(st$oni_lag_occ[2], (-4 + 0 * 8) / 12) && st$n_months_lag_occ[2] == 12L,
-  "lag -4: September of the previous year to August"
+  info = "lag -4: September of the previous year to August"
 )
-expect(
+expect_true(
   near(st$oni_djf_start[2], 0) &&
     near(st$oni_djf_end[2], 1) &&
     is.na(st$oni_djf_end[3]),
-  "DJF starting / ending the year (January values)"
+  info = "DJF starting / ending the year (January values)"
 )
-expect(
+expect_true(
   identical(st$state_annual_mean[1:3], c("nina", "neutral", "elnino")) &&
     identical(st$state_lag_occ[2], "neutral") &&
     is.na(st$state_djf_end[3]),
-  "threshold phases; NA without data"
+  info = "threshold phases; NA without data"
 )
 
 # [4] who_enso_observed_ratio(): ratio of means with the pseudo-count, only
@@ -209,11 +207,11 @@ r1 <- who_enso_observed_ratio(
   n_boot = 200L,
   seed = 7L
 )
-expect(
+expect_true(
   r1$neutral_years == "2018" &&
     near(r1$obs_ratio, (100 + 1) / (10 + 1)) &&
     is.na(r1$obs_lo),
-  "pooled: 2019 dropped (B has no value); one neutral year, no interval"
+  info = "pooled: 2019 dropped (B has no value); one neutral year, no interval"
 )
 r2 <- who_enso_observed_ratio(
   obs,
@@ -233,21 +231,21 @@ r2b <- who_enso_observed_ratio(
   n_boot = 500L,
   seed = 7L
 )
-expect(
+expect_true(
   near(r2$obs_ratio, 100 / 31) &&
     r2$obs_lo <= r2$obs_ratio &&
     r2$obs_hi >= r2$obs_ratio &&
     identical(r2$obs_lo, r2b$obs_lo),
-  "three years: ratio of means, a seeded interval bracketing it"
+  info = "three years: ratio of means, a seeded interval bracketing it"
 )
-expect(
+expect_true(
   near(r2$obs_single_year_min, 100 / 51) &&
     near(r2$obs_single_year_max, 100 / 11),
-  "single-year range"
+  info = "single-year range"
 )
-expect(
+expect_true(
   is.na(who_enso_observed_ratio(obs, "A", 2021L, 2026L)$obs_ratio),
-  "no neutral year with data: NA"
+  info = "no neutral year with data: NA"
 )
 
 # [5] who_enso_smoothing_totals() zero-fills; who_enso_cf_parent_means()
@@ -263,13 +261,13 @@ ev <- tibble(
   cases_month = c(4, 6, 50, 7)
 )
 S <- who_enso_smoothing_totals(ev, 1:3, c("AAA", "BBB"), months)
-expect(
+expect_true(
   nrow(S) == 6L &&
     near(S$cases[S$rep_id == 1 & S$country == "AAA"], 10) &&
     near(S$cases[S$rep_id == 2 & S$country == "AAA"], 0) &&
     near(S$cases[S$rep_id == 2 & S$country == "BBB"], 7) &&
     near(S$cases[S$rep_id == 3 & S$country == "BBB"], 0),
-  "window months only, zero-filled over replicates x countries"
+  info = "window months only, zero-filled over replicates x countries"
 )
 cm <- tidyr::expand_grid(
   replicate_id = 1:6,
@@ -279,39 +277,39 @@ cm <- tidyr::expand_grid(
   mutate(n_cases = ifelse(country == "A", replicate_id, 0))
 hm <- tibble(replicate_id = 1:6, smoothing_rep_id = rep(1:3, each = 2))
 C <- who_enso_cf_parent_means(cm, hm, c("A", "B"), months)
-expect(
+expect_true(
   near(
     C$cases[C$smoothing_rep_id == 2 & C$country == "A"],
     (3 * 2 + 4 * 2) / 2
   ) &&
     all(C$n_children == 2L),
-  "parent mean over its two children, each summed over the window"
+  info = "parent mean over its two children, each summed over the window"
 )
-expect(
+expect_true(
   errs(who_enso_cf_parent_means(
     cm,
     tibble(replicate_id = 1:6, smoothing_rep_id = c(1, 1, 1, 2, 2, 3)),
     c("A", "B"),
     months
   )),
-  "unequal children stop"
+  info = "unequal children stop"
 )
-expect(
+expect_true(
   errs(who_enso_cf_parent_means(
     cm[!(cm$replicate_id == 1 & cm$month == months[2]), ],
     hm,
     c("A", "B"),
     months
   )),
-  "a replicate missing a window month stops"
+  info = "a replicate missing a window month stops"
 )
-expect(
+expect_true(
   errs(who_enso_cf_parent_means(cm, hm[-1, ], c("A", "B"), months)),
-  "an unmapped replicate stops"
+  info = "an unmapped replicate stops"
 )
-expect(
+expect_true(
   errs(who_enso_cf_parent_means(cm, NULL, c("A", "B"), months)),
-  "no handoff map stops"
+  info = "no handoff map stops"
 )
 
 # [6] who_enso_model_ratio(): ratio of means and the per-replicate spread by
@@ -334,18 +332,18 @@ m6 <- who_enso_model_ratio(
   seed = 3L
 )
 rr <- c(11 / 6, 31 / 11)
-expect(
+expect_true(
   near(m6$model_ratio, 21 / 8.5) &&
     near(m6$model_rep_median, mean(rr)) &&
     near(m6$model_lo, unname(quantile(rr, 0.25))) &&
     near(m6$model_hi, unname(quantile(rr, 0.75))) &&
     near(m6$prob_rep_ratio_gt1, 1) &&
     m6$n_smoothing_reps == 2L,
-  "ratio of means and the per-smoothing-replicate spread"
+  info = "ratio of means and the per-smoothing-replicate spread"
 )
-expect(
+expect_true(
   errs(who_enso_model_ratio(S6, C6[1, ], "A")),
-  "a smoothing replicate without children stops"
+  info = "a smoothing replicate without children stops"
 )
 
 # [7] who_enso_ratio_tables(): the group row pools the countries with an
@@ -390,37 +388,37 @@ tb <- who_enso_ratio_tables(
 )
 cp <- tb$comparison %>%
   filter(estimator == "ytd_annual", analog_set == "neutral")
-expect(
+expect_true(
   near(cp$obs_ratio[cp$scope == "A"], (60 + 1) / (2 * 15 + 1)),
-  "population-standardised (2026 pop / year pop = 2) ratio of means"
+  info = "population-standardised (2026 pop / year pop = 2) ratio of means"
 )
-expect(
+expect_true(
   is.na(cp$obs_ratio[cp$scope == "B"]) &&
     identical(cp$countries[cp$scope == "g1"], "A"),
-  "B has no 2026 value; the group row pools A only"
+  info = "B has no 2026 value; the group row pools A only"
 )
-expect(
+expect_true(
   near(cp$model_ratio[cp$scope == "g1"], cp$model_ratio[cp$scope == "A"]),
-  "group model over the same countries"
+  info = "group model over the same countries"
 )
-expect(
+expect_true(
   setequal(unique(tb$comparison$analog_set), c("neutral", "all")) &&
     nrow(tb$model) == 2L * 3L &&
     identical(unique(cp$state_target), "elnino"),
-  "every analogue set; model rows per country + group; the target year's state"
+  info = "every analogue set; model rows per country + group; the target year's state"
 )
 
 # [8] who_enso_ratio_frame() / build_figS_who_enso_ratio() draw.
 cat("# [8] who_enso_ratio_frame / build_figS_who_enso_ratio\n")
 fr <- who_enso_ratio_frame(tb$comparison, "g1", "annual_mean", "neutral")
-expect(
+expect_true(
   identical(sort(unique(fr$kind)), c("country", "group")) &&
     all(is.finite(fr$obs_ratio)),
-  "frame: observed points only, country and group rows"
+  info = "frame: observed points only, country and group rows"
 )
-expect(
+expect_true(
   errs(who_enso_ratio_frame(tb$comparison, "g1", "djf_end", "neutral")),
-  "an underived definition stops"
+  info = "an underived definition stops"
 )
 fr2 <- bind_rows(fr, mutate(fr, estimator = "same_window"))
 p <- tryCatch(
@@ -434,7 +432,7 @@ p <- tryCatch(
   ),
   error = function(e) e
 )
-expect(inherits(p, "patchwork"), "a two-panel patchwork")
+expect_true(inherits(p, "patchwork"), info = "a two-panel patchwork")
 ok <- tryCatch(
   {
     grDevices::pdf(NULL)
@@ -444,9 +442,6 @@ ok <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(isTRUE(ok), paste("the figure draws:", ok))
+expect_true(isTRUE(ok), info = paste("the figure draws:", ok))
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

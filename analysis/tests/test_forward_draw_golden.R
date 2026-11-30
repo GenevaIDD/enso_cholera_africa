@@ -12,8 +12,6 @@
 #   each weighting and smoothing_draw_idx_for_tu(). Under the defaults these
 #   must stay byte-identical. --capture writes the golden (once, pre-change).
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/base.R")
 source("analysis/utils/config.R")
@@ -114,23 +112,23 @@ for (tu in tus) {
 if (CAPTURE) {
   saveRDS(out, GOLDEN_PATH)
   cat(sprintf("captured %d entries -> %s\n", length(out), GOLDEN_PATH))
-  quit(status = 0)
+  test_skip(paste("golden captured:", GOLDEN_PATH))
 }
 
-expect(file.exists(GOLDEN_PATH), paste("golden file exists:", GOLDEN_PATH))
+expect_true(
+  file.exists(GOLDEN_PATH),
+  info = paste("golden file exists:", GOLDEN_PATH)
+)
 gold <- readRDS(GOLDEN_PATH)
-expect(
+expect_true(
   identical(sort(names(gold)), sort(names(out))),
-  "same captured entries as the golden"
+  info = "same captured entries as the golden"
 )
 for (k in intersect(names(gold), names(out))) {
-  expect(
+  expect_true(
     identical(serialize(gold[[k]], NULL), serialize(out[[k]], NULL)),
-    paste("byte-identical:", k)
+    info = paste("byte-identical:", k)
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

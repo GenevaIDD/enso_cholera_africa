@@ -17,8 +17,6 @@ suppressPackageStartupMessages({
 source("analysis/utils/results_core.R")
 source("analysis/utils/results_report.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 throws <- function(expr, pattern = NULL) {
   r <- tryCatch(
@@ -68,24 +66,24 @@ MOD30 <- c(
   ZWE = "Southern Africa"
 )
 a <- afro_subregion_of(names(MOD30))
-expect(
+expect_true(
   identical(a$afro_subregion, unname(MOD30)),
-  "the 30 modelled countries in the wishlist's subregions"
+  info = "the 30 modelled countries in the wishlist's subregions"
 )
-expect(
+expect_true(
   identical(names(MOD30)[a$who_region == "EMRO"], c("SDN", "SOM")) &&
     all(a$who_region %in% c("AFRO", "EMRO")),
-  "SDN and SOM flagged EMRO, the others AFRO"
+  info = "SDN and SOM flagged EMRO, the others AFRO"
 )
-expect(
+expect_true(
   all(is.na(afro_subregion_of(c("Africa", "enso_west", NA))$afro_subregion)),
-  "non-country strings -> NA"
+  info = "non-country strings -> NA"
 )
 reg <- try(load_grouping("enso_grouping_prod_run_prior"), silent = TRUE)
 if (!inherits(reg, "try-error")) {
-  expect(
+  expect_true(
     !anyNA(afro_subregion_of(reg$iso3 %||% reg[[1]])$afro_subregion),
-    "every registry country has a subregion"
+    info = "every registry country has a subregion"
   )
 }
 df <- tibble(
@@ -94,25 +92,25 @@ df <- tibble(
   x = 1:3
 )
 w <- with_afro(df, "Country")
-expect(
+expect_true(
   identical(names(w), c("g", "Country", AFRO_COL, "x")) &&
     identical(w[[AFRO_COL]], c("Eastern Africa‡", "Western Africa", "")),
-  "printed: 'AFRO subregion' right after the country column, '‡' on EMRO, empty for Africa"
+  info = "printed: 'AFRO subregion' right after the country column, '‡' on EMRO, empty for Africa"
 )
 r <- with_afro(df, raw = TRUE)
-expect(
+expect_true(
   identical(names(r), c("g", "Country", "afro_subregion", "who_region", "x")) &&
     identical(r$who_region, c("EMRO", "AFRO", NA)),
-  "raw: afro_subregion + who_region (column auto-detected)"
+  info = "raw: afro_subregion + who_region (column auto-detected)"
 )
-expect(
+expect_true(
   identical(with_afro(with_afro(df, "Country"), "Country"), w),
-  "idempotent"
+  info = "idempotent"
 )
-expect(
+expect_true(
   identical(with_afro(df[0, ], "Country"), df[0, ]) &&
     identical(with_afro(df["x"]), df["x"]),
-  "empty frame or no country column: unchanged"
+  info = "empty frame or no country column: unchanged"
 )
 
 # [2] report_data_id() / report_release_split(): D / T ids from CSV names,
@@ -121,7 +119,7 @@ expect(
 #     all-empty columns left out of the released copy, every other cell
 #     copied as text
 cat("# [2] data release split\n")
-expect(
+expect_true(
   identical(
     report_data_id(c(
       "57_D12_enso_exposure_by_country.csv",
@@ -132,7 +130,7 @@ expect(
     )),
     c("D12", "D30", "T3", NA, NA)
   ),
-  "data ids from CSV names"
+  info = "data ids from CSV names"
 )
 td <- tempfile("rel")
 dir.create(td)
@@ -154,7 +152,7 @@ man <- report_release_split(
   rel,
   c(D6_selected_lags = "Selected lags", D30_who_scale = "WHO scale")
 )
-expect(
+expect_true(
   setequal(
     list.files(file.path(td, "supp_data")),
     c(
@@ -164,23 +162,23 @@ expect(
     )
   ) &&
     identical(list.files(file.path(td, "github")), "D6_selected_lags.csv"),
-  "copies under the slug, by release; stale files cleared"
+  info = "copies under the slug, by release; stale files cleared"
 )
-expect(
+expect_true(
   file.exists(file.path(td, "data_release_manifest.csv")) &&
     identical(names(man), c("file", "source", "data_id", "release", "caption")),
-  "manifest written with file, source, data_id, release, caption"
+  info = "manifest written with file, source, data_id, release, caption"
 )
-expect(
+expect_true(
   identical(man$caption[man$data_id == "D6"], "Selected lags") &&
     identical(man$file[man$data_id == "D30"], "supp_data/D30_who_scale.csv"),
-  "captions and release paths in the manifest"
+  info = "captions and release paths in the manifest"
 )
-expect(
+expect_true(
   identical(man$release[man$data_id == "D99"], "") &&
     identical(man$file[man$data_id == "D99"], "") &&
     !"01_enso_lags.csv" %in% man$source,
-  "an unmapped id is listed, not copied; main-text tables ignored"
+  info = "an unmapped id is listed, not copied; main-text tables ignored"
 )
 td2 <- tempfile("rel2_")
 dir.create(td2)
@@ -201,7 +199,7 @@ back <- read.csv(
   colClasses = "character",
   na.strings = character(0)
 )
-expect(
+expect_true(
   identical(names(back), c("scope", "lag", "pr", "ok", "note")) &&
     identical(back$lag, c("+6", "-4")) &&
     identical(back$pr, c("1.25", "0.5")) &&
@@ -209,35 +207,35 @@ expect(
     identical(rl[2], '"Africa","+6",1.25,TRUE,""') &&
     "pr_lo" %in%
       names(read.csv(file.path(td2, "60_D14_event_attrib_pr_scope.csv"))),
-  "release copy: all-empty column dropped, cells kept as text, numbered table untouched"
+  info = "release copy: all-empty column dropped, cells kept as text, numbered table untouched"
 )
-expect(
+expect_true(
   throws(report_release_split(td, list(D2 = "zenodo")), "must be one of"),
-  "a bad release value stops"
+  info = "a bad release value stops"
 )
 manx <- report_release_split(td, rel, exclude = "D6_selected_lags")
-expect(
+expect_true(
   !file.exists(file.path(td, "github", "D6_selected_lags.csv")) &&
     identical(manx$release[manx$data_id == "D6"], "withheld") &&
     identical(manx$file[manx$data_id == "D6"], "") &&
     file.exists(file.path(td, "supp_data", "D30_who_scale.csv")),
-  "an excluded slug is withheld: listed, not copied; the rest released"
+  info = "an excluded slug is withheld: listed, not copied; the rest released"
 )
 dm <- get_default_options()$results$style$data_release
-expect(
+expect_true(
   all(unlist(dm) %in% c("supp", "github")) &&
     identical(
       sort(names(dm)[unlist(dm) == "supp"]),
       sort(c("D2", paste0("D", 10:21), "D30", "T3", "T4", "T5"))
     ),
-  "default map: supp = D2, D10-D21, D30, T3-T5 (plan U9); the rest github"
+  info = "default map: supp = D2, D10-D21, D30, T3-T5 (plan U9); the rest github"
 )
-expect(
+expect_true(
   identical(
     get_default_options()$results$style$data_release_exclude,
     "D16_event_attrib_observed_adm1"
   ),
-  "default exclude: the D16 ADM1 observed counts"
+  info = "default exclude: the D16 ADM1 observed counts"
 )
 
 cat("# [3] D34 run design, D35 analysis set by level\n")
@@ -254,14 +252,14 @@ rd <- tibble(
   config = c("a.yml", "b.yml", NA, "c.yml")
 )
 t34 <- report_run_design_table(rd)
-expect(
+expect_true(
   identical(t34$Arm, c("Forecast", "Counterfactual", "Smoothing")) &&
     identical(t34$Replicates, c("5,000", "5,000", "100")) &&
     identical(t34$`Replicates per draw`, c("25", "25", "—")) &&
     identical(t34$`Analogs per model`, c("—", "100", "—")) &&
     identical(t34$`Clamp margin`, c("0.25", "0.25", "0.00")) &&
     identical(t34$Handoff[3], "—"),
-  "D34: arms without a config dropped, labels, dashes for what does not apply"
+  info = "D34: arms without a config dropped, labels, dashes for what does not apply"
 )
 t1 <- tibble(
   admin_level = c("ADM0", "ADM1", "ADM2"),
@@ -287,12 +285,12 @@ t1 <- tibble(
   dur_mo_q75 = 4
 )
 t35 <- report_analysis_set_table(t1)
-expect(
+expect_true(
   identical(t35$`Admin level`, c("ADM1", "ADM2")) &&
     identical(t35$Outbreaks, c("100", "200")) &&
     identical(t35$`Cases, median [IQR]`[1], "100 [10–500]") &&
     "Duration (months), median [IQR]" %in% names(t35),
-  "D35: ADM0 dropped, Zheng columns, duration months when the artefact has them"
+  info = "D35: ADM0 dropped, Zheng columns, duration months when the artefact has them"
 )
 
 cat(
@@ -348,15 +346,15 @@ st <- .md$modelled_units_tables(
     "GHA1_2"
   )
 )
-expect(
+expect_true(
   identical(st$units$level, c("ADM1", "ADM2", "ADM1", "ADM1", "ADM2")) &&
     identical(st$units$adm1, c("AGO_1", "AGO_2", "AGO_3", "GHA_5", "GHA_14")),
-  "09 modelled_units: admin level and gid_to_adm1() key of flat gids (Ghana's GADM ids included)"
+  info = "09 modelled_units: admin level and gid_to_adm1() key of flat gids (Ghana's GADM ids included)"
 )
-expect(
+expect_true(
   identical(st$units$status, c("adm1", "adm2", "no_onset", "adm1", "adm2")) &&
     identical(st$gaps$adm1, c("AGO_4", "GHA_1")),
-  "units by level, no-onset units, ADM1s of modelled countries without a unit (unfitted countries out)"
+  info = "units by level, no-onset units, ADM1s of modelled countries without a unit (unfitted countries out)"
 )
 st$units <- st$units[1:3, ]
 sq <- function(x, y) {
@@ -386,9 +384,9 @@ bb <- sf::st_bbox(afro)
 ok <- function(p) {
   !inherits(try(ggplot2::ggplot_build(p), silent = TRUE), "try-error")
 }
-expect(
+expect_true(
   ok(build_figS_modelled_units(unit_sf, gap_sf, afro, bb)),
-  "figS_modelled_units builds"
+  info = "figS_modelled_units builds"
 )
 gl <- c(enso_south = "South [GS]", enso_west = "West [GW]")
 gm <- build_figS_group_map(
@@ -405,11 +403,11 @@ gm <- build_figS_group_map(
 )
 gb <- ggplot2::ggplot_build(gm)
 lab_layer <- Filter(function(d) "label" %in% names(d), gb$data)
-expect(
+expect_true(
   length(lab_layer) == 2L &&
     setequal(lab_layer[[2]]$label, c("GS", "GW")) &&
     identical(lab_layer[[1]]$label, "\u2020"),
-  "figS_group_map builds, one centroid label per group, a dagger on the low-probability country"
+  info = "figS_group_map builds, one centroid label per group, a dagger on the low-probability country"
 )
 part <- tibble(
   id = rep(c("ns5_K2", "ns5_K3", "ns4_K2"), each = 2),
@@ -424,13 +422,13 @@ fits <- tibble(
   mix = c(FALSE, FALSE, FALSE, TRUE)
 )
 d <- kl_classes_by_K_frame(part, fits, "ns5_K5")
-expect(
+expect_true(
   identical(sort(unique(d$id)), c("ns5_K2", "ns5_K3")) && all(d$K %in% 2:3),
-  "kl classes by K: the pinned basis and prior only"
+  info = "kl classes by K: the pinned basis and prior only"
 )
-expect(
+expect_true(
   throws(kl_classes_by_K_frame(part, fits, "bs4_K5"), "no sweep fit"),
-  "a basis without fits stops"
+  info = "a basis without fits stops"
 )
 kc <- build_figS_kl_classes_by_K(
   d,
@@ -440,14 +438,14 @@ kc <- build_figS_kl_classes_by_K(
   ggplot2::theme_minimal()
 )
 kb <- ggplot2::ggplot_build(kc)
-expect(
+expect_true(
   ok(kc) &&
     identical(
       levels(kb$plot$data$class_id),
       c("enso_west", "enso_south", "klc3")
     ) &&
     identical(levels(kb$plot$data$iso3), c("AGO", "SOM")),
-  "figS_kl_classes_by_K builds; deployed classes coloured, klc grey; rows by deployed group"
+  info = "figS_kl_classes_by_K builds; deployed classes coloured, klc grey; rows by deployed group"
 )
 
 cat("# [5] wishlist T1-T3 builders\n")
@@ -462,16 +460,16 @@ t1a <- report_t1a_mechanisms(
   split(as.character(reg$iso3), as.character(reg$group)),
   ORD
 )
-expect(
+expect_true(
   identical(t1a$enso_group, ORD) &&
     all(nzchar(t1a$mechanism)) &&
     all(nzchar(t1a$references)) &&
     identical(t1a$members[t1a$enso_group == "enso_nga"], "GHA NGA"),
-  "T1a: one curated row per group in display order, members from the registry"
+  info = "T1a: one curated row per group in display order, members from the registry"
 )
-expect(
+expect_true(
   throws(report_t1a_mechanisms(MECH, list(), c(ORD, "enso_x")), "no entry"),
-  "T1a: a group without an entry stops"
+  info = "T1a: a group without an entry stops"
 )
 corr <- expand.grid(
   series = c("enso_east", "enso_south"),
@@ -511,16 +509,16 @@ rain$group_lags <- .md$rain_enso_lag_summary(
   "pop"
 ) # 09, rain_enso v2
 t1b <- report_t1b_rain_lags(rain, sel, c("enso_east", "enso_south"))
-expect(
+expect_true(
   identical(t1b$best_centre_month, c("Nov", "Feb")) &&
     identical(t1b$best_lag, c(-2L, 0L)) &&
     isTRUE(all.equal(t1b$best_r, c(0.54, -0.55))) &&
     identical(t1b$rainy_season[1], "Mar-Apr-May; Nov-Dec") &&
     identical(t1b$lag_dur, c(-1L, 11L)) &&
     identical(t1b$lag_mon, c(2L, 5L)),
-  "T1b: strongest in-season |r| (out-of-season cells ignored), seasons, deployed lags per track"
+  info = "T1b: strongest in-season |r| (out-of-season cells ignored), seasons, deployed lags per track"
 )
-expect(
+expect_true(
   identical(
     names(t1b),
     c(
@@ -539,14 +537,14 @@ expect(
       "lag_mon"
     )
   ),
-  "T1b: CSV columns unchanged (09 rain_enso group_lags + the deployed lags joined in 11)"
+  info = "T1b: CSV columns unchanged (09 rain_enso group_lags + the deployed lags joined in 11)"
 )
-expect(
+expect_true(
   throws(
     report_t1b_rain_lags(rain[c("corr", "month", "seasons")], sel, "enso_east"),
     "group_lags"
   ),
-  "T1b: a rain_enso artefact without group_lags (v1) stops"
+  info = "T1b: a rain_enso artefact without group_lags (v1) stops"
 )
 rk <- tibble(
   track = "occurrence",
@@ -565,7 +563,7 @@ sel2 <- tibble(
   deployed_lag = 1L
 )
 t2 <- .md$report_lags_loo_summary(rk, sel2, 2) # 09, report_lags v3 loo_summary
-expect(
+expect_true(
   identical(t2$rank1_lag, 0L) &&
     identical(t2$deployed_lag, 1L) &&
     identical(t2$deployed_elpd_diff, -3.7) &&
@@ -575,9 +573,9 @@ expect(
     identical(t2$n_within_se, 2L) &&
     identical(t2$elpd_loo_rank1, -910.1) &&
     identical(t2$p_loo_rank1, 42.2),
-  "T2: rank 1 / deployed / rank 2 / lag 0 / worst, lags within 2 SE (rank 1 included), rank-1 elpd and p_loo"
+  info = "T2: rank 1 / deployed / rank 2 / lag 0 / worst, lags within 2 SE (rank 1 included), rank-1 elpd and p_loo"
 )
-expect(
+expect_true(
   identical(
     report_outside_range(
       c(-1.5, 1.0, 2.0, 1.0),
@@ -586,19 +584,19 @@ expect(
     ),
     c(TRUE, FALSE, FALSE, FALSE)
   ),
-  "T3: outside the fitted range flagged; NA range never flagged"
+  info = "T3: outside the fitted range flagged; NA range never flagged"
 )
 
 # [6] D35b / D35c: the WHO-AFRO subregion display order, the
 #     per-block Kruskal-Wallis p joined onto every state row, printed cells
 cat("# [6] D35b / D35c by WHO-AFRO subregion\n")
-expect(
+expect_true(
   identical(
     AFRO_SUBREGION_ORDER,
     c("Western Africa", "Central Africa", "Eastern Africa", "Southern Africa")
   ) &&
     setequal(AFRO_SUBREGION_ORDER, unique(AFRO_SUBREGION)),
-  "subregion display order covers every subregion"
+  info = "subregion display order covers every subregion"
 )
 er <- tibble(
   region = rep(c("Africa", "Eastern Africa"), each = 2),
@@ -624,26 +622,23 @@ erp <- tibble(
   p_value = c(0.0004, 0.2, NA, 0.5, 0.01, 0.03)
 )
 rw <- report_enso_region_table(er, erp, raw = TRUE)
-expect(
+expect_true(
   nrow(rw) == 4L &&
     all(c("p_cases", "p_duration_weeks", "p_attack_rate_1k") %in% names(rw)) &&
     identical(rw$p_cases, c(0.0004, 0.0004, 0.5, 0.5)),
-  "D35c raw: the block's p joined on every state row"
+  info = "D35c raw: the block's p joined on every state row"
 )
 pr <- report_enso_region_table(er, erp)
-expect(
+expect_true(
   identical(pr$`Outbreaks (share)`[1], "4 (40.0%)") &&
     identical(pr$`Outbreaks per season-year`[3], "0.5") &&
     identical(pr$`p cases / duration / attack rate`[1], "<0.001 / 0.200 / —"),
-  "D35c printed: n (share %), p formatted, NA p as a dash"
+  info = "D35c printed: n (share %), p formatted, NA p as a dash"
 )
-expect(
+expect_true(
   is.null(report_enso_region_table(er[0, ], erp)) &&
     is.null(report_analysis_set_region_table(NULL)),
-  "D35b / D35c: no rows -> NULL"
+  info = "D35b / D35c: no rows -> NULL"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

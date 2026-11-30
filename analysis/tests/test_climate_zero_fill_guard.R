@@ -16,8 +16,6 @@ suppressPackageStartupMessages({
 source("analysis/utils/base.R")
 source("analysis/utils/simulator_core.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 # 03_prepare_sim_panel_projection.R sets the four local-climate columns
@@ -74,16 +72,16 @@ with_clim <- c(deployed, "mean_temp_daymean")
 
 # --- [1] inert without a climate fixed effect ---------------------------------
 cat("\n[1] inert for the deployed (climate-free) term set\n")
-expect(
+expect_true(
   isTRUE(.assert_no_zero_filled_climate(deployed, panel, window = NULL)),
-  "no climate FE: passes over the whole zero-filled panel"
+  info = "no climate FE: passes over the whole zero-filled panel"
 )
-expect(
+expect_true(
   isTRUE(.assert_no_zero_filled_climate(
     c("mso_band2", "log_pop_c", "shape_Intercept"),
     panel[, c("gid", "t_start")]
   )),
-  "no climate FE: passes even when the panel has no climate columns"
+  info = "no climate FE: passes even when the panel has no climate columns"
 )
 
 # --- [2] refuses a climate FE over zero-filled rows ---------------------------
@@ -96,59 +94,62 @@ for (fe in c(
   "mean_precip_lag2",
   "dev_temp_daymean_cb3"
 )) {
-  expect(
+  expect_true(
     refuses(.assert_no_zero_filled_climate(
       c(deployed, fe),
       panel,
       window = NULL
     )),
-    sprintf("climate FE '%s' + zero-filled rows in the window: refused", fe)
+    info = sprintf(
+      "climate FE '%s' + zero-filled rows in the window: refused",
+      fe
+    )
   )
 }
-expect(
+expect_true(
   refuses(.assert_no_zero_filled_climate(
     with_clim,
     panel,
     window = as.Date(c("2023-10-01", "2024-03-01"))
   )),
-  "window straddling the DB end: refused"
+  info = "window straddling the DB end: refused"
 )
-expect(
+expect_true(
   refuses(.assert_no_zero_filled_climate(
     with_clim,
     panel,
     window = as.Date(c("2024-01-01", NA))
   )),
-  "open-ended window past the DB end: refused"
+  info = "open-ended window past the DB end: refused"
 )
 msg <- tryCatch(
   .assert_no_zero_filled_climate(with_clim, panel, label = "unit-test"),
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   grepl("unit-test", msg) &&
     grepl("mean_temp_daymean", msg) &&
     grepl("2024-01-01 to 2024-06-01", msg, fixed = TRUE),
-  "error names the label, the climate term and the zero-filled months"
+  info = "error names the label, the climate term and the zero-filled months"
 )
 
 # --- [3] passes when the window holds only observed climate -------------------
 cat("\n[3] passes on observed-climate windows\n")
-expect(
+expect_true(
   isTRUE(.assert_no_zero_filled_climate(
     with_clim,
     panel,
     window = as.Date(c("2023-07-01", "2023-12-01"))
   )),
-  "window ending at the DB end: passes"
+  info = "window ending at the DB end: passes"
 )
-expect(
+expect_true(
   isTRUE(.assert_no_zero_filled_climate(
     with_clim,
     panel,
     window = as.Date(c(NA, "2023-11-01"))
   )),
-  "open-start window before the DB end: passes"
+  info = "open-start window before the DB end: passes"
 )
 
 # A real month with SOME climate columns at 0 (e.g. dry month, zero anomaly) is
@@ -156,28 +157,28 @@ expect(
 p2 <- panel[!post, ]
 p2$mean_precip[1] <- 0
 p2$dev_precip[1] <- 0
-expect(
+expect_true(
   isTRUE(.assert_no_zero_filled_climate(with_clim, p2)),
-  "a month with only some climate columns at 0 is not a filled row"
+  info = "a month with only some climate columns at 0 is not a filled row"
 )
 p3 <- panel[!post, ]
 p3[
   1,
   c("mean_precip", "dev_precip", "mean_temp_daymean", "dev_temp_daymean")
 ] <- NA
-expect(
+expect_true(
   isTRUE(.assert_no_zero_filled_climate(with_clim, p3)),
-  "NA climate (not zero) is left to the other gates"
+  info = "NA climate (not zero) is left to the other gates"
 )
 
 # --- [4] a climate FE with no climate columns in the panel --------------------
 cat("\n[4] climate FE but no climate columns\n")
-expect(
+expect_true(
   refuses(.assert_no_zero_filled_climate(
     with_clim,
     panel[, c("gid", "t_start")]
   )),
-  "climate FE + panel without the climate columns: refused"
+  info = "climate FE + panel without the climate columns: refused"
 )
 
 # --- [5] .draws_fe_names() over single bundles and *_by_group lists -----------
@@ -192,19 +193,19 @@ got <- .draws_fe_names(
   by_group,
   NULL
 )
-expect(
+expect_true(
   setequal(got, c("Intercept", "mso_band2", deployed, "mean_precip")),
-  "union over single bundles, NULLs and group lists (incl. a group named 'fe...')"
+  info = "union over single bundles, NULLs and group lists (incl. a group named 'fe...')"
 )
-expect(
+expect_true(
   identical(.draws_fe_names(NULL, NULL), character(0)),
-  "all-NULL input gives character(0)"
+  info = "all-NULL input gives character(0)"
 )
-expect(
+expect_true(
   refuses(.assert_no_zero_filled_climate(.draws_fe_names(by_group), panel)),
-  "a climate FE in ONE group of a grouped run is enough to refuse"
+  info = "a climate FE in ONE group of a grouped run is enough to refuse"
 )
-expect(
+expect_true(
   isTRUE(.assert_no_zero_filled_climate(
     .draws_fe_names(list(
       enso_east = fe_bundle(deployed),
@@ -212,34 +213,34 @@ expect(
     )),
     panel
   )),
-  "grouped run with the deployed term set in every group: passes"
+  info = "grouped run with the deployed term set in every group: passes"
 )
 
 # --- [6] .sim_panel_window() --------------------------------------------------
 cat("\n[6] .sim_panel_window()\n")
 sim <- list(horizon = list(start = "2026-06-01", end = "2027-03-01"))
 w <- .sim_panel_window(sim)
-expect(
+expect_true(
   identical(w, as.Date(c("2026-06-01", "2027-03-01"))),
-  "window = horizon start .. horizon end"
+  info = "window = horizon start .. horizon end"
 )
 w <- .sim_panel_window(sim, enso_sim_months_start = as.Date("2026-04-01"))
-expect(
+expect_true(
   identical(w[1], as.Date("2026-04-01")),
-  "an earlier smoothing handoff extends the window back"
+  info = "an earlier smoothing handoff extends the window back"
 )
 sim_wu <- c(
   sim,
   list(warmup = list(use_sim_trajectories = TRUE, warmup_months = 6L))
 )
-expect(
+expect_true(
   identical(.sim_panel_window(sim_wu)[1], as.Date("2025-12-01")),
-  "hybrid warmup extends the window back by warmup_months"
+  info = "hybrid warmup extends the window back by warmup_months"
 )
 w <- .sim_panel_window(list(horizon = list(start = "2026-06-01")))
-expect(
+expect_true(
   is.na(w[2]) && identical(w[1], as.Date("2026-06-01")),
-  "no horizon end: open-ended window"
+  info = "no horizon end: open-ended window"
 )
 
 # --- [7] every panel loader calls the guard ----------------------------------
@@ -255,13 +256,10 @@ for (cs in list(
   c("analysis/07b_simulator_v1.R", 1L)
 )) {
   # v1's own ungrouped loader
-  expect(
+  expect_true(
     n_calls(cs[1]) == as.integer(cs[2]),
-    sprintf("%s calls the guard %s time(s)", cs[1], cs[2])
+    info = sprintf("%s calls the guard %s time(s)", cs[1], cs[2])
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

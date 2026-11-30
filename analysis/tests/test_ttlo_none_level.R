@@ -16,8 +16,6 @@ suppressPackageStartupMessages({
   library(tidyr)
 })
 source("analysis/utils/smoothing_core.R") # base, simulator_core, spatpomp_core{,_c}
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 err_of <- function(expr) {
   tryCatch(
@@ -58,32 +56,32 @@ d <- c(
   .TTLO_NONE_DAYS,
   .TTLO_NONE_DAYS + 900
 )
-expect(
+expect_true(
   identical(bin_ttlo(d), bin_old(d)),
-  "B1 default bin_ttlo() = the pre-item-11 function (sentinel -> [6,Inf])"
+  info = "B1 default bin_ttlo() = the pre-item-11 function (sentinel -> [6,Inf])"
 )
 bn <- bin_ttlo(d, has_none = TRUE)
-expect(
+expect_true(
   identical(bn[1:56], bin_old(d)[1:56]) && all(tail(bn, 2) == "none"),
-  "B2 has_none: sentinel (and beyond) -> none, everything else unchanged"
+  info = "B2 has_none: sentinel (and beyond) -> none, everything else unchanged"
 )
-expect(
+expect_true(
   identical(
     ttlo_init_from_panel(c("none", "[2,3)", NA)),
     c(.TTLO_NONE_DAYS, 2 * 365.25, 6 * 365.25)
   ),
-  "B3 ttlo_init_from_panel: none -> sentinel; other labels and NA unchanged"
+  info = "B3 ttlo_init_from_panel: none -> sentinel; other labels and NA unchanged"
 )
-expect(
+expect_true(
   identical(ttlo_col_to_level("time_to_last_outbreaknone"), "none") &&
     identical(ttlo_col_to_level("time_to_last_outbreak6Inf"), "[6,Inf]") &&
     identical(ttlo_col_to_level("time_to_last_outbreak12"), "[1,2)"),
-  "B4 ttlo_col_to_level"
+  info = "B4 ttlo_col_to_level"
 )
-expect(
+expect_true(
   advance_ttlo(.TTLO_NONE_DAYS, 0L) >= .TTLO_NONE_DAYS &&
     advance_ttlo(.TTLO_NONE_DAYS, 1L) == 0,
-  "B5 advance_ttlo keeps the sentinel until an onset resets it to 0"
+  info = "B5 advance_ttlo keeps the sentinel until an onset resets it to 0"
 )
 
 # ===========================================================================
@@ -116,20 +114,20 @@ d_nolv <- make_draws_bundle_synthetic(
   active_terms = lvl_terms,
   fe_overrides = c("(Intercept)" = -40)
 )
-expect(
+expect_true(
   .draws_has_ttlo_none(d_lvl) &&
     !.draws_has_ttlo_none(d_nolv) &&
     !.draws_has_ttlo_none(NULL),
-  "D1 single bundle"
+  info = "D1 single bundle"
 )
-expect(
+expect_true(
   .draws_has_ttlo_none(list(a = d_lvl, b = d_lvl)) &&
     !.draws_has_ttlo_none(list(a = d_nolv)),
-  "D2 grouped list"
+  info = "D2 grouped list"
 )
-expect(
+expect_true(
   !is.null(err_of(.draws_has_ttlo_none(list(a = d_lvl, b = d_nolv)))),
-  "D3 mixed grouped set refused"
+  info = "D3 mixed grouped set refused"
 )
 
 # ===========================================================================
@@ -163,12 +161,12 @@ panel_tu <- tidyr::expand_grid(gid = frame_tu$gid, t_start = c(pre, months)) %>%
   as_tibble()
 horizon <- list(start = "2024-01-01", end = "2024-04-30")
 w0 <- build_warmup_state(panel_tu, frame_tu, horizon)
-expect(
+expect_true(
   identical(
     build_warmup_state(panel_tu, frame_tu, horizon, no_prior_onset = NULL),
     w0
   ),
-  "W1 no_prior_onset NULL = the pre-item-11 warm start"
+  info = "W1 no_prior_onset NULL = the pre-item-11 warm start"
 )
 w1 <- build_warmup_state(
   panel_tu,
@@ -176,9 +174,9 @@ w1 <- build_warmup_state(
   horizon,
   no_prior_onset = c(TRUE, TRUE, TRUE, FALSE)
 )
-expect(
+expect_true(
   identical(w1$u, c(.TTLO_NONE_DAYS, .TTLO_NONE_DAYS, w0$u[3], w0$u[4])),
-  "W2 sentinel only where no prior onset AND category NA / [6,Inf]"
+  info = "W2 sentinel only where no prior onset AND category NA / [6,Inf]"
 )
 surv <- tibble(
   gid = c("AAA_1_1", "AAA_1_1", "BBB_1_1", "BBB_2_1"),
@@ -186,21 +184,21 @@ surv <- tibble(
   outbreak = c(1L, 1L, 1L, 0L)
 )
 fo <- frame_first_onset(surv, frame_tu$gid)
-expect(
+expect_true(
   identical(fo, as.Date(c("2015-03-01", NA, "2024-02-01", NA))),
-  "W3 frame_first_onset (NA = never)"
+  info = "W3 frame_first_onset (NA = never)"
 )
-expect(
+expect_true(
   identical(
     ttlo_no_prior_onset_at(surv, frame_tu$gid, "2024-01-01"),
     c(FALSE, TRUE, TRUE, TRUE)
   ),
-  "W4 ttlo_no_prior_onset_at: an onset after the launch does not count"
+  info = "W4 ttlo_no_prior_onset_at: an onset after the launch does not count"
 )
-expect(
+expect_true(
   !is.null(err_of(.ttlo_no_prior_for_frame(frame_tu, "2024-01-01", TRUE))) &&
     is.null(.ttlo_no_prior_for_frame(frame_tu, "2024-01-01", FALSE)),
-  "W5 the level without frame$first_onset is refused; no level -> NULL"
+  info = "W5 the level without frame$first_onset is refused; no level -> NULL"
 )
 
 # ===========================================================================
@@ -220,27 +218,27 @@ old3 <- paste0(
   "      double yrs = (ud_n < 0.0 ? 1.0/365.0 : (ud_n + 1.0)/365.0);\n",
   "      int bin = (yrs<1.0)?0:(yrs<2.0)?1:(yrs<3.0)?2:(yrs<4.0)?3:(yrs<5.0)?4:(yrs<6.0)?5:6;\n"
 )
-expect(
+expect_true(
   identical(.ttlo_bin_c("ud[u]", "    ", TRUE), old1) &&
     identical(.ttlo_bin_c("ud[u]", "      ", FALSE), old2) &&
     identical(.ttlo_bin_c("ud_n", "      ", TRUE), old3),
-  "C1 without the level: the three chains equal the former literals"
+  info = "C1 without the level: the three chains equal the former literals"
 )
-expect(
+expect_true(
   grepl(
     "(ud[u] >= 1000000000.0) ? 7 :",
     .ttlo_bin_c("ud[u]", has_none = TRUE),
     fixed = TRUE
   ),
-  "C2 with the level: sentinel branch to bin 7"
+  info = "C2 with the level: sentinel branch to bin 7"
 )
 pc0 <- precompute_ttlo_coefs(.subset_draws(d_nolv, 1L), frame_tu)
 pc1 <- precompute_ttlo_coefs(.subset_draws(d_lvl, 1L), frame_tu)
-expect(
+expect_true(
   identical(names(pc0), paste0("ttlo_coef_b", 0:6)) &&
     identical(names(pc1), paste0("ttlo_coef_b", 0:7)) &&
     all(pc1$ttlo_coef_b7 == 80),
-  "C3 precompute_ttlo_coefs: b7 only with the level"
+  info = "C3 precompute_ttlo_coefs: b7 only with the level"
 )
 
 # ===========================================================================
@@ -274,9 +272,9 @@ v1 <- suppressWarnings(
 )
 y1 <- v1[as.Date(v1$month) == months[1], ]
 y1 <- as.vector(tapply(y1$Y, y1$gid, max)[frame_tu$gid])
-expect(
+expect_true(
   identical(unname(y1 == 1L), want),
-  "E1 v1 kernel: month-1 onsets = exactly the seeded no-prior units"
+  info = "E1 v1 kernel: month-1 onsets = exactly the seeded no-prior units"
 )
 window <- list(start = "2024-01-01", end = "2024-05-01")
 yout1 <- function(obj) {
@@ -294,13 +292,13 @@ o_c <- build_spatpomp_tu_c(
   fixed_draw_idx = 1L
 )
 yc <- yout1(o_c)
-expect(
+expect_true(
   identical(unname(yc == 1), want),
-  "E3 C kernel: month-1 onsets = the seeded units (with the level)"
+  info = "E3 C kernel: month-1 onsets = the seeded units (with the level)"
 )
-expect(
+expect_true(
   any(grepl("ttlo_coef_b7", rownames(o_c@covar@table))),
-  "E4 C build carries the b7 covariate"
+  info = "E4 C build carries the b7 covariate"
 )
 # Without the level the frame's first_onset is inert: identical to the plain frame.
 o_c0 <- build_spatpomp_tu_c(
@@ -319,14 +317,11 @@ o_c0f <- build_spatpomp_tu_c(
   n_draws_in_filter = 1L,
   fixed_draw_idx = 1L
 )
-expect(
+expect_true(
   identical(o_c0@covar@table, o_c0f@covar@table) &&
     identical(yout1(o_c0), yout1(o_c0f)) &&
     !any(grepl("ttlo_coef_b7", rownames(o_c0@covar@table))),
-  "E5 a fit without the level: first_onset inert, no b7"
+  info = "E5 a fit without the level: first_onset inert, no b7"
 )
 
-cat(sprintf("\n# Results: %d PASS  %d FAIL\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

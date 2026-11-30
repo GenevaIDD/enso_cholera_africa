@@ -17,8 +17,6 @@ suppressPackageStartupMessages({
   library(dplyr)
   library(tibble)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/base.R")
 source("analysis/utils/gid.R")
@@ -50,17 +48,17 @@ for (op in c("sum", "max")) {
     ref <- df %>%
       group_by(across(all_of(keys))) %>%
       summarise(a = f(x), b = f(y), .groups = "drop")
-    expect(
+    expect_true(
       identical(.sum_by_keys(df, keys, c(a = "x", b = "y"), op), ref),
-      sprintf(".sum_by_keys %s by %s", op, paste(keys, collapse = " x "))
+      info = sprintf(".sum_by_keys %s by %s", op, paste(keys, collapse = " x "))
     )
   }
 }
 by <- c("enso_group", "run", "analog_set", "replicate_id")
 y1 <- distinct(df[sample(n, 300), by])
-expect(
+expect_true(
   identical(.anti_join_rows(df, y1, by), anti_join(df, y1, by = by)),
-  ".anti_join_rows (missing keys match)"
+  info = ".anti_join_rows (missing keys match)"
 )
 y0 <- tibble(
   enso_group = "none",
@@ -68,13 +66,13 @@ y0 <- tibble(
   analog_set = NA_character_,
   replicate_id = 0L
 )
-expect(
+expect_true(
   identical(.anti_join_rows(df, y0, by), anti_join(df, y0, by = by)),
-  ".anti_join_rows, no match"
+  info = ".anti_join_rows, no match"
 )
-expect(
+expect_true(
   identical(.anti_join_rows(df, y1[0, ], by), anti_join(df, y1[0, ], by = by)),
-  ".anti_join_rows, empty y"
+  info = ".anti_join_rows, empty y"
 )
 
 # [2] every changed derivation helper == its version at commit cecdea9 (the
@@ -152,48 +150,48 @@ if (is.null(old_src)) {
       .groups = "drop"
     )
   st <- as.Date("2026-06-01")
-  expect(
+  expect_true(
     identical(
       window_cum_per_rep(cm, st, "enso_group"),
       old$window_cum_per_rep(cm, st, "enso_group")
     ),
-    "window_cum_per_rep (analog_set NA on the forecast rows)"
+    info = "window_cum_per_rep (analog_set NA on the forecast rows)"
   )
-  expect(
+  expect_true(
     identical(
       explosive_replicate_keys(cm, st, 2e5),
       old$explosive_replicate_keys(cm, st)
     ),
-    "explosive_replicate_keys"
+    info = "explosive_replicate_keys"
   )
-  expect(
+  expect_true(
     identical(
       pair_adm1_cum(am, "cases", "neutral"),
       old$pair_adm1_cum(am, "cases", "neutral")
     ),
-    "pair_adm1_cum"
+    info = "pair_adm1_cum"
   )
   prt <- mutate(
     cm,
     n_months = 5L,
     pop = ifelse(country == "KEN", NA, 1e6 + replicate_id)
   )
-  expect(
+  expect_true(
     identical(
       per_rep_totals(prt, "enso_group"),
       old$per_rep_totals(prt, "enso_group")
     ),
-    "per_rep_totals (NA pop key)"
+    info = "per_rep_totals (NA pop key)"
   )
   rib <- cm %>%
     mutate(run = factor(run, levels = c("forecast", "counterfactual"))) %>%
     group_by(run, analog_set, month, enso_group)
-  expect(
+  expect_true(
     identical(.case_onset_ribbon(rib), old$.case_onset_ribbon(rib)),
-    ".case_onset_ribbon"
+    info = ".case_onset_ribbon"
   )
   # gmax (per-gid explosive cap) is the one added element.
-  expect(
+  expect_true(
     identical(
       af_posterior_window_reps(am, cm, "attribution", st, cap = 2e5)[c(
         "reps",
@@ -201,10 +199,10 @@ if (is.null(old_src)) {
       )],
       old$af_posterior_window_reps(am, cm, "attribution", st)
     ),
-    "af_posterior_window_reps"
+    info = "af_posterior_window_reps"
   )
   am_nounit <- select(am, -unit)
-  expect(
+  expect_true(
     identical(
       af_posterior_window_reps(am_nounit, cm, "post_fork", st, cap = 2e5)[c(
         "reps",
@@ -212,7 +210,7 @@ if (is.null(old_src)) {
       )],
       old$af_posterior_window_reps(am_nounit, cm, "post_fork", st)
     ),
-    "af_posterior_window_reps, no unit column"
+    info = "af_posterior_window_reps, no unit column"
   )
   pop <- tibble(
     adm1_unit = adm1$adm1_unit,
@@ -245,9 +243,9 @@ if (is.null(old_src)) {
       .8,
       n_boot = B
     ))
-    expect(
+    expect_true(
       identical(a_new, a_old),
-      sprintf("attrib_exposure_tables, B = %d", B)
+      info = sprintf("attrib_exposure_tables, B = %d", B)
     )
     m_new <- suppressMessages(attrib_metrics_tables(
       am,
@@ -274,7 +272,10 @@ if (is.null(old_src)) {
       c(1, 2),
       n_boot = B
     ))
-    expect(identical(m_new, m_old), sprintf("attrib_metrics_tables, B = %d", B))
+    expect_true(
+      identical(m_new, m_old),
+      info = sprintf("attrib_metrics_tables, B = %d", B)
+    )
   }
 }
 
@@ -316,9 +317,9 @@ r2 <- suppressMessages(load_group_arm_runs(
   as.Date("2026-05-01"),
   verbose = TRUE
 ))
-expect(
+expect_true(
   calls == 1L && identical(r1, r2),
-  "same request: one load, the stored result returned"
+  info = "same request: one load, the stored result returned"
 )
 r3 <- suppressMessages(load_group_arm_runs(
   ctx,
@@ -326,7 +327,10 @@ r3 <- suppressMessages(load_group_arm_runs(
   "neutral",
   as.Date("2026-05-01")
 ))
-expect(calls == 2L && identical(r3$sets, "neutral"), "other sets: a new load")
+expect_true(
+  calls == 2L && identical(r3$sets, "neutral"),
+  info = "other sets: a new load"
+)
 ctx2 <- list2env(c(as.list(ctx), list(MAN = list(a = 2))))
 r4 <- suppressMessages(load_group_arm_runs(
   ctx2,
@@ -334,7 +338,7 @@ r4 <- suppressMessages(load_group_arm_runs(
   "neutral",
   as.Date("2026-05-01")
 ))
-expect(calls == 3L, "another manifest (an event view): a new load")
+expect_true(calls == 3L, info = "another manifest (an event view): a new load")
 ctx$RUN_LOAD_MEMO <- NULL
 r5 <- suppressMessages(load_group_arm_runs(
   ctx,
@@ -342,7 +346,7 @@ r5 <- suppressMessages(load_group_arm_runs(
   "neutral",
   as.Date("2026-05-01")
 ))
-expect(calls == 4L, "no memo in the context: loads directly")
+expect_true(calls == 4L, info = "no memo in the context: loads directly")
 
 # [4] the second round (pair_adm1_cum() fed one pair_adm1_cum_table() per
 #     cell, the bound run frames memoised with the load, the country -> region
@@ -400,12 +404,12 @@ if (is.null(old_src2)) {
   cum <- pair_adm1_cum_table(am)
   for (vc in c("cases", "outbreaks")) {
     for (aset in c("all", "neutral")) {
-      expect(
+      expect_true(
         identical(
           pair_adm1_cum(am, vc, aset, cum = cum),
           old2$pair_adm1_cum(am, vc, aset)
         ),
-        sprintf("pair_adm1_cum(cum = table) %s / %s", vc, aset)
+        info = sprintf("pair_adm1_cum(cum = table) %s / %s", vc, aset)
       )
     }
   }
@@ -417,12 +421,12 @@ if (is.null(old_src2)) {
       analog_set
     )
   )
-  expect(
+  expect_true(
     identical(
       pair_adm1_cum(am2, "outbreaks", "all", cum = pair_adm1_cum_table(am2)),
       old2$pair_adm1_cum(am2, "outbreaks", "all")
     ),
-    "pair_adm1_cum(cum), several sets on the forecast rows"
+    info = "pair_adm1_cum(cum), several sets on the forecast rows"
   )
 
   cm <- am %>%
@@ -446,20 +450,20 @@ if (is.null(old_src2)) {
     AFRO_region = c("W", "E", "W", "X")
   )
   cm_na <- bind_rows(cm, mutate(cm[1:3, ], country = NA_character_))
-  expect(
+  expect_true(
     identical(
       .lookup_join(cm_na, cr, "country"),
       left_join(cm_na, cr, by = "country")
     ),
-    ".lookup_join == left_join (unmatched and missing keys)"
+    info = ".lookup_join == left_join (unmatched and missing keys)"
   )
   cr_dup <- bind_rows(cr, tibble(country = "KEN", AFRO_region = "E2"))
-  expect(
+  expect_true(
     identical(
       suppressWarnings(.lookup_join(cm, cr_dup, "country")),
       suppressWarnings(left_join(cm, cr_dup, by = "country"))
     ),
-    ".lookup_join, repeated keys -> left_join"
+    info = ".lookup_join, repeated keys -> left_join"
   )
 
   runs <- list(
@@ -469,7 +473,7 @@ if (is.null(old_src2)) {
   ctx <- list2env(list(RUN_LOAD_MEMO = new.env(parent = emptyenv())))
   ctx$RUN_LOAD_MEMO$value <- runs
   b1 <- .bound_run_frames(ctx, runs)
-  expect(
+  expect_true(
     identical(
       b1,
       list(
@@ -477,22 +481,22 @@ if (is.null(old_src2)) {
         country_month = bind_rows(runs$country_month)
       )
     ),
-    ".bound_run_frames == bind_rows"
+    info = ".bound_run_frames == bind_rows"
   )
-  expect(
+  expect_true(
     identical(.bound_run_frames(ctx, runs), b1) &&
       !is.null(ctx$RUN_LOAD_MEMO$bound),
-    ".bound_run_frames: memoised with the load"
+    info = ".bound_run_frames: memoised with the load"
   )
   other <- list(
     adm1_month = runs$adm1_month[1],
     country_month = runs$country_month[1]
   )
   b2 <- .bound_run_frames(ctx, other)
-  expect(
+  expect_true(
     nrow(b2$adm1_month) < nrow(b1$adm1_month) &&
       identical(ctx$RUN_LOAD_MEMO$bound, b1),
-    ".bound_run_frames: another load is bound, the memo kept"
+    info = ".bound_run_frames: another load is bound, the memo kept"
   )
 
   # af_posterior: 3 units, 7 cycled draws over 60 replicates (unit hmmG has
@@ -519,24 +523,29 @@ if (is.null(old_src2)) {
         TRUE
       )
       for (by in c("enso_group", "country")) {
-        expect(
+        expect_true(
           identical(
             af_posterior_draw_table(pairs, by),
             old2$af_posterior_draw_table(pairs, by)
           ),
-          sprintf("af_posterior_draw_table %s / %s by %s", aset, metric, by)
+          info = sprintf(
+            "af_posterior_draw_table %s / %s by %s",
+            aset,
+            metric,
+            by
+          )
         )
       }
     }
   }
   p1 <- af_posterior_pairs(wr$reps, wr$explosive, draws, "all", "cases", TRUE)
   p1 <- p1[!duplicated(p1[, c("cell", "unit", "draw")]) | p1$unit != "hmmG", ]
-  expect(
+  expect_true(
     identical(
       af_posterior_draw_table(p1, "country"),
       old2$af_posterior_draw_table(p1, "country")
     ),
-    "af_posterior_draw_table, one replicate per draw in a unit"
+    info = "af_posterior_draw_table, one replicate per draw in a unit"
   )
   gs <- c(enso_east = "East", enso_nga = "NGA+GHA")
   # The legacy path (kept side by side): the speed-up equivalence is against
@@ -561,7 +570,7 @@ if (is.null(old_src2)) {
     min_reps = 5L,
     n_mc = 200L
   ))
-  expect(identical(t_new, t_old), "af_posterior_tables")
+  expect_true(identical(t_new, t_old), info = "af_posterior_tables")
 }
 
 # [5] the attribution cell table (attrib_cells()):
@@ -642,7 +651,7 @@ if (is.null(old_src3)) {
   a0 <- as.Date("2026-05-01")
   pf <- as.Date("2026-07-01")
   cells <- attrib_cell_table(a0, pf, cap = 2e5)
-  expect(
+  expect_true(
     identical(
       cells$window,
       c("attribution", "attribution", "post_fork", "post_fork")
@@ -653,7 +662,7 @@ if (is.null(old_src3)) {
         .cell_starts(cells),
         old3$.afp_forecast_cells(list(attrib_start = a0), pf)
       ),
-    "cell table: windows x guards in the former loop order, starts == .afp_forecast_cells()"
+    info = "cell table: windows x guards in the former loop order, starts == .afp_forecast_cells()"
   )
   sets <- c("all", "neutral")
   ae_new <- suppressMessages(attrib_exposure_windows(
@@ -681,7 +690,7 @@ if (is.null(old_src3)) {
     .8,
     n_boot = 15L
   ))
-  expect(identical(ae_new, ae_old), "attrib_exposure_windows")
+  expect_true(identical(ae_new, ae_old), info = "attrib_exposure_windows")
   mw_new <- suppressMessages(attrib_metrics_windows(
     am,
     cm,
@@ -713,7 +722,7 @@ if (is.null(old_src3)) {
     robust_exceed = .66,
     robust_agree = .8
   ))
-  expect(identical(mw_new, mw_old), "attrib_metrics_windows")
+  expect_true(identical(mw_new, mw_old), info = "attrib_metrics_windows")
   draws <- distinct(am, unit, replicate_id) %>%
     mutate(draw = ((replicate_id - 1L) %% 3L) + 1L)
   pw_new <- suppressMessages(attrib_exposure_posterior_windows(
@@ -742,7 +751,10 @@ if (is.null(old_src3)) {
     min_reps = 5L,
     n_mc = 100L
   ))
-  expect(identical(pw_new, pw_old), "attrib_exposure_posterior_windows")
+  expect_true(
+    identical(pw_new, pw_old),
+    info = "attrib_exposure_posterior_windows"
+  )
   inp <- list(
     adm1_month = am,
     country_month = cm,
@@ -756,14 +768,14 @@ if (is.null(old_src3)) {
     inp,
     old3$.afp_forecast_cells(inp, pf)
   )
-  expect(
+  expect_true(
     identical(sb_new[c("groups", "cells", "reps", "explosive")], sb_old),
-    "af_posterior_stash_build"
+    info = "af_posterior_stash_build"
   )
   dd <- bind_rows(lapply(names(sb_new$cells), function(k) {
     mutate(draws, cell = k, .before = 1L)
   }))
-  expect(
+  expect_true(
     identical(
       af_posterior_tables(
         sb_new$reps,
@@ -787,7 +799,7 @@ if (is.null(old_src3)) {
         n_mc = 100L
       )
     ),
-    "af_posterior_tables on the stash (guards from the cells)"
+    info = "af_posterior_tables on the stash (guards from the cells)"
   )
   ctx5 <- list2env(list(
     GROUP_SHORT_RUN = gs,
@@ -803,16 +815,13 @@ if (is.null(old_src3)) {
   ))
   ev_new <- suppressMessages(event_attrib_cells(inp, ctx5, sets))
   ev_old <- suppressMessages(old3$event_attrib_cells(inp, ctx5, sets))
-  expect(identical(ev_new, ev_old), "event_attrib_cells")
+  expect_true(identical(ev_new, ev_old), info = "event_attrib_cells")
   es_new <- af_posterior_stash_build(inp, event_cells(ctx5, a0, "ev1"))
   es_old <- old3$af_posterior_stash_build(inp, stats::setNames(a0, "ev1"))
-  expect(
+  expect_true(
     identical(es_new[c("groups", "cells", "reps", "explosive")], es_old),
-    "event af_posterior stash"
+    info = "event af_posterior stash"
   )
 }
 
-cat(sprintf("\n%d passed, %d failed\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

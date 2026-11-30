@@ -20,8 +20,6 @@ source("analysis/utils/base.R") # `%||%`
 source("analysis/utils/config.R")
 source("analysis/utils/paths.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 # Ratchet: any new collision fails; any allowlist entry that stops colliding
@@ -137,9 +135,9 @@ if (length(new_collisions)) {
     }
   }
 }
-expect(
+expect_true(
   length(new_collisions) == 0L,
-  "no config pair collides on (make_figure_dir, stem) outside KNOWN_COLLISIONS"
+  info = "no config pair collides on (make_figure_dir, stem) outside KNOWN_COLLISIONS"
 )
 
 # --- 2. allowlist is not stale ------------------------------------------------
@@ -150,9 +148,9 @@ if (length(stale)) {
   cat("        repaired -- delete from KNOWN_COLLISIONS:\n")
   cat(paste0("          - ", stale, "\n"), sep = "")
 }
-expect(length(stale) == 0L, "KNOWN_COLLISIONS carries no already-repaired key")
+expect_true(
+  length(stale) == 0L,
+  info = "KNOWN_COLLISIONS carries no already-repaired key"
+)
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

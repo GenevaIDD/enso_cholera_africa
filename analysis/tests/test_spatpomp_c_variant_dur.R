@@ -24,21 +24,8 @@ source("analysis/utils/spatpomp_core_c.R") # also sources spatpomp_core.R
 # ---------------------------------------------------------------------------
 # Test harness
 # ---------------------------------------------------------------------------
-.fails <- 0L
-.passes <- 0L
 
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
-expect_equal <- function(a, b, label, tol = 1e-9) {
-  ok <- isTRUE(all.equal(as.numeric(a), as.numeric(b), tolerance = tol))
-  if (!ok) {
-    cat(sprintf(
-      "         got  = %s\n         want = %s\n",
-      paste(head(round(as.numeric(a), 9), 12), collapse = " "),
-      paste(head(round(as.numeric(b), 9), 12), collapse = " ")
-    ))
-  }
-  expect_true(ok, label)
-}
 
 cat(
   "# test_spatpomp_c_variant_dur — duration C kernel smoke/structural checks\n\n"
@@ -174,14 +161,17 @@ obj_c_dur <- tryCatch(
 
 expect_true(
   !is.null(obj_c_dur),
-  "C-variant object with draws_dur builds without error"
+  info = "C-variant object with draws_dur builds without error"
 )
 
 if (!is.null(obj_c_dur)) {
-  expect_true(isTRUE(attr(obj_c_dur, "use_dur")), "use_dur attribute is TRUE")
+  expect_true(
+    isTRUE(attr(obj_c_dur, "use_dur")),
+    info = "use_dur attribute is TRUE"
+  )
   expect_true(
     !is.null(attr(obj_c_dur, "draws_dur_sub")),
-    "draws_dur_sub attribute set"
+    info = "draws_dur_sub attribute set"
   )
 
   U <- nrow(frame_tu)
@@ -235,7 +225,7 @@ if (!is.null(obj_c_dur)) {
   all_present <- all(dur_cols %in% names(aug_cov))
   expect_true(
     all_present,
-    sprintf(
+    info = sprintf(
       "all %d dur_* / active-mso covariate columns present",
       length(dur_cols)
     )
@@ -258,11 +248,11 @@ obj_c_nodur <- tryCatch(
 )
 expect_true(
   !is.null(obj_c_nodur),
-  "C-variant object without draws_dur still builds"
+  info = "C-variant object without draws_dur still builds"
 )
 expect_true(
   !isTRUE(attr(obj_c_nodur, "use_dur")),
-  "use_dur attribute FALSE/NULL when draws_dur omitted"
+  info = "use_dur attribute FALSE/NULL when draws_dur omitted"
 )
 
 # ===========================================================================
@@ -322,7 +312,7 @@ draws_dur_A <- make_draws_bundle_synthetic(
   active_terms = c("(Intercept)")
 )
 res_A <- run_scenario(draws_dur_A, "A(never-cease)")
-expect_true(!is.null(res_A), "T2 A: C-variant builds and simulates")
+expect_true(!is.null(res_A), info = "T2 A: C-variant builds and simulates")
 
 if (!is.null(res_A)) {
   U <- nrow(frame_tu)
@@ -330,12 +320,13 @@ if (!is.null(res_A)) {
   mat_mso_c <- extract_state(res_A$sm_c, res_A$obj_c, "mso")
   expect_true(
     all(mat_active_c == 1),
-    "T2 A: C-variant active = 1 for all (unit, month)"
+    info = "T2 A: C-variant active = 1 for all (unit, month)"
   )
   expect_equal(
-    mat_mso_c[, 1],
-    seq_len(n_months),
-    "T2 A: C-variant mso increments 1,2,3,... (no re-onset, always active)"
+    as.numeric(mat_mso_c[, 1]),
+    as.numeric(seq_len(n_months)),
+    tolerance = 1e-9,
+    info = "T2 A: C-variant mso increments 1,2,3,... (no re-onset, always active)"
   )
 }
 
@@ -348,7 +339,7 @@ draws_dur_B <- make_draws_bundle_synthetic(
   active_terms = c("(Intercept)")
 )
 res_B <- run_scenario(draws_dur_B, "B(always-cease)")
-expect_true(!is.null(res_B), "T2 B: C-variant builds and simulates")
+expect_true(!is.null(res_B), info = "T2 B: C-variant builds and simulates")
 
 if (!is.null(res_B)) {
   mat_yout_c <- extract_state(res_B$sm_c, res_B$obj_c, "Yout")
@@ -356,15 +347,15 @@ if (!is.null(res_B)) {
   mat_mso_c <- extract_state(res_B$sm_c, res_B$obj_c, "mso")
   expect_true(
     all(mat_yout_c == 1),
-    "T2 B: C-variant Yout = 1 every month (re-onset every step)"
+    info = "T2 B: C-variant Yout = 1 every month (re-onset every step)"
   )
   expect_true(
     all(mat_active_c == 0),
-    "T2 B: C-variant active = 0 at end of every step (cessation same-step)"
+    info = "T2 B: C-variant active = 0 at end of every step (cessation same-step)"
   )
   expect_true(
     all(mat_mso_c == 0),
-    "T2 B: C-variant mso = 0 at end of every step (reset on cessation)"
+    info = "T2 B: C-variant mso = 0 at end of every step (reset on cessation)"
   )
 }
 
@@ -426,7 +417,7 @@ obj_c3 <- tryCatch(
     NULL
   }
 )
-expect_true(!is.null(obj_c3), "T3: C-variant (factor mso-band) builds")
+expect_true(!is.null(obj_c3), info = "T3: C-variant (factor mso-band) builds")
 
 if (!is.null(obj_c3)) {
   blks_c3 <- make_block_list(obj_c3, frame_tu4)
@@ -444,7 +435,7 @@ if (!is.null(obj_c3)) {
   }
   expect_true(
     is.finite(ll_c3),
-    sprintf("T3: C-variant logLik finite (%.3f)", ll_c3 %||% NaN)
+    info = sprintf("T3: C-variant logLik finite (%.3f)", ll_c3 %||% NaN)
   )
 } else {
   cat("  SKIP   T3 — object build failed\n")
@@ -622,12 +613,12 @@ obj_c4 <- tryCatch(
     NULL
   }
 )
-expect_true(!is.null(obj_c4), "T4: grouped C-variant builds")
+expect_true(!is.null(obj_c4), info = "T4: grouped C-variant builds")
 
 if (!is.null(obj_c4)) {
   expect_true(
     isTRUE(attr(obj_c4, "use_dur")),
-    "T4: grouped C-variant use_dur=TRUE"
+    info = "T4: grouped C-variant use_dur=TRUE"
   )
 
   blks_c4 <- make_block_list(obj_c4, ft_grp)
@@ -645,7 +636,10 @@ if (!is.null(obj_c4)) {
   }
   expect_true(
     is.finite(ll_c4),
-    sprintf("T4: C-variant (grouped) logLik finite (%.3f)", ll_c4 %||% NaN)
+    info = sprintf(
+      "T4: C-variant (grouped) logLik finite (%.3f)",
+      ll_c4 %||% NaN
+    )
   )
 } else {
   cat("  SKIP   T4 — object build failed\n")
@@ -710,7 +704,7 @@ o_noh <- build12(dur_noh)
 o_h <- build12(dur_harm5)
 expect_true(
   !is.null(o_noh) && !is.null(o_h),
-  "T5: both C-variant objects build"
+  info = "T5: both C-variant objects build"
 )
 
 if (!is.null(o_noh) && !is.null(o_h)) {
@@ -719,11 +713,11 @@ if (!is.null(o_noh) && !is.null(o_h)) {
   expect_true(
     length(attr(o_noh, "dur_covar_map")) == 0L &&
       !any(grepl("^sin_month", rownames(tb_noh))),
-    "T5: no harmonics -> empty dur_covar_map and no harmonic covariate columns"
+    info = "T5: no harmonics -> empty dur_covar_map and no harmonic covariate columns"
   )
   expect_true(
     identical(unname(attr(o_h, "dur_covar_map")), names(harm5)),
-    "T5: harmonics -> dur_covar_map maps the four terms to themselves"
+    info = "T5: harmonics -> dur_covar_map maps the four terms to themselves"
   )
   lp_rows <- function(tb) {
     tb[grep("^dur_lp_static", rownames(tb)), , drop = FALSE]
@@ -740,7 +734,7 @@ if (!is.null(o_noh) && !is.null(o_h)) {
   got <- d_lp[, seq_len(12L), drop = FALSE]
   expect_true(
     max(abs(sweep(got, 2, want))) < 1e-12,
-    sprintf(
+    info = sprintf(
       "T5: dur_lp_static shift = b . harmonics(month) in every unit and month (max err %.2g)",
       max(abs(sweep(got, 2, want)))
     )
@@ -751,14 +745,12 @@ if (!is.null(o_noh) && !is.null(o_h)) {
   )
   expect_true(
     identical(tb_h[other, , drop = FALSE], tb_noh[other, , drop = FALSE]),
-    "T5: every other covariate column is unchanged"
+    info = "T5: every other covariate column is unchanged"
   )
 }
 
 # ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
-cat(sprintf("\n# Results: %d PASS  %d FAIL\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(status = 1L)
-}
+
+test_done()

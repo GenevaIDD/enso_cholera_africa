@@ -17,8 +17,6 @@ suppressMessages({
 })
 
 source("analysis/tests/helpers.R")
-PASS <- 0L
-FAIL <- 0L
 
 source("analysis/utils/base.R")
 source("analysis/utils/gid.R")
@@ -40,27 +38,27 @@ cat("== test_duration_censoring ==\n")
 cat("\n-- bin_mso\n")
 
 b <- bin_mso(c(1, 2, 3, 4, 5, 6, 8, 9, 40))
-expect(
+expect_true(
   identical(
     as.character(b),
     c("1", "2", "3", "4-5", "4-5", "6-8", "6-8", "9+", "9+")
   ),
-  "bin_mso labels the default breaks as 1/2/3/4-5/6-8/9+"
+  info = "bin_mso labels the default breaks as 1/2/3/4-5/6-8/9+"
 )
-expect(
+expect_true(
   identical(levels(b), c("1", "2", "3", "4-5", "6-8", "9+")),
-  "bin_mso level order follows the break order"
+  info = "bin_mso level order follows the break order"
 )
-expect(
+expect_true(
   inherits(try(bin_mso(1:3, breaks = c(1, 2, 3)), silent = TRUE), "try-error"),
-  "bin_mso rejects breaks that do not end in Inf"
+  info = "bin_mso rejects breaks that do not end in Inf"
 )
-expect(
+expect_true(
   identical(
     as.character(bin_mso(c(1, 4, 9), breaks = c(1, 4, Inf))),
     c("1-3", "4+", "4+")
   ),
-  "bin_mso honours a custom break vector (the parsimony variant)"
+  info = "bin_mso honours a custom break vector (the parsimony variant)"
 )
 
 # ---------------------------------------------------------------------------
@@ -76,20 +74,20 @@ ep <- tibble(
 
 x <- .expand_active_months(ep)
 
-expect(
+expect_true(
   nrow(x) == 1 + 2 + 4 + 1,
-  "row count is the sum of spanned calendar months"
+  info = "row count is the sum of spanned calendar months"
 )
-expect(
+expect_true(
   all(x$mso[x$episode_id == "spans_year"] == 1:4),
-  "mso is 1-based and consecutive within an episode"
+  info = "mso is 1-based and consecutive within an episode"
 )
-expect(
+expect_true(
   all(
     x$month[x$episode_id == "spans_year"] ==
       as.Date(c("2015-11-01", "2015-12-01", "2016-01-01", "2016-02-01"))
   ),
-  "month expansion crosses a year boundary correctly"
+  info = "month expansion crosses a year boundary correctly"
 )
 
 # Exposure is INCLUSIVE of both endpoints, so it sums to duration_days + 1.
@@ -102,26 +100,29 @@ tot <- x %>%
     ep %>% transmute(episode_id, d = as.numeric(TR - TL) + 1),
     by = "episode_id"
   )
-expect(all(tot$s == tot$d), "exposure sums to (TR - TL) + 1 for every episode")
-
-expect(
-  x$exposure[x$episode_id == "single_day"] == 1,
-  "a same-day episode contributes exactly 1 day of exposure, not 0"
+expect_true(
+  all(tot$s == tot$d),
+  info = "exposure sums to (TR - TL) + 1 for every episode"
 )
-expect(
+
+expect_true(
+  x$exposure[x$episode_id == "single_day"] == 1,
+  info = "a same-day episode contributes exactly 1 day of exposure, not 0"
+)
+expect_true(
   x$exposure[x$episode_id == "one_month"] == 24,
-  "a wholly-within-month episode gets its actual day count (2015-03-05..28 = 24)"
+  info = "a wholly-within-month episode gets its actual day count (2015-03-05..28 = 24)"
 )
 sp <- x %>% filter(episode_id == "spans_year")
-expect(
+expect_true(
   sp$exposure[1] == 17 &&
     sp$exposure[2] == 31 &&
     sp$exposure[3] == 31 &&
     sp$exposure[4] == 3,
-  "first and last months are partial, interior months are full"
+  info = "first and last months are partial, interior months are full"
 )
 
-expect(
+expect_true(
   inherits(
     try(
       .expand_active_months(
@@ -135,7 +136,7 @@ expect(
     ),
     "try-error"
   ),
-  ".expand_active_months rejects TR < TL rather than emitting negative exposure"
+  info = ".expand_active_months rejects TR < TL rather than emitting negative exposure"
 )
 
 # ---------------------------------------------------------------------------
@@ -160,20 +161,20 @@ ser <- tibble(
 )
 
 f <- flag_right_censored(eps, ser, censor_tol_days = 31L)
-expect(
+expect_true(
   identical(f$censored, c(TRUE, FALSE, TRUE, FALSE)),
-  "censoring fires within the tolerance of the series end, and only there"
+  info = "censoring fires within the tolerance of the series end, and only there"
 )
 
 f0 <- flag_right_censored(eps, ser, censor_tol_days = 0L)
-expect(
+expect_true(
   identical(f0$censored, c(FALSE, FALSE, FALSE, FALSE)),
-  "tolerance 0 requires TR to reach the series end exactly"
+  info = "tolerance 0 requires TR to reach the series end exactly"
 )
 
-expect(
+expect_true(
   is.na(f$series_end[4]) && !f$censored[4],
-  "an episode with no series end is treated as uncensored, not as NA"
+  info = "an episode with no series end is treated as uncensored, not as NA"
 )
 
 # ---------------------------------------------------------------------------
@@ -194,17 +195,17 @@ pan <- .expand_active_months(ep) %>%
 by_ep <- pan %>%
   group_by(episode_id) %>%
   summarise(n_ended = sum(ended), cens = first(censored), .groups = "drop")
-expect(
+expect_true(
   all(by_ep$n_ended == as.integer(!by_ep$cens)),
-  "`ended` fires exactly once per uncensored episode and never for a censored one"
+  info = "`ended` fires exactly once per uncensored episode and never for a censored one"
 )
-expect(
+expect_true(
   all(pan$ended[pan$mso < pan$n_months] == 0L),
-  "no interior active month is ever marked as the end"
+  info = "no interior active month is ever marked as the end"
 )
-expect(
+expect_true(
   all(is.finite(pan$log_offset)),
-  "log_offset is finite everywhere (pmax guards log(0))"
+  info = "log_offset is finite everywhere (pmax guards log(0))"
 )
 
 # ---------------------------------------------------------------------------
@@ -239,10 +240,10 @@ if (!file.exists(DUR_PATH)) {
     )
 
   tza <- ep_lvl %>% filter(country == "TZA")
-  expect(nrow(tza) > 0, "corpus carries TZA episodes at all")
-  expect(
+  expect_true(nrow(tza) > 0, info = "corpus carries TZA episodes at all")
+  expect_true(
     sum(tza$censored) > 0,
-    "TZA has right-censored episodes (its series is documented to end in 2019)"
+    info = "TZA has right-censored episodes (its series is documented to end in 2019)"
   )
 
   # The truncation must be where the documentation says it is. A censoring rule
@@ -250,26 +251,26 @@ if (!file.exists(DUR_PATH)) {
   tza_cens_max <- suppressWarnings(max(as.Date(d$TR[
     d$country == "TZA" & d$censored
   ])))
-  expect(
+  expect_true(
     is.finite(as.numeric(tza_cens_max)) &&
       year(tza_cens_max) <= 2019,
-    sprintf(
+    info = sprintf(
       "TZA censoring sits at the 2019 boundary (latest censored TR = %s)",
       format(tza_cens_max)
     )
   )
 
-  expect(
+  expect_true(
     nrow(d) == sum(ep_lvl$n_months),
-    "panel row count equals the sum of active months (no lost/duplicated rows)"
+    info = "panel row count equals the sum of active months (no lost/duplicated rows)"
   )
-  expect(
+  expect_true(
     all(ep_lvl$n_ended == as.integer(!ep_lvl$censored)),
-    "the `ended` contract holds on the real panel"
+    info = "the `ended` contract holds on the real panel"
   )
-  expect(
+  expect_true(
     all(d$exposure >= 1 & d$exposure <= 31),
-    "every row carries between 1 and 31 days of exposure"
+    info = "every row carries between 1 and 31 days of exposure"
   )
 
   # Non-flat hazard. If this fails the mso baseline is pointless and the model
@@ -279,9 +280,9 @@ if (!file.exists(DUR_PATH)) {
     summarise(at_risk = n(), events = sum(ended), .groups = "drop") %>%
     filter(at_risk >= 30) %>%
     mutate(h = events / at_risk)
-  expect(
+  expect_true(
     nrow(haz) >= 3 && max(haz$h) / max(min(haz$h), 1e-6) > 1.2,
-    sprintf(
+    info = sprintf(
       "empirical cessation hazard varies across mso bands (%.4f - %.4f)",
       min(haz$h),
       max(haz$h)
@@ -291,17 +292,10 @@ if (!file.exists(DUR_PATH)) {
   # Censoring must not be so aggressive that the event count collapses, nor so
   # lax that nothing is censored. Both failure modes bias the hazard.
   fr <- mean(ep_lvl$censored)
-  expect(
+  expect_true(
     fr > 0.01 && fr < 0.30,
-    sprintf("censored fraction is plausible (%.1f%%)", 100 * fr)
+    info = sprintf("censored fraction is plausible (%.1f%%)", 100 * fr)
   )
 }
 
-cat(sprintf(
-  "\n== test_duration_censoring: %d passed, %d failed ==\n",
-  PASS,
-  FAIL
-))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

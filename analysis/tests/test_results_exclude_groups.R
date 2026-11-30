@@ -18,8 +18,6 @@ source("analysis/utils/base.R")
 source("analysis/utils/config.R")
 source("analysis/utils/paths.R")
 source("analysis/utils/results_core.R")
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 errmsg <- function(expr) {
   tryCatch(
@@ -34,15 +32,15 @@ errmsg <- function(expr) {
 # [1] defaults and the current results records exclude nothing; the records on
 #     the legacy registry keep enso_central.
 cat("# [1] configs\n")
-expect(
+expect_true(
   !length(get_default_options()$results$scope$exclude_groups),
-  "default exclude_groups is empty"
+  info = "default exclude_groups is empty"
 )
 for (f in sort(list.files("analysis/configs/results", pattern = "\\.yml$"))) {
   y <- yaml::read_yaml(file.path("analysis/configs/results", f))
-  expect(
+  expect_true(
     !length(y$results$scope$exclude_groups),
-    sprintf("%s excludes nothing", f)
+    info = sprintf("%s excludes nothing", f)
   )
 }
 
@@ -77,17 +75,17 @@ sys.source("analysis/utils/results_derive.R", envir = env, keep.source = FALSE)
 env$load_enso_grouping <- load_enso_grouping
 man <- yaml::read_yaml(man_kl)
 e <- errmsg(env$.resolve_exclude_groups("enso_central", man, reg))
-expect(
+expect_true(
   !is.null(e) && grepl("enso_central", e) && grepl(reg, e, fixed = TRUE),
-  "a name that is no registry group is an error naming the registry"
+  info = "a name that is no registry group is an error naming the registry"
 )
-expect(
+expect_true(
   is.null(errmsg(env$.resolve_exclude_groups(
     character(0),
     man,
     file.path(root, "absent.csv")
   ))),
-  "nothing excluded: the registry is not read"
+  info = "nothing excluded: the registry is not read"
 )
 msg <- NULL
 withCallingHandlers(
@@ -97,7 +95,10 @@ withCallingHandlers(
     invokeRestart("muffleMessage")
   }
 )
-expect(is.null(msg), "a skipped manifest group is accepted silently")
+expect_true(
+  is.null(msg),
+  info = "a skipped manifest group is accepted silently"
+)
 y2 <- yaml::read_yaml(man_kl)
 y2$skipped_groups <- NULL
 withCallingHandlers(
@@ -107,9 +108,9 @@ withCallingHandlers(
     invokeRestart("muffleMessage")
   }
 )
-expect(
+expect_true(
   !is.null(msg) && grepl("no-op", msg),
-  "a registry group absent from the manifest is a no-op with a message"
+  info = "a registry group absent from the manifest is a no-op with a message"
 )
 
 # [3] results_core.R::.RESULTS_STAMP_NORMALISE on scope.exclude_groups: a stamp
@@ -130,42 +131,45 @@ d <- .results_decision_diff(
   stamp_of("enso_central", man_kl),
   cfg_res(list(), man_kl)
 )
-expect(
+expect_true(
   !length(d),
-  "stamp [enso_central] fresh under [] when the manifest lacks the group (kl registry)"
+  info = "stamp [enso_central] fresh under [] when the manifest lacks the group (kl registry)"
 )
 d <- .results_decision_diff(
   stamp_of("enso_central", man_leg),
   cfg_res(list(), man_leg)
 )
-expect(
+expect_true(
   length(d) == 1L && grepl("scope.exclude_groups", d),
-  "stale when the manifest has the group (legacy registry)"
+  info = "stale when the manifest has the group (legacy registry)"
 )
 d <- .results_decision_diff(
   stamp_of("enso_west", man_kl),
   cfg_res(list(), man_kl)
 )
-expect(
+expect_true(
   length(d) == 1L && grepl("scope.exclude_groups", d),
-  "stamp [enso_west] (a manifest group) stale under []"
+  info = "stamp [enso_west] (a manifest group) stale under []"
 )
 d <- .results_decision_diff(
   stamp_of(c("enso_west", "enso_central"), man_kl),
   cfg_res("enso_west", man_kl)
 )
-expect(!length(d), "only the manifest groups of the exclusion are compared")
+expect_true(
+  !length(d),
+  info = "only the manifest groups of the exclusion are compared"
+)
 bad <- file.path(root, "absent.yml")
 d <- .results_decision_diff(stamp_of("enso_central", bad), cfg_res(list(), bad))
-expect(
+expect_true(
   length(d) == 1L && grepl("scope.exclude_groups", d),
-  "unreadable manifest: strict comparison"
+  info = "unreadable manifest: strict comparison"
 )
-expect(
+expect_true(
   is.list(.RESULTS_STAMP_NORMALISE) &&
     all(vapply(.RESULTS_STAMP_NORMALISE, is.function, logical(1))) &&
     identical(names(formals(.RESULTS_STAMP_NORMALISE[[1]])), c("x", "res")),
-  ".RESULTS_STAMP_NORMALISE: named list of function(x, res)"
+  info = ".RESULTS_STAMP_NORMALISE: named list of function(x, res)"
 )
 
 # [4] the derivation.enso_phase.smoothing back-compat entry keeps an artefact
@@ -174,20 +178,17 @@ cat("# [4] derivation.enso_phase.smoothing back-compat\n")
 want <- cfg_res(list(), man_kl)
 want$derivation$enso_phase <- list(smoothing = "threshold")
 d <- .results_decision_diff(stamp_of(list(), man_kl), want)
-expect(!length(d), "artefact stamped before the key is fresh under threshold")
+expect_true(
+  !length(d),
+  info = "artefact stamped before the key is fresh under threshold"
+)
 want$derivation$enso_phase$smoothing <- "episode"
 d <- .results_decision_diff(stamp_of(list(), man_kl), want)
-expect(
+expect_true(
   length(d) == 1L && grepl("enso_phase.smoothing", d),
-  "and re-derives under episode"
+  info = "and re-derives under episode"
 )
 
 unlink(root, recursive = TRUE)
-cat(sprintf(
-  "\n[test_results_exclude_groups] %d passed, %d failed\n",
-  PASS,
-  FAIL
-))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+
+test_done()

@@ -15,8 +15,6 @@ suppressPackageStartupMessages({
   library(tibble)
   library(qs2)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 for (m in c("base", "config", "paths", "provenance", "gid", "sim_io")) {
   source(sprintf("analysis/utils/%s.R", m))
@@ -44,34 +42,37 @@ ms <- tidyr::expand_grid(
 #     flagged with keep_beyond; unmapped ISO3 refused; country_col path.
 cat("\n[1] monthly\n")
 c1 <- censor_sim_by_country(ms, hz)
-expect(
+expect_true(
   max(c1$month[startsWith(c1$gid, "KEN")]) == as.Date("2027-01-01") &&
     max(c1$month[startsWith(c1$gid, "ETH")]) == as.Date("2027-06-01"),
-  "each country cut at its own horizon"
+  info = "each country cut at its own horizon"
 )
-expect(nrow(c1) == 2L * (3L + 8L), "row count = reps x (KEN 3 + ETH 8 months)")
+expect_true(
+  nrow(c1) == 2L * (3L + 8L),
+  info = "row count = reps x (KEN 3 + ETH 8 months)"
+)
 c2 <- censor_sim_by_country(ms, hz, keep_beyond = TRUE)
-expect(
+expect_true(
   nrow(c2) == nrow(ms) && sum(c2$beyond_firm_horizon) == nrow(ms) - nrow(c1),
-  "keep_beyond flags instead of dropping"
+  info = "keep_beyond flags instead of dropping"
 )
 ms_chr <- ms %>% mutate(month = format(month))
-expect(
+expect_true(
   identical(nrow(censor_sim_by_country(ms_chr, hz)), nrow(c1)),
-  "character month column handled"
+  info = "character month column handled"
 )
-expect(
+expect_true(
   !is.null(err_of(censor_sim_by_country(ms, hz["KEN"]))),
-  "ISO3 without a horizon refused"
+  info = "ISO3 without a horizon refused"
 )
 cc <- ms %>% mutate(country = substr(gid, 1, 3)) %>% select(-gid)
-expect(
+expect_true(
   nrow(censor_sim_by_country(cc, hz, country_col = "country")) == nrow(c1),
-  "country_col path"
+  info = "country_col path"
 )
-expect(
+expect_true(
   nrow(censor_sim_by_country(ms[0, ], hz)) == 0L,
-  "empty frame passes through"
+  info = "empty frame passes through"
 )
 
 # [2] events: starts past the horizon dropped; open episodes flagged
@@ -84,11 +85,14 @@ et <- tibble(
   end_month = as.Date(c("2027-04-01", "2027-04-01", "2027-05-01"))
 )
 e1 <- censor_sim_by_country(et, hz, month_col = "start_month", kind = "events")
-expect(
+expect_true(
   nrow(e1) == 2L && identical(e1$right_censored, c(TRUE, FALSE)),
-  "late start dropped; open episode right_censored"
+  info = "late start dropped; open episode right_censored"
 )
-expect(identical(e1$end_month, et$end_month[c(1, 3)]), "end_month untouched")
+expect_true(
+  identical(e1$end_month, et$end_month[c(1, 3)]),
+  info = "end_month untouched"
+)
 
 # [3] manifest readers on a v1 manifest: units = groups, runs = the groups'
 #     run fields, firm == unit horizon, country -> group.
@@ -119,38 +123,41 @@ man1 <- list(
   )
 )
 u1 <- manifest_units(man1)
-expect(
+expect_true(
   identical(names(u1), c("enso_east", "enso_horn")) &&
     identical(u1$enso_east$members, c("KEN", "TZA")) &&
     identical(u1$enso_east$groups, "enso_east"),
-  "v1 units = groups"
+  info = "v1 units = groups"
 )
 r1 <- manifest_runs(man1, "factual")
-expect(identical(r1$enso_horn$merged_dir, "md_f_h"), "v1 factual runs")
+expect_true(
+  identical(r1$enso_horn$merged_dir, "md_f_h"),
+  info = "v1 factual runs"
+)
 rc <- manifest_runs(man1, "counterfactual")
-expect(
+expect_true(
   identical(rc$enso_east$merged_dir, "md_c_e_n") &&
     identical(rc$enso_horn$merged_dir, "md_c_h"),
-  "v1 counterfactual: set entry, else the flat primary alias"
+  info = "v1 counterfactual: set entry, else the flat primary alias"
 )
-expect(
+expect_true(
   length(manifest_runs(man1, "counterfactual", "elnino")) == 0L,
-  "absent set -> no run"
+  info = "absent set -> no run"
 )
-expect(
+expect_true(
   identical(
     manifest_country_horizons(man1, "firm"),
     manifest_country_horizons(man1, "unit")
   ) &&
     identical(manifest_country_horizons(man1)[["TZA"]], "2027-01-01"),
-  "v1: firm == unit horizon"
+  info = "v1: firm == unit horizon"
 )
-expect(
+expect_true(
   identical(
     unname(manifest_country_groups(man1)[c("KEN", "ETH")]),
     c("enso_east", "enso_horn")
   ),
-  "v1 country -> group"
+  info = "v1 country -> group"
 )
 
 # [4] the same readers on a v2 manifest: units, per-country firm vs unit
@@ -193,16 +200,16 @@ man2 <- c(
     )
   )
 )
-expect(identical(names(manifest_units(man2)), "eh"), "v2 units")
-expect(
+expect_true(identical(names(manifest_units(man2)), "eh"), info = "v2 units")
+expect_true(
   identical(manifest_runs(man2)$eh$merged_dir, "md_f_eh") &&
     identical(manifest_runs(man2, "counterfactual")$eh$merged_dir, "md_c_eh"),
-  "v2 runs per unit"
+  info = "v2 runs per unit"
 )
-expect(
+expect_true(
   identical(manifest_country_horizons(man2, "firm")[["KEN"]], "2027-01-01") &&
     identical(manifest_country_horizons(man2, "unit")[["KEN"]], "2027-06-01"),
-  "v2 firm vs unit horizon"
+  info = "v2 firm vs unit horizon"
 )
 
 # [5] combine_group_runs(): horizon_by_country = NULL is the scalar behaviour;
@@ -225,10 +232,13 @@ b <- suppressMessages(combine_group_runs(
   "2027-08-01",
   horizon_by_country = hz
 ))
-expect(nrow(a$monthly_summary) == nrow(ms), "NULL map: scalar cutoff only")
-expect(
+expect_true(
+  nrow(a$monthly_summary) == nrow(ms),
+  info = "NULL map: scalar cutoff only"
+)
+expect_true(
   nrow(b$monthly_summary) == nrow(c1) && nrow(b$event_table) == 2L,
-  "map: per-country censor"
+  info = "map: per-country censor"
 )
 
 # [6] results_core::load_sim_run_monthly(): optional per-country censor and the
@@ -264,23 +274,23 @@ L2 <- rc_env$load_sim_run_monthly(
   horizon_by_country = hz,
   keep_beyond = TRUE
 )
-expect(
+expect_true(
   nrow(L0$country_month) == 2L * 2L * length(months),
-  "no map: every month"
+  info = "no map: every month"
 )
-expect(
+expect_true(
   max(L1$country_month$month[L1$country_month$country == "KEN"]) ==
     as.Date("2027-01-01"),
-  "map: KEN stops at its firm horizon"
+  info = "map: KEN stops at its firm horizon"
 )
-expect(
+expect_true(
   "beyond_firm_horizon" %in%
     names(L2$country_month) &&
     nrow(L2$country_month) == nrow(L0$country_month),
-  "keep_beyond: all months, flag column"
+  info = "keep_beyond: all months, flag column"
 )
 # max_gid_cases (per-gid explosive cap) comes after country.
-expect(
+expect_true(
   identical(
     names(L0$country_month),
     c(
@@ -293,7 +303,7 @@ expect(
       "run"
     )
   ),
-  "no map: column layout unchanged"
+  info = "no map: column layout unchanged"
 )
 
 # [7] manifest_country_horizons() prefers countries.<iso>.firm_horizon_end /
@@ -304,33 +314,33 @@ cat("\n[7] per-country horizons in countries.<iso> (season ends, 2026-10-27)\n")
 # event / forecast layout: a country's own firm horizon wins over its group's
 man3 <- man2
 man3$countries$TZA$firm_horizon_end <- "2026-12-01"
-expect(
+expect_true(
   identical(manifest_country_horizons(man3, "firm")[["TZA"]], "2026-12-01") &&
     identical(manifest_country_horizons(man3, "firm")[["KEN"]], "2027-01-01"),
-  "countries.<iso>.firm_horizon_end wins; others unchanged"
+  info = "countries.<iso>.firm_horizon_end wins; others unchanged"
 )
-expect(
+expect_true(
   identical(manifest_country_horizons(man3, "unit")[["TZA"]], "2027-06-01"),
-  "unit horizon from the unit"
+  info = "unit horizon from the unit"
 )
 man3$countries$TZA$unit_horizon_end <- "2027-03-01"
-expect(
+expect_true(
   identical(manifest_country_horizons(man3, "unit")[["TZA"]], "2027-03-01"),
-  "countries.<iso>.unit_horizon_end wins over the unit's"
+  info = "countries.<iso>.unit_horizon_end wins over the unit's"
 )
 # a v2 manifest whose country entries carry no horizon (registry hindcast today)
 man4 <- man2
 man4$countries <- lapply(man4$countries, function(x) x[c("group", "unit")])
-expect(
+expect_true(
   identical(
     manifest_country_horizons(man4, "firm"),
     manifest_country_horizons(man2, "firm")
   ),
-  "country entries without horizons: the group's (unchanged)"
+  info = "country entries without horizons: the group's (unchanged)"
 )
-expect(
+expect_true(
   !manifest_has_country_horizons(man4) && manifest_has_country_horizons(man2),
-  "manifest_has_country_horizons()"
+  info = "manifest_has_country_horizons()"
 )
 # hindcast layout: groups.<g>.years.<y>, countries.<iso>.years.<y>
 hman <- list(
@@ -358,19 +368,19 @@ hman <- list(
   )
 )
 hz15 <- manifest_country_horizons(hman, "firm", year = 2015)
-expect(
+expect_true(
   identical(hz15[["KEN"]], "2015-12-01") &&
     identical(hz15[["TZA"]], "2016-03-01"),
-  "hindcast: countries.<iso>.years.<y>, else the group's year horizon"
+  info = "hindcast: countries.<iso>.years.<y>, else the group's year horizon"
 )
-expect(
+expect_true(
   identical(
     manifest_country_horizons(hman, "firm", year = 2016)[["KEN"]],
     "2017-03-01"
   ),
-  "a year the country entry lacks falls back to the group"
+  info = "a year the country entry lacks falls back to the group"
 )
-expect(
+expect_true(
   identical(
     manifest_country_horizons(hman, "unit", year = 2015)[["KEN"]],
     "2016-03-01"
@@ -379,12 +389,12 @@ expect(
       manifest_country_horizons(hman, "unit", year = 2015)[["TZA"]],
       "2016-03-01"
     ),
-  "v1 layout: unit horizon = the country's unit_horizon_end, else the group's"
+  info = "v1 layout: unit horizon = the country's unit_horizon_end, else the group's"
 )
-expect(
+expect_true(
   manifest_has_country_horizons(hman, 2015) &&
     !manifest_has_country_horizons(hman, 2016),
-  "manifest_has_country_horizons() per year"
+  info = "manifest_has_country_horizons() per year"
 )
 # an event manifest view keeps the per-country horizons
 em <- list(
@@ -401,16 +411,14 @@ em <- list(
     )
   )
 )
-expect(
+expect_true(
   identical(
     manifest_country_horizons(event_manifest_view(em, "e1"), "firm")[["TZA"]],
     "2026-12-01"
   ),
-  "event_manifest_view() carries the countries' own horizons"
+  info = "event_manifest_view() carries the countries' own horizons"
 )
 
 unlink(td, recursive = TRUE)
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+
+test_done()

@@ -15,8 +15,6 @@ suppressPackageStartupMessages({
 })
 source("analysis/utils/results_core.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 cat("# results_require() stale-input override\n")
 
@@ -37,11 +35,17 @@ results_write(list(x = 1), art, res, cfg, "v1", inputs = inp)
 
 errs <- function(expr) inherits(try(expr, silent = TRUE), "try-error")
 Sys.unsetenv("RESULTS_ALLOW_STALE_INPUTS")
-expect(!errs(results_require(art, cfg, res)), "fresh artefact loads")
+expect_true(
+  !errs(results_require(art, cfg, res)),
+  info = "fresh artefact loads"
+)
 
 Sys.setFileTime(inp, Sys.time() + 3600)
 saveRDS(1:4, inp) # the input changes
-expect(errs(results_require(art, cfg, res)), "changed input: stops by default")
+expect_true(
+  errs(results_require(art, cfg, res)),
+  info = "changed input: stops by default"
+)
 
 Sys.setenv(RESULTS_ALLOW_STALE_INPUTS = "true")
 w <- NULL
@@ -52,35 +56,32 @@ obj <- withCallingHandlers(
     invokeRestart("muffleWarning")
   }
 )
-expect(
+expect_true(
   identical(obj$x, 1) &&
     grepl("RESULTS_ALLOW_STALE_INPUTS", w %||% "") &&
     grepl("panel.rds", w %||% ""),
-  "changed input + override: loads, warns naming the input"
+  info = "changed input + override: loads, warns naming the input"
 )
 
 unlink(inp)
-expect(
+expect_true(
   !errs(suppressWarnings(results_require(art, cfg, res))),
-  "missing input + override: loads"
+  info = "missing input + override: loads"
 )
 
 res2 <- res
 res2$thresholds$m <- 0.9
-expect(
+expect_true(
   errs(suppressWarnings(results_require(art, cfg, res2))),
-  "decision mismatch still stops under the override"
+  info = "decision mismatch still stops under the override"
 )
 
 Sys.setenv(RESULTS_ALLOW_STALE_INPUTS = "false")
-expect(
+expect_true(
   errs(results_require(art, cfg, res)),
-  "RESULTS_ALLOW_STALE_INPUTS=false: stops"
+  info = "RESULTS_ALLOW_STALE_INPUTS=false: stops"
 )
 Sys.unsetenv("RESULTS_ALLOW_STALE_INPUTS")
 unlink(td, recursive = TRUE)
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

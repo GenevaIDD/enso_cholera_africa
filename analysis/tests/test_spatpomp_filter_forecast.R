@@ -27,16 +27,7 @@ source("analysis/utils/spatpomp_core.R")
 # ---------------------------------------------------------------------------
 # Test harness (same as test_simulator_kernel.R)
 # ---------------------------------------------------------------------------
-.fails <- 0L
-.passes <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
-expect_equal <- function(a, b, label, tol = 1e-6) {
-  ok <- isTRUE(all.equal(as.numeric(a), as.numeric(b), tolerance = tol))
-  if (!ok) {
-    cat(sprintf("         got=%s  want=%s\n", a, b))
-  }
-  expect_true(ok, label)
-}
 
 cat("# test_spatpomp_filter_forecast — M2 (ESS/loglik) + M3 (handoff)\n\n")
 
@@ -176,11 +167,11 @@ if (!is.null(bpf_correct) && !is.null(bpf_wrong)) {
   ll_c <- pomp::logLik(bpf_correct)
   ll_w <- pomp::logLik(bpf_wrong)
   cat(sprintf("  logLik(correct) = %.3f,  logLik(wrong) = %.3f\n", ll_c, ll_w))
-  expect_true(is.finite(ll_c), "correct model loglik finite")
-  expect_true(is.finite(ll_w), "wrong model loglik finite")
+  expect_true(is.finite(ll_c), info = "correct model loglik finite")
+  expect_true(is.finite(ll_w), info = "wrong model loglik finite")
   expect_true(
     ll_c > ll_w,
-    sprintf(
+    info = sprintf(
       "correct (p≈0, obs=0) loglik (%.3f) > wrong (p≈1, obs=0) loglik (%.3f)",
       ll_c,
       ll_w
@@ -189,7 +180,7 @@ if (!is.null(bpf_correct) && !is.null(bpf_wrong)) {
   # Low-hazard model with all-zero obs: loglik should be very close to 0
   expect_true(
     ll_c > -0.1,
-    sprintf("correct loglik near 0 (all obs=0, p≈0): %.4f", ll_c)
+    info = sprintf("correct loglik near 0 (all obs=0, p≈0): %.4f", ll_c)
   )
 }
 
@@ -203,7 +194,7 @@ if (!is.null(bpf_correct)) {
   draw_vals_rounded <- as.integer(round(draw_vals))
   expect_true(
     all(draw_vals_rounded >= 1L & draw_vals_rounded <= 4L),
-    "draw_idx values stay in 1..S after resampling"
+    info = "draw_idx values stay in 1..S after resampling"
   )
 }
 
@@ -214,7 +205,7 @@ if (!is.null(bpf_correct)) {
   n_distinct_particles <- ncol(unique(t(p_vals)))
   expect_true(
     n_distinct_particles > 1L,
-    sprintf(
+    info = sprintf(
       "at least 2 distinct particle states (non-degenerate): %d distinct",
       n_distinct_particles
     )
@@ -239,11 +230,16 @@ if (!is.null(bpf_correct)) {
       NULL
     }
   )
-  expect_true(!is.null(handoff), "handoff list produced")
+  expect_true(!is.null(handoff), info = "handoff list produced")
 
   if (!is.null(handoff)) {
     Np_actual <- length(handoff)
-    expect_equal(Np_actual, Np, sprintf("handoff length = Np (%d)", Np))
+    expect_equal(
+      as.numeric(Np_actual),
+      as.numeric(Np),
+      tolerance = 1e-6,
+      info = sprintf("handoff length = Np (%d)", Np)
+    )
 
     # Each mini-panel must satisfy build_warmup_state's expectations
     mp <- handoff[[1L]]
@@ -260,9 +256,14 @@ if (!is.null(bpf_correct)) {
         ) %in%
           names(mp)
       ),
-      "handoff[[1]] has all build_warmup_state columns"
+      info = "handoff[[1]] has all build_warmup_state columns"
     )
-    expect_equal(nrow(mp), U, "handoff[[1]] nrow = U")
+    expect_equal(
+      as.numeric(nrow(mp)),
+      as.numeric(U),
+      tolerance = 1e-6,
+      info = "handoff[[1]] nrow = U"
+    )
 
     # build_warmup_state must succeed on each mini-panel
     warm_test <- tryCatch(
@@ -278,11 +279,21 @@ if (!is.null(bpf_correct)) {
     )
     expect_true(
       !is.null(warm_test),
-      "build_warmup_state succeeds on handoff mini-panel"
+      info = "build_warmup_state succeeds on handoff mini-panel"
     )
     if (!is.null(warm_test)) {
-      expect_equal(length(warm_test$u), U, "warm_test$u length = U")
-      expect_equal(length(warm_test$o), U, "warm_test$o length = U")
+      expect_equal(
+        as.numeric(length(warm_test$u)),
+        as.numeric(U),
+        tolerance = 1e-6,
+        info = "warm_test$u length = U"
+      )
+      expect_equal(
+        as.numeric(length(warm_test$o)),
+        as.numeric(U),
+        tolerance = 1e-6,
+        info = "warm_test$o length = U"
+      )
     }
 
     # forecast_from_filtered → simulate_one_tu should produce a monthly_summary tibble
@@ -312,7 +323,10 @@ if (!is.null(bpf_correct)) {
     # dry_run=TRUE: simulate_one_tu returns invisibly without writing files;
     # it still processes the kernel and returns the result object.
     # Check that no error was thrown (NULL could mean dry_run returned invisible NULL).
-    expect_true(TRUE, "forecast_from_filtered with dry_run=TRUE does not error")
+    expect_true(
+      TRUE,
+      info = "forecast_from_filtered with dry_run=TRUE does not error"
+    )
 
     # Run with dry_run=FALSE to a temp dir and check output files
     tmp_out <- tempfile("m3_forecast")
@@ -339,10 +353,13 @@ if (!is.null(bpf_correct)) {
     # Check output files exist
     event_path <- file.path(tmp_out, "event_table.rds")
     monthly_path <- file.path(tmp_out, "monthly_summary.rds")
-    expect_true(file.exists(event_path), "event_table.rds written by forecast")
+    expect_true(
+      file.exists(event_path),
+      info = "event_table.rds written by forecast"
+    )
     expect_true(
       file.exists(monthly_path),
-      "monthly_summary.rds written by forecast"
+      info = "monthly_summary.rds written by forecast"
     )
 
     if (file.exists(monthly_path)) {
@@ -350,25 +367,27 @@ if (!is.null(bpf_correct)) {
       # monthly_summary.rds may hold the sparse grid, which
       # sim_io_read() expands back to the long table every reader expects.
       ms <- sim_io_read(monthly_path, "rds")
-      expect_true(is.data.frame(ms), "monthly_summary is a data.frame")
+      expect_true(is.data.frame(ms), info = "monthly_summary is a data.frame")
       expect_true(
         all(c("replicate_id", "gid", "month", "Y") %in% names(ms)),
-        "monthly_summary has required schema columns (replicate_id, gid, month, Y)"
+        info = "monthly_summary has required schema columns (replicate_id, gid, month, Y)"
       )
       expect_true(
         !any(c("mu", "Z") %in% names(ms)),
-        "monthly_summary carries no size-track columns (mu/Z retired)"
+        info = "monthly_summary carries no size-track columns (mu/Z retired)"
       )
       expect_equal(
-        length(unique(ms$replicate_id)),
-        3L,
-        "monthly_summary has 3 replicates (as requested)"
+        as.numeric(length(unique(ms$replicate_id))),
+        as.numeric(3L),
+        tolerance = 1e-6,
+        info = "monthly_summary has 3 replicates (as requested)"
       )
       n_gid_months <- U * length(fix$forecast_months)
       expect_equal(
-        nrow(ms),
-        3L * n_gid_months,
-        sprintf(
+        as.numeric(nrow(ms)),
+        as.numeric(3L * n_gid_months),
+        tolerance = 1e-6,
+        info = sprintf(
           "monthly_summary nrow = Np_sub * U * M_forecast (%d)",
           3L * n_gid_months
         )
@@ -383,7 +402,7 @@ if (!is.null(bpf_correct)) {
     )
     expect_true(
       all(draw_idxs >= 1L & draw_idxs <= draws_correct$S),
-      sprintf(
+      info = sprintf(
         "posterior_draw_idx values in 1..S (%d): got %s",
         draws_correct$S,
         paste(draw_idxs, collapse = ",")
@@ -449,12 +468,12 @@ if (!is.null(bpf_correct)) {
     )
     expect_true(
       !is.null(out_mon) && is.data.frame(out_mon$monthly_summary),
-      "M3-mon: forecast_from_filtered(draws_dur=, draws_mon=) returns a monthly_summary via the real filter handoff"
+      info = "M3-mon: forecast_from_filtered(draws_dur=, draws_mon=) returns a monthly_summary via the real filter handoff"
     )
     if (!is.null(out_mon)) {
       expect_true(
         all(c("mu_mon", "cases_month") %in% names(out_mon$monthly_summary)),
-        "M3-mon: monthly_summary gains mu_mon/cases_month columns via the real filter handoff"
+        info = "M3-mon: monthly_summary gains mu_mon/cases_month columns via the real filter handoff"
       )
     }
   }
@@ -498,25 +517,27 @@ frame_sorted2 <- frame_us[order(as.character(frame_us$gid)), , drop = FALSE]
 mp_sorted <- filter_traj_to_warmup(ft, frame_sorted2, "2023-12-01")
 expect_true(
   identical(mp_sorted$gid, sort(gids_unsorted)),
-  "gid-sorted frame → mini-panel gid in alphabetical order"
+  info = "gid-sorted frame → mini-panel gid in alphabetical order"
 )
 expect_true(
   identical(as.integer(mp_sorted$ongoing_outbreak_lag1), seq_len(U2)),
-  "gid-sorted frame: row i state maps to sort(gid)[i]"
+  info = "gid-sorted frame: row i state maps to sort(gid)[i]"
 )
 expect_equal(
-  mp_sorted$ongoing_outbreak_lag1[mp_sorted$gid == "AAA_1_1"],
-  1L,
-  "AAA_1_1 (alphabetical first) gets state index 1 when sorted"
+  as.numeric(mp_sorted$ongoing_outbreak_lag1[mp_sorted$gid == "AAA_1_1"]),
+  as.numeric(1L),
+  tolerance = 1e-6,
+  info = "AAA_1_1 (alphabetical first) gets state index 1 when sorted"
 )
 
 # Negative control: an UNSORTED frame mis-pairs gids with states (AAA is at
 # position 2 in gids_unsorted, so it would wrongly receive state index 2).
 mp_unsorted <- filter_traj_to_warmup(ft, frame_us, "2023-12-01")
 expect_equal(
-  mp_unsorted$ongoing_outbreak_lag1[mp_unsorted$gid == "AAA_1_1"],
-  2L,
-  "unsorted frame mis-pairs AAA_1_1 with state index 2 (sort guard needed)"
+  as.numeric(mp_unsorted$ongoing_outbreak_lag1[mp_unsorted$gid == "AAA_1_1"]),
+  as.numeric(2L),
+  tolerance = 1e-6,
+  info = "unsorted frame mis-pairs AAA_1_1 with state index 2 (sort guard needed)"
 )
 
 # ---------------------------------------------------------------------------
@@ -559,16 +580,17 @@ mp_mid <- filter_traj_to_warmup(
   filt_months = filt_months
 ) # IC = 2015-03-01 = col 2
 expect_equal(
-  mp_mid$ongoing_outbreak_lag1[mp_mid$gid == "AAA_1_1"],
-  10L * 2L + 1L,
-  "interior handoff: launch 2015-04 slices the 2015-03 column (col 2), not the last"
+  as.numeric(mp_mid$ongoing_outbreak_lag1[mp_mid$gid == "AAA_1_1"]),
+  as.numeric(10L * 2L + 1L),
+  tolerance = 1e-6,
+  info = "interior handoff: launch 2015-04 slices the 2015-03 column (col 2), not the last"
 )
 expect_true(
   !identical(
     mp_mid$ongoing_outbreak_lag1[mp_mid$gid == "AAA_1_1"],
     10L * Mint + 1L
   ),
-  "interior handoff: does NOT fall through to the last (2015-04) column"
+  info = "interior handoff: does NOT fall through to the last (2015-04) column"
 )
 
 # Backward-compat: filt_months=NULL keeps the last-column (end-of-coverage) behaviour.
@@ -579,9 +601,10 @@ mp_last <- filter_traj_to_warmup(
   filt_months = NULL
 )
 expect_equal(
-  mp_last$ongoing_outbreak_lag1[mp_last$gid == "AAA_1_1"],
-  10L * Mint + 1L,
-  "filt_months=NULL: still selects the last column (run6 forecast default)"
+  as.numeric(mp_last$ongoing_outbreak_lag1[mp_last$gid == "AAA_1_1"]),
+  as.numeric(10L * Mint + 1L),
+  tolerance = 1e-6,
+  info = "filt_months=NULL: still selects the last column (run6 forecast default)"
 )
 
 # Guard: an IC month outside filt_months must stop() with a clear message.
@@ -599,7 +622,7 @@ err_int <- tryCatch(
 )
 expect_true(
   !is.null(err_int) && grepl("not found in filt_months", err_int),
-  "interior handoff: IC month outside filt_months stop()s with a clear message"
+  info = "interior handoff: IC month outside filt_months stop()s with a clear message"
 )
 
 # ---------------------------------------------------------------------------
@@ -641,16 +664,17 @@ mp_toff <- filter_traj_to_warmup(
   filt_months = filt_months
 )
 expect_equal(
-  mp_toff$ongoing_outbreak_lag1[mp_toff$gid == "AAA_1_1"],
-  10L * 2L + 1L,
-  "toff: launch 2015-04 slices filt_months[2] (col 2+toff=3), the 2015-03 state"
+  as.numeric(mp_toff$ongoing_outbreak_lag1[mp_toff$gid == "AAA_1_1"]),
+  as.numeric(10L * 2L + 1L),
+  tolerance = 1e-6,
+  info = "toff: launch 2015-04 slices filt_months[2] (col 2+toff=3), the 2015-03 state"
 )
 expect_true(
   !identical(
     mp_toff$ongoing_outbreak_lag1[mp_toff$gid == "AAA_1_1"],
     10L * 1L + 1L
   ),
-  "toff: does NOT return the stale filt_months[1] (col 2) state — off-by-one guard"
+  info = "toff: does NOT return the stale filt_months[1] (col 2) state — off-by-one guard"
 )
 
 # End-of-coverage self-consistency: with a leading t0 column, the last filt_months
@@ -669,16 +693,17 @@ mp_null_last <- filter_traj_to_warmup(
   filt_months = NULL
 )
 expect_equal(
-  mp_toff_last$ongoing_outbreak_lag1[mp_toff_last$gid == "AAA_1_1"],
-  10L * Mint + 1L,
-  "toff: end-of-coverage (m == M) resolves to the last column"
+  as.numeric(mp_toff_last$ongoing_outbreak_lag1[mp_toff_last$gid == "AAA_1_1"]),
+  as.numeric(10L * Mint + 1L),
+  tolerance = 1e-6,
+  info = "toff: end-of-coverage (m == M) resolves to the last column"
 )
 expect_true(
   identical(
     mp_toff_last$ongoing_outbreak_lag1,
     mp_null_last$ongoing_outbreak_lag1
   ),
-  "toff: filt_months path and NULL path agree at end-of-coverage"
+  info = "toff: filt_months path and NULL path agree at end-of-coverage"
 )
 
 # ---------------------------------------------------------------------------
@@ -772,13 +797,13 @@ my_lo <- tryCatch(run_with_enso(-2.0), error = function(e) {
 })
 expect_true(
   is.finite(my_hi) && is.finite(my_lo),
-  "Seam 2: forecast runs with enso_scenarios=NULL on a panel carrying enso_lag5"
+  info = "Seam 2: forecast runs with enso_scenarios=NULL on a panel carrying enso_lag5"
 )
 if (is.finite(my_hi) && is.finite(my_lo)) {
   cat(sprintf("  mean(Y) enso=+2: %.4f   enso=-2: %.4f\n", my_hi, my_lo))
   expect_true(
     my_hi > my_lo,
-    sprintf(
+    info = sprintf(
       "Seam 2: observed panel ENSO drives the forecast (enso=+2 → %.4f > enso=-2 → %.4f)",
       my_hi,
       my_lo
@@ -818,11 +843,20 @@ cat("\n## M3-spread: .forecast_param_indices() branch logic\n")
   )
   expect_true(
     identical(names(idx_false), c("occ", "dur", "mon")),
-    "returns list(occ, dur, mon) -- no size index (size track retired)"
+    info = "returns list(occ, dur, mon) -- no size index (size track retired)"
   )
-  expect_true(all(idx_false$occ == 1L), "FALSE branch: occ all 1 (collapsed)")
-  expect_true(all(idx_false$dur == 1L), "FALSE branch: dur all 1 (collapsed)")
-  expect_true(all(idx_false$mon == 1L), "FALSE branch: mon all 1 (collapsed)")
+  expect_true(
+    all(idx_false$occ == 1L),
+    info = "FALSE branch: occ all 1 (collapsed)"
+  )
+  expect_true(
+    all(idx_false$dur == 1L),
+    info = "FALSE branch: dur all 1 (collapsed)"
+  )
+  expect_true(
+    all(idx_false$mon == 1L),
+    info = "FALSE branch: mon all 1 (collapsed)"
+  )
 
   # TRUE branch: draws cycle 1..S across replicates, restoring spread.
   idx_true <- .forecast_param_indices(
@@ -836,20 +870,20 @@ cat("\n## M3-spread: .forecast_param_indices() branch logic\n")
   want_occ <- ((rep_ids_sp - 1L) %% S_occ_sp) + 1L
   expect_true(
     all(idx_true$occ == want_occ),
-    "TRUE branch: occ cycles 1..S over replicates"
+    info = "TRUE branch: occ cycles 1..S over replicates"
   )
   expect_true(
     length(unique(idx_true$occ)) > 1L,
-    "TRUE branch: occ has spread (not a single draw)"
+    info = "TRUE branch: occ has spread (not a single draw)"
   )
   # dur/mon stay paired: wrapped off the occurrence index.
   expect_true(
     all(idx_true$dur == ((idx_true$occ - 1L) %% S_dur_sp) + 1L),
-    "TRUE branch: dur paired to occ"
+    info = "TRUE branch: dur paired to occ"
   )
   expect_true(
     all(idx_true$mon == ((idx_true$occ - 1L) %% S_mon_sp) + 1L),
-    "TRUE branch: mon paired to occ"
+    info = "TRUE branch: mon paired to occ"
   )
 
   # Inactive tracks (NULL S) yield NULL indices, matching the legacy path.
@@ -863,7 +897,7 @@ cat("\n## M3-spread: .forecast_param_indices() branch logic\n")
   )
   expect_true(
     is.null(idx_null$dur) && is.null(idx_null$mon),
-    "NULL dur/mon S → NULL index (inactive track)"
+    info = "NULL dur/mon S → NULL index (inactive track)"
   )
 
   # replicate_offset carries through: ids = seq_len(Np) + offset.
@@ -879,7 +913,7 @@ cat("\n## M3-spread: .forecast_param_indices() branch logic\n")
   )
   expect_true(
     all(idx_off$occ == ((ids_off - 1L) %% S_occ_sp) + 1L),
-    "TRUE branch: replicate_offset shifts the draw cycle"
+    info = "TRUE branch: replicate_offset shifts the draw cycle"
   )
 }
 
@@ -917,24 +951,24 @@ cat("\n## M3-random: .forecast_param_indices(param_draw_mode = 'random')\n")
 
   expect_true(
     !all(idx_rn$occ == 1L),
-    "random: ignores handoff draw_idx (not collapsed to 1)"
+    info = "random: ignores handoff draw_idx (not collapsed to 1)"
   )
   expect_true(
     all(idx_rn$occ >= 1L & idx_rn$occ <= S_occ_rn),
-    "random: occ indices within 1..S_occ"
+    info = "random: occ indices within 1..S_occ"
   )
   expect_true(
     length(unique(idx_rn$occ)) > 1L,
-    "random: occ has spread (not a single draw)"
+    info = "random: occ has spread (not a single draw)"
   )
   # dur/mon stay paired: wrapped off the occurrence index.
   expect_true(
     all(idx_rn$dur == ((idx_rn$occ - 1L) %% S_dur_rn) + 1L),
-    "random: dur paired to occ"
+    info = "random: dur paired to occ"
   )
   expect_true(
     all(idx_rn$mon == ((idx_rn$occ - 1L) %% S_mon_rn) + 1L),
-    "random: mon paired to occ"
+    info = "random: mon paired to occ"
   )
 
   # Determinism for a fixed seed: a second call reproduces the same indices.
@@ -949,7 +983,7 @@ cat("\n## M3-random: .forecast_param_indices(param_draw_mode = 'random')\n")
   )
   expect_true(
     identical(idx_rn$occ, idx_rn2$occ),
-    "random: same seed -> identical indices (reproducible)"
+    info = "random: same seed -> identical indices (reproducible)"
   )
 
   # Chunk-safety: the same replicate_id yields the same draw regardless of how
@@ -968,7 +1002,7 @@ cat("\n## M3-random: .forecast_param_indices(param_draw_mode = 'random')\n")
   )
   expect_true(
     identical(idx_shift$occ, idx_rn$occ[(off_rn + 1L):Np_rn]),
-    "random: replicate_id -> draw is chunk-safe (offset-invariant)"
+    info = "random: replicate_id -> draw is chunk-safe (offset-invariant)"
   )
 
   # The call must not perturb the caller's global RNG stream.
@@ -984,9 +1018,10 @@ cat("\n## M3-random: .forecast_param_indices(param_draw_mode = 'random')\n")
   ))
   after_rn <- runif(1L)
   expect_equal(
-    before_rn,
-    after_rn,
-    "random: .Random.seed restored (global RNG untouched)"
+    as.numeric(before_rn),
+    as.numeric(after_rn),
+    tolerance = 1e-6,
+    info = "random: .Random.seed restored (global RNG untouched)"
   )
 }
 
@@ -1019,22 +1054,72 @@ cat("\n## N4: anchor_warmup_active_to_observed()\n")
   out_n4 <- anchor_warmup_active_to_observed(warmup_n4, obs_n4, launch_n4)
 
   # (a) Observed-active gids get active=1 and their observed mso at launch.
-  expect_equal(out_n4[[1]]$active, 1L, "N4: gid A observed-active → active=1")
-  expect_equal(out_n4[[1]]$mso, 2L, "N4: gid A gets observed mso at launch")
-  expect_equal(out_n4[[3]]$active, 1L, "N4: gid C observed-active → active=1")
-  expect_equal(out_n4[[3]]$mso, 6L, "N4: gid C gets observed mso at launch")
+  expect_equal(
+    as.numeric(out_n4[[1]]$active),
+    as.numeric(1L),
+    tolerance = 1e-6,
+    info = "N4: gid A observed-active → active=1"
+  )
+  expect_equal(
+    as.numeric(out_n4[[1]]$mso),
+    as.numeric(2L),
+    tolerance = 1e-6,
+    info = "N4: gid A gets observed mso at launch"
+  )
+  expect_equal(
+    as.numeric(out_n4[[3]]$active),
+    as.numeric(1L),
+    tolerance = 1e-6,
+    info = "N4: gid C observed-active → active=1"
+  )
+  expect_equal(
+    as.numeric(out_n4[[3]]$mso),
+    as.numeric(6L),
+    tolerance = 1e-6,
+    info = "N4: gid C gets observed mso at launch"
+  )
   # (b) Gids with no observed row at launch get active=0/mso=0 (B, D overwritten).
-  expect_equal(out_n4[[2]]$active, 0L, "N4: gid B not-observed → active=0")
-  expect_equal(out_n4[[2]]$mso, 0L, "N4: gid B not-observed → mso=0")
-  expect_equal(out_n4[[4]]$active, 0L, "N4: gid D not-observed → active=0")
-  expect_equal(out_n4[[4]]$mso, 0L, "N4: gid D not-observed → mso=0")
+  expect_equal(
+    as.numeric(out_n4[[2]]$active),
+    as.numeric(0L),
+    tolerance = 1e-6,
+    info = "N4: gid B not-observed → active=0"
+  )
+  expect_equal(
+    as.numeric(out_n4[[2]]$mso),
+    as.numeric(0L),
+    tolerance = 1e-6,
+    info = "N4: gid B not-observed → mso=0"
+  )
+  expect_equal(
+    as.numeric(out_n4[[4]]$active),
+    as.numeric(0L),
+    tolerance = 1e-6,
+    info = "N4: gid D not-observed → active=0"
+  )
+  expect_equal(
+    as.numeric(out_n4[[4]]$mso),
+    as.numeric(0L),
+    tolerance = 1e-6,
+    info = "N4: gid D not-observed → mso=0"
+  )
   # (c) Non-anchor columns are untouched.
-  expect_equal(out_n4[[1]]$posterior_draw_idx, 3L, "N4: draw_idx untouched (A)")
-  expect_equal(out_n4[[2]]$u_days, 2, "N4: u_days untouched (B)")
+  expect_equal(
+    as.numeric(out_n4[[1]]$posterior_draw_idx),
+    as.numeric(3L),
+    tolerance = 1e-6,
+    info = "N4: draw_idx untouched (A)"
+  )
+  expect_equal(
+    as.numeric(out_n4[[2]]$u_days),
+    as.numeric(2),
+    tolerance = 1e-6,
+    info = "N4: u_days untouched (B)"
+  )
   # (d) mso is integer-typed after the override.
   expect_true(
     is.integer(out_n4[[1]]$mso) && is.integer(out_n4[[3]]$mso),
-    "N4: mso is integer after anchoring"
+    info = "N4: mso is integer after anchoring"
   )
 
   # (e) Empty observed footprint → all gids active=0/mso=0.
@@ -1045,18 +1130,23 @@ cat("\n## N4: anchor_warmup_active_to_observed()\n")
   )
   expect_true(
     all(vapply(out_empty, function(mp) mp$active, integer(1)) == 0L),
-    "N4: empty footprint → all active=0"
+    info = "N4: empty footprint → all active=0"
   )
   expect_true(
     all(vapply(out_empty, function(mp) mp$mso, integer(1)) == 0L),
-    "N4: empty footprint → all mso=0"
+    info = "N4: empty footprint → all mso=0"
   )
 
   # (f) Empty warmup list is a no-op (returns empty list, no error).
   expect_equal(
-    length(anchor_warmup_active_to_observed(list(), obs_n4, launch_n4)),
-    0L,
-    "N4: empty warmup_list → empty result"
+    as.numeric(length(anchor_warmup_active_to_observed(
+      list(),
+      obs_n4,
+      launch_n4
+    ))),
+    as.numeric(0L),
+    tolerance = 1e-6,
+    info = "N4: empty warmup_list → empty result"
   )
 
   # (g) Missing required column stop()s.
@@ -1070,7 +1160,7 @@ cat("\n## N4: anchor_warmup_active_to_observed()\n")
   )
   expect_true(
     !is.null(err_n4) && grepl("missing column", err_n4),
-    "N4: missing mso column → informative stop()"
+    info = "N4: missing mso column → informative stop()"
   )
 }
 
@@ -1149,9 +1239,10 @@ region_recs <- assemble_region_smoothing_records(
 )
 
 expect_equal(
-  length(region_recs),
-  2L,
-  "region assembly: one record per replicate (R=2)"
+  as.numeric(length(region_recs)),
+  as.numeric(2L),
+  tolerance = 1e-6,
+  info = "region assembly: one record per replicate (R=2)"
 )
 
 rr1 <- region_recs[[1L]]
@@ -1159,41 +1250,45 @@ U_reg <- length(gids_A) + length(gids_B)
 # (a) gid order = concatenation of member gids (region unit order).
 expect_true(
   identical(rr1$gids, c(gids_A, gids_B)),
-  "region assembly: gids = concatenation of member gids in member order"
+  info = "region assembly: gids = concatenation of member gids in member order"
 )
 # (b) contiguous 1..U_region position re-index in the merged filter_traj names.
 expect_equal(
-  dim(rr1$filter_traj)[1],
-  length(.sn_reg) * U_reg,
-  sprintf(
+  as.numeric(dim(rr1$filter_traj)[1]),
+  as.numeric(length(.sn_reg) * U_reg),
+  tolerance = 1e-6,
+  info = sprintf(
     "region assembly: filter_traj has 11*U_region rows (%d)",
     length(.sn_reg) * U_reg
   )
 )
 expect_true(
   all(paste0("o", seq_len(U_reg)) %in% dimnames(rr1$filter_traj)[[1]]),
-  "region assembly: merged names carry contiguous o1..o{U_region}"
+  info = "region assembly: merged names carry contiguous o1..o{U_region}"
 )
 expect_equal(
-  dim(rr1$filter_traj)[3],
-  M_reg,
-  "region assembly: month axis preserved (M columns)"
+  as.numeric(dim(rr1$filter_traj)[3]),
+  as.numeric(M_reg),
+  tolerance = 1e-6,
+  info = "region assembly: month axis preserved (M columns)"
 )
 # (c) summed logLik (independent country partitions -> additive joint logLik).
 expect_equal(
-  rr1$logLik,
-  -1.0 + -10.0,
-  "region assembly rep1: logLik = sum of member logLiks"
+  as.numeric(rr1$logLik),
+  as.numeric(-1.0 + -10.0),
+  tolerance = 1e-6,
+  info = "region assembly rep1: logLik = sum of member logLiks"
 )
 expect_equal(
-  region_recs[[2L]]$logLik,
-  -2.0 + -20.0,
-  "region assembly rep2: logLik = sum of member logLiks"
+  as.numeric(region_recs[[2L]]$logLik),
+  as.numeric(-2.0 + -20.0),
+  tolerance = 1e-6,
+  info = "region assembly rep2: logLik = sum of member logLiks"
 )
 # filt_months carried through unchanged (common across members).
 expect_true(
   identical(as.character(rr1$filt_months), as.character(fm_reg)),
-  "region assembly: filt_months carried through (common across members)"
+  info = "region assembly: filt_months carried through (common across members)"
 )
 
 # (d) filter_traj_to_warmup() extracts every region gid from the merged array,
@@ -1215,14 +1310,14 @@ mp_reg <- filter_traj_to_warmup(
 ) # last-column (end-of-coverage)
 expect_true(
   identical(mp_reg$gid, c(gids_A, gids_B)),
-  "region assembly: filter_traj_to_warmup recovers every region gid in order"
+  info = "region assembly: filter_traj_to_warmup recovers every region gid in order"
 )
 expect_true(
   identical(
     as.integer(mp_reg$ongoing_outbreak_lag1),
     c(1001L, 1002L, 1011L, 1012L, 1013L)
   ),
-  "region assembly: rep1 per-unit state maps to the right region position (re-index + rep pairing)"
+  info = "region assembly: rep1 per-unit state maps to the right region position (re-index + rep pairing)"
 )
 
 # (e) members with unequal replicate counts cannot be paired -> hard error.
@@ -1238,7 +1333,7 @@ err_reg <- tryCatch(
 )
 expect_true(
   !is.null(err_reg) && grepl("replicate count", err_reg),
-  "region assembly: members with unequal replicate counts stop() clearly"
+  info = "region assembly: members with unequal replicate counts stop() clearly"
 )
 
 # (f) an assembled record names the members' smoothing replicate (rep_id), not
@@ -1257,7 +1352,7 @@ rr5 <- assemble_region_smoothing_records(
 )
 expect_true(
   identical(vapply(rr5, `[[`, integer(1), "rep_id"), c(2L, 5L)),
-  "region assembly: record rep_id = the members' common smoothing rep_id (2, 5), not 1, 2"
+  info = "region assembly: record rep_id = the members' common smoothing rep_id (2, 5), not 1, 2"
 )
 
 # ---------------------------------------------------------------------------
@@ -1291,7 +1386,7 @@ for (off in c(0L, 5L)) {
         vapply(sel, function(d) d$r, integer(1))
       ) &&
       all(hm$handoff_month == "2026-09-01"),
-    sprintf(
+    info = sprintf(
       "handoff map (offset %d): replicate_id = offset + r, smoothing_rep_id = ok rep_ids[((R-1) mod m)+1]",
       off
     )
@@ -1313,13 +1408,11 @@ err_hm <- tryCatch(
 )
 expect_true(
   !is.null(err_hm) && grepl("idx", err_hm),
-  "handoff map: a list without `idx` is refused"
+  info = "handoff map: a list without `idx` is refused"
 )
 
 # ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
-cat(sprintf("\n# Results: %d PASS  %d FAIL\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(status = 1L)
-}
+
+test_done()

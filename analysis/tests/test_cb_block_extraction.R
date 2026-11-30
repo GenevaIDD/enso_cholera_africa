@@ -21,8 +21,6 @@ source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() 
 source("analysis/utils/base.R")
 source("analysis/utils/dlnm.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat("# build_cb_block() extraction guard\n")
@@ -130,11 +128,17 @@ cfg_single <- list(
 
 ref1 <- .reference_cb_loop(dat, cfg_single)
 new1 <- build_cb_block(dat, cfg_single, " (size model)")
-expect(identical(ref1$cb_cols, new1$cb_cols), "single-lag: cb_cols identical")
-expect(identical(ref1$cb_meta, new1$cb_meta), "single-lag: cb_meta identical")
-expect(
+expect_true(
+  identical(ref1$cb_cols, new1$cb_cols),
+  info = "single-lag: cb_cols identical"
+)
+expect_true(
+  identical(ref1$cb_meta, new1$cb_meta),
+  info = "single-lag: cb_meta identical"
+)
+expect_true(
   identical(as.data.frame(ref1$dat), as.data.frame(new1$dat)),
-  "single-lag: bound dat identical"
+  info = "single-lag: bound dat identical"
 )
 
 # --- Config 2: distributed-lag only (mimics an occurrence crossbasis config) -
@@ -150,17 +154,17 @@ cfg_dist <- list(
 
 ref2 <- .reference_cb_loop(dat, cfg_dist)
 new2 <- build_cb_block(dat, cfg_dist, " (occurrence model)")
-expect(
+expect_true(
   identical(ref2$cb_cols, new2$cb_cols),
-  "distributed-lag: cb_cols identical"
+  info = "distributed-lag: cb_cols identical"
 )
-expect(
+expect_true(
   identical(ref2$cb_meta, new2$cb_meta),
-  "distributed-lag: cb_meta identical"
+  info = "distributed-lag: cb_meta identical"
 )
-expect(
+expect_true(
   identical(as.data.frame(ref2$dat), as.data.frame(new2$dat)),
-  "distributed-lag: bound dat identical"
+  info = "distributed-lag: bound dat identical"
 )
 
 # --- Config 3: mixed single-lag + distributed-lag (mimics a duration config) -
@@ -182,31 +186,34 @@ cfg_mixed <- list(
 
 ref3 <- .reference_cb_loop(dat, cfg_mixed)
 new3 <- build_cb_block(dat, cfg_mixed, " (duration model)")
-expect(identical(ref3$cb_cols, new3$cb_cols), "mixed: cb_cols identical")
-expect(identical(ref3$cb_meta, new3$cb_meta), "mixed: cb_meta identical")
-expect(
+expect_true(
+  identical(ref3$cb_cols, new3$cb_cols),
+  info = "mixed: cb_cols identical"
+)
+expect_true(
+  identical(ref3$cb_meta, new3$cb_meta),
+  info = "mixed: cb_meta identical"
+)
+expect_true(
   identical(as.data.frame(ref3$dat), as.data.frame(new3$dat)),
-  "mixed: bound dat identical"
+  info = "mixed: bound dat identical"
 )
 
 # --- Config 4: disabled / no variables (message-only branches) --------------
 new4 <- build_cb_block(dat, list(enable = FALSE), "")
-expect(
+expect_true(
   length(new4$cb_cols) == 0L && length(new4$cb_meta) == 0L,
-  "disabled dlnm: empty cb_cols/cb_meta"
+  info = "disabled dlnm: empty cb_cols/cb_meta"
 )
-expect(
+expect_true(
   identical(as.data.frame(new4$dat), as.data.frame(dat)),
-  "disabled dlnm: dat passed through unchanged"
+  info = "disabled dlnm: dat passed through unchanged"
 )
 
 new5 <- build_cb_block(dat, list(enable = TRUE, variables = list()), "")
-expect(
+expect_true(
   length(new5$cb_cols) == 0L && length(new5$cb_meta) == 0L,
-  "enabled but no variables: empty cb_cols/cb_meta"
+  info = "enabled but no variables: empty cb_cols/cb_meta"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

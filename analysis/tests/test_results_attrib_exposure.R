@@ -19,8 +19,6 @@ source("analysis/utils/gid.R")
 source("analysis/utils/population.R")
 source("analysis/utils/results_derive.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 cat("# report_attrib_exposure + extracted helpers\n")
@@ -191,35 +189,35 @@ point <- list(a = arr[,, 1] > 0, b = arr[,, 1] > 0.1)
 #     mask_pop_rows() (with / without `point`), prob_grid_rows() and
 #     .pop_summary_rows() == their pre-extraction bodies;
 cat("# [1] refactor gates\n")
-expect(
+expect_true(
   identical(mask_pop_rows(masks, dr), legacy_mask_pop_rows(masks, dr)),
-  "mask_pop_rows() == pre-extraction body"
+  info = "mask_pop_rows() == pre-extraction body"
 )
-expect(
+expect_true(
   identical(
     mask_pop_rows(masks, dr, point),
     legacy_mask_pop_rows(masks, dr, point)
   ),
-  "mask_pop_rows(point =) == pre-extraction body"
+  info = "mask_pop_rows(point =) == pre-extraction body"
 )
-expect(
+expect_true(
   identical(
     prob_grid_rows(masks, dr, c(0.5, 1), credible_union = c("a", "b")),
     legacy_prob_grid_rows(masks, dr, c(0.5, 1), credible_union = c("a", "b"))
   ),
-  "prob_grid_rows() (credible_union) == pre-extraction body"
+  info = "prob_grid_rows() (credible_union) == pre-extraction body"
 )
-expect(
+expect_true(
   identical(
     prob_grid_rows(masks, dr, 0.5),
     legacy_prob_grid_rows(masks, dr, 0.5)
   ),
-  "prob_grid_rows() == pre-extraction body"
+  info = "prob_grid_rows() == pre-extraction body"
 )
 mat <- matrix(c(1, 5, 2, 7, 3, 9, 4, 11), 2)
-expect(
+expect_true(
   identical(.pop_summary_rows(mat, conds), legacy_pop_summary_rows(mat, conds)),
-  ".pop_summary_rows() == pre-extraction body"
+  info = ".pop_summary_rows() == pre-extraction body"
 )
 
 # country_month: 2 groups (KEN east, UGA horn), 4 replicates, 3 months, forecast + 1 set
@@ -256,14 +254,14 @@ cm_f <- dplyr::mutate(
   cm,
   run = factor(run, levels = c("forecast", "counterfactual"))
 )
-expect(
+expect_true(
   identical(
     drop_explosive_replicates(window_cum_per_rep(cm_f, a0, "enso_group"), 2e5),
     legacy_cum_group(cm_f, a0)
   ),
-  "group cumulative + explosive drop == attribution's inline block (factor run)"
+  info = "group cumulative + explosive drop == attribution's inline block (factor run)"
 )
-expect(
+expect_true(
   identical(
     drop_explosive_replicates(
       window_cum_per_rep(cm_f, a0, c("country", "enso_group")),
@@ -271,19 +269,19 @@ expect(
     ),
     legacy_cum_country(cm_f, a0)
   ),
-  "country cumulative + explosive drop == attribution's inline block"
+  info = "country cumulative + explosive drop == attribution's inline block"
 )
 keys <- explosive_replicate_keys(cm, a0, 2e5)
-expect(
+expect_true(
   nrow(keys) + nrow(legacy_cum_group(cm, a0)) ==
     nrow(window_cum_per_rep(cm, a0, "enso_group")),
-  "explosive_replicate_keys() is the exact complement"
+  info = "explosive_replicate_keys() is the exact complement"
 )
-expect(
+expect_true(
   identical(sort(keys$replicate_id), c(3L, 4L)) &&
     all(keys$enso_group == "enso_east") &&
     all(keys$run == "forecast"),
-  "a replicate AT the cap is explosive (cum_cases < cap kept), only its group/arm"
+  info = "a replicate AT the cap is explosive (cum_cases < cap kept), only its group/arm"
 )
 
 am <- cm %>%
@@ -297,16 +295,16 @@ am <- cm %>%
     analog_set,
     enso_group
   )
-expect(
+expect_true(
   identical(pair_adm1_cum(am, "cases", "all"), legacy_pair(am, "cases", "all")),
-  "pair_adm1_cum() == report_forecast's inline pop_shift pairing"
+  info = "pair_adm1_cum() == report_forecast's inline pop_shift pairing"
 )
-expect(
+expect_true(
   identical(
     pair_adm1_cum(am, "outbreaks", "all"),
     legacy_pair(am, "outbreaks", "all")
   ),
-  "pair_adm1_cum() (onsets) == inline pairing"
+  info = "pair_adm1_cum() (onsets) == inline pairing"
 )
 
 # [2] rules: childs_hit(), attrib_exposure_classes() (ties disagree,
@@ -314,12 +312,12 @@ expect(
 #     boot_weights(), boot_adm1_stats() with identity weights (means and
 #     medians equal the point statistics);
 cat("# [2] rules\n")
-expect(
+expect_true(
   identical(
     childs_hit(c(3, 2, 1, 5, 0, 1), c(2, 1, 0, 0, 0, 1), 0.5),
     c(TRUE, TRUE, TRUE, TRUE, FALSE, FALSE)
   ),
-  "childs_hit: >= (1+m) x cf; positive vs zero counts (infinite ratio), 0 vs 0 does not"
+  info = "childs_hit: >= (1+m) x cf; positive vs zero counts (infinite ratio), 0 vs 0 does not"
 )
 pr <- tibble::tibble(
   adm1_unit = rep(c("A", "B", "C", "D"), each = 5L),
@@ -375,89 +373,92 @@ cl <- attrib_exposure_classes(
   robust_exceed = 0.6,
   robust_agree = 0.8
 )
-expect(
+expect_true(
   identical(cl$p_sign, c(0.8, 0, 0.2, 0.6)),
-  "p_sign strict: ties disagree"
+  info = "p_sign strict: ties disagree"
 )
-expect(
+expect_true(
   identical(cl$p_exceed, c(0.8, 0, 0.2, 0.6)),
-  "p_exceed at m = 1: f > 2 cf"
+  info = "p_exceed at m = 1: f > 2 cf"
 )
-expect(
+expect_true(
   identical(cl$class, c("robust", "none", "none", "conflicting")),
-  "classes: robust at the exact 0.8 boundary; >= exceed but < agree = conflicting"
+  info = "classes: robust at the exact 0.8 boundary; >= exceed but < agree = conflicting"
 )
-expect(
+expect_true(
   identical(cl$ratio[3], Inf) && cl$childs[3],
-  "mean_cf == 0 < mean_f: ratio Inf, counts as Childs"
+  info = "mean_cf == 0 < mean_f: ratio Inf, counts as Childs"
 )
-expect(
+expect_true(
   isTRUE(all.equal(cl$ratio[c(1, 2, 4)], c(26 / 10, 1, 92 / 40))),
-  "ratio of means"
+  info = "ratio of means"
 )
 hh <- attrib_class_hits(
   dplyr::mutate(cl, analog_set = "all"),
   c("A", "B", "C", "D", "E"),
   c("all", "nina")
 )
-expect(
+expect_true(
   identical(dim(hh$robust), c(5L, 2L)) &&
     !any(hh$robust[, "nina"]) &&
     !any(hh$paired["E", ]),
-  "class hits: U x S; absent ADM1 / set is FALSE"
+  info = "class hits: U x S; absent ADM1 / set is FALSE"
 )
-expect(
+expect_true(
   !any(hh$undefined[, "all"]) &&
     identical(
       unname(hh$undefined_median[, "all"]),
       c(FALSE, FALSE, TRUE, FALSE, FALSE)
     ),
-  "undefined = both statistics 0 (C: means 1 vs 0 defined, medians 0 vs 0 undefined)"
+  info = "undefined = both statistics 0 (C: means 1 vs 0 defined, medians 0 vs 0 undefined)"
 )
 w1 <- .with_seed(7, boot_weights(5L, 10L))
 w2 <- .with_seed(7, boot_weights(5L, 10L))
-expect(
+expect_true(
   identical(w1, w2) && all(colSums(w1) == 5L) && identical(dim(w1), c(5L, 10L)),
-  "boot_weights: n x B counts summing to n, reproducible under the seed"
+  info = "boot_weights: n x B counts summing to n, reproducible under the seed"
 )
-expect(
+expect_true(
   identical(dim(boot_weights(0L, 4L)), c(0L, 4L)) &&
     identical(dim(boot_weights(1L, 3L)), c(1L, 3L)),
-  "boot_weights: n = 0 and n = 1 keep the matrix shape"
+  info = "boot_weights: n = 0 and n = 1 keep the matrix shape"
 )
 set.seed(99)
 r0 <- runif(1)
 set.seed(99)
 invisible(.with_seed(1, runif(5)))
-expect(identical(runif(1), r0), ".with_seed restores the caller's RNG state")
+expect_true(
+  identical(runif(1), r0),
+  info = ".with_seed restores the caller's RNG state"
+)
 mats <- list(
   F = matrix(pr$f, 4, byrow = TRUE),
   CF = matrix(pr$cf, 4, byrow = TRUE)
 )
 bs <- boot_adm1_stats(mats, matrix(1L, 5, 1))
-expect(
+expect_true(
   identical(childs_hit(bs$mean_f, bs$mean_cf, 1)[, 1], cl$childs),
-  "boot_adm1_stats with identity weights: Childs (means) == the point hits"
+  info = "boot_adm1_stats with identity weights: Childs (means) == the point hits"
 )
-expect(
+expect_true(
   identical(bs$med_f[, 1], cl$med_f) &&
     identical(bs$med_cf[, 1], cl$med_cf) &&
     identical(childs_hit(bs$med_f, bs$med_cf, 1)[, 1], cl$childs_median),
-  "boot_adm1_stats with identity weights: medians == the point medians"
+  info = "boot_adm1_stats with identity weights: medians == the point medians"
 )
 w2 <- matrix(c(2L, 0L, 1L, 1L, 1L), 5, 1) # replicate 1 twice, replicate 2 dropped
 bs2 <- boot_adm1_stats(mats, w2)
-expect(
+expect_true(
   isTRUE(all.equal(
     bs2$med_f[, 1],
     apply(mats$F[, c(1, 1, 3, 4, 5)], 1, median)
   )),
-  "boot_adm1_stats: resample medians repeat replicates by their weights"
+  info = "boot_adm1_stats: resample medians repeat replicates by their weights"
 )
-expect(
+expect_true(
   identical(cl$ratio_median, c(3, 1, NA, 3)) &&
     identical(cl$childs_median, c(TRUE, FALSE, FALSE, TRUE)),
-  "ratio of medians: robust to the tail (A: 3, D: 3 vs mean 2.3), median cf 0 -> NA"
+  info = "ratio of medians: robust to the tail (A: 3, D: 3 vs mean 2.3), median cf 0 -> NA"
 )
 
 # [3] attrib_exposure_tables() end to end on 2 groups x 3 ADM1 x 4 replicates;
@@ -525,25 +526,25 @@ out <- attrib_exposure_tables(
   robust_agree = 0.8,
   n_boot = 50L
 )
-expect(
+expect_true(
   identical(out$explosive$replicate_id, 4L) &&
     out$explosive$enso_group == "enso_east",
-  "explosive replicate keyed to its group and arm"
+  info = "explosive replicate keyed to its group and arm"
 )
 a <- dplyr::filter(out$adm1, metric == "cases", magnitude == 0.5)
-expect(
+expect_true(
   identical(a$n_pairs, c(3L, 3L, 4L)),
-  "explosive replicate dropped from every ADM1 of its group only"
+  info = "explosive replicate dropped from every ADM1 of its group only"
 )
-expect(
+expect_true(
   identical(a$class, c("robust", "none", "conflicting")) &&
     identical(a$childs, c(TRUE, FALSE, TRUE)),
-  "per-ADM1 classes and Childs hits (UGA: 3 of 4 above 1.5x, 3 of 4 agree)"
+  info = "per-ADM1 classes and Childs hits (UGA: 3 of 4 above 1.5x, 3 of 4 agree)"
 )
 ex <- dplyr::filter(out$exposure, metric == "cases", magnitude == 0.5)
 afr <- dplyr::filter(ex, level == "continent")
 reg <- dplyr::filter(ex, level == "region")
-expect(
+expect_true(
   isTRUE(all.equal(
     afr$pop[order(afr$class)],
     (reg %>%
@@ -551,26 +552,29 @@ expect(
       dplyr::summarise(p = sum(pop)) %>%
       dplyr::arrange(class))$p
   )),
-  "Africa population = sum of regions, every class"
+  info = "Africa population = sum of regions, every class"
 )
 ch <- dplyr::filter(afr, class == "childs")
-expect(
+expect_true(
   ch$n_adm1 == 2L &&
     ch$pop == 100 &&
     ch$n_adm1 == ch$n_adm1_point &&
     ch$n_pop_missing == 1L,
-  "Childs Africa: KEN_1 + UGA_1 (pop missing -> 0, counted)"
+  info = "Childs Africa: KEN_1 + UGA_1 (pop missing -> 0, counted)"
 )
-expect(isTRUE(all.equal(ch$pct, 100 / 140)), "pct = pop / pop_universe")
-expect(
+expect_true(
+  isTRUE(all.equal(ch$pct, 100 / 140)),
+  info = "pct = pop / pop_universe"
+)
+expect_true(
   ch$pop_lo <= ch$pop_point && ch$pop_point <= ch$pop_hi,
-  "bootstrap interval brackets the point"
+  info = "bootstrap interval brackets the point"
 )
-expect(
+expect_true(
   all(is.na(
     dplyr::filter(afr, !class %in% c("childs", "childs_median"))$pop_lo
   )),
-  "no interval on the IPCC class rows"
+  info = "no interval on the IPCC class rows"
 )
 out2 <- attrib_exposure_tables(
   am3,
@@ -585,21 +589,21 @@ out2 <- attrib_exposure_tables(
   robust_agree = 0.8,
   n_boot = 50L
 )
-expect(identical(out, out2), "deterministic (fixed bootstrap seed)")
-expect(
+expect_true(identical(out, out2), info = "deterministic (fixed bootstrap seed)")
+expect_true(
   identical(
     sort(unique(out$exposure$class)),
     c("childs", "childs_median", "conflicting", "none", "robust")
   ) &&
     setequal(unique(out$exposure$level), c("continent", "region", "country")),
-  "five classes at continent / region / country level"
+  info = "five classes at continent / region / country level"
 )
 chm <- dplyr::filter(afr, class == "childs_median")
-expect(
+expect_true(
   chm$n_adm1 == chm$n_adm1_point &&
     !is.na(chm$pop_lo) &&
     chm$n_adm1_undefined == 0L,
-  "childs_median rows: point counts + bootstrap interval"
+  info = "childs_median rows: point counts + bootstrap interval"
 )
 
 # [4] attrib_exposure_windows(): window x explosive-guard cells.
@@ -641,7 +645,7 @@ ow <- attrib_exposure_windows(
   robust_agree = 0.8,
   n_boot = 20L
 )
-expect(
+expect_true(
   setequal(
     unique(paste(ow$exposure$window, ow$exposure$explosive_guard)),
     c(
@@ -651,7 +655,7 @@ expect(
       "post_fork FALSE"
     )
   ),
-  "four window x guard cells"
+  info = "four window x guard cells"
 )
 pf <- dplyr::filter(
   ow$exposure,
@@ -661,9 +665,9 @@ pf <- dplyr::filter(
   class == "childs",
   metric == "cases"
 )
-expect(
+expect_true(
   pf$n_adm1 == 0L,
-  "post_fork: equal arms after the fork -> no Childs ADM1"
+  info = "post_fork: equal arms after the fork -> no Childs ADM1"
 )
 ng <- dplyr::filter(
   ow$adm1,
@@ -671,11 +675,14 @@ ng <- dplyr::filter(
   !explosive_guard,
   metric == "cases"
 )
-expect(all(ng$n_pairs == 4L), "explosive_guard FALSE keeps every replicate")
-expect(
+expect_true(
+  all(ng$n_pairs == 4L),
+  info = "explosive_guard FALSE keeps every replicate"
+)
+expect_true(
   all(ow$explosive$explosive_guard) &&
     all(ow$explosive$window == "attribution"),
-  "explosive keys reported for the guarded cells (none post-fork here)"
+  info = "explosive keys reported for the guarded cells (none post-fork here)"
 )
 same <- attrib_exposure_windows(
   am3,
@@ -690,7 +697,7 @@ same <- attrib_exposure_windows(
   n_boot = 50L
 )
 strip <- function(d) dplyr::select(d, -window, -explosive_guard)
-expect(
+expect_true(
   identical(
     strip(dplyr::filter(
       same$exposure,
@@ -699,17 +706,14 @@ expect(
     )),
     out$exposure
   ),
-  "attribution x guarded slice == attrib_exposure_tables() (the v1 rows)"
+  info = "attribution x guarded slice == attrib_exposure_tables() (the v1 rows)"
 )
-expect(
+expect_true(
   identical(
     strip(dplyr::filter(same$exposure, window == "post_fork", explosive_guard)),
     out$exposure
   ),
-  "arms launched together: post_fork == attribution"
+  info = "arms launched together: post_fork == attribution"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

@@ -15,8 +15,6 @@
 
 suppressPackageStartupMessages(library(yaml))
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 # The defaults are pinned with the outbreak-data root at its default
 # (CHOLERA_OUTBREAK_DATA_DIR unset; test_data_vintage_default.R [1b] covers the override).
@@ -44,24 +42,22 @@ cat(sprintf(
   yml_lp
 ))
 
-expect(
+expect_true(
   identical(basename(dirname(r_lp)), env_paths$OUTBREAK_DATA_VINTAGE),
-  "get_default_options()$population$lp_shapefiles sits in the OUTBREAK_DATA_VINTAGE directory"
+  info = "get_default_options()$population$lp_shapefiles sits in the OUTBREAK_DATA_VINTAGE directory"
 )
-expect(
-  identical(dirname(r_lp), path.expand(want_dir)), # dirname() expands `~`
-  "... and that directory is default_outbreak_data_dir()"
+expect_true(
+  identical(dirname(r_lp), path.expand(want_dir)),
+  # dirname() expands `~`
+  info = "... and that directory is default_outbreak_data_dir()"
 )
-expect(
+expect_true(
   identical(basename(r_lp), "outbreak_shapefiles.rds"),
-  "... and the file is outbreak_shapefiles.rds"
+  info = "... and the file is outbreak_shapefiles.rds"
 )
-expect(
+expect_true(
   identical(yml_lp, r_lp),
-  "config_defaults.yml population.lp_shapefiles equals get_default_options()"
+  info = "config_defaults.yml population.lp_shapefiles equals get_default_options()"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

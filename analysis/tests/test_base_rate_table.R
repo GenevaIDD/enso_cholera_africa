@@ -30,8 +30,6 @@ source("analysis/utils/siz_data.R") # resolve_size_estimand()/resolve_size_pop_c
 source("analysis/utils/simulator_core.R") # .BUNDLE_ANCHOR_COL / .anchor_log_offset()
 source("analysis/utils/anchor.R") # the unit under test
 
-.fails <- 0L
-.passes <- 0L
 source("analysis/tests/helpers.R") # expect_true/expect_equal
 
 ENSO_CSV <- "analysis/groupings/enso_grouping.csv"
@@ -190,14 +188,13 @@ build <- function(track, estimator = "pooled", opt = track_opt(track)) {
 
 brt <- stats::setNames(lapply(TRACKS, build), TRACKS)
 
-
 cat("## 1) build_base_rate_table: one schema, all four tracks\n")
 {
   for (tr in TRACKS) {
     b <- brt[[tr]]
     expect_true(
       all(c("cell", "group", "global", "meta") %in% names(b)),
-      sprintf("%s: returns list(cell, group, global, meta)", tr)
+      info = sprintf("%s: returns list(cell, group, global, meta)", tr)
     )
     expect_true(
       all(
@@ -216,7 +213,7 @@ cat("## 1) build_base_rate_table: one schema, all four tracks\n")
         ) %in%
           names(b$cell)
       ),
-      sprintf(
+      info = sprintf(
         "%s: cell table has build_mean_rate_table()'s schema verbatim",
         tr
       )
@@ -224,16 +221,16 @@ cat("## 1) build_base_rate_table: one schema, all four tracks\n")
     expect_equal(
       b$meta$track,
       tr,
-      sprintf("%s: meta records its own track", tr)
+      info = sprintf("%s: meta records its own track", tr)
     )
     expect_equal(
       b$meta$column,
       anchor_spec(tr)$column,
-      sprintf("%s: meta$column matches .ANCHOR_SPEC", tr)
+      info = sprintf("%s: meta$column matches .ANCHOR_SPEC", tr)
     )
     expect_true(
       all(is.finite(b$cell$mean_rate) & b$cell$mean_rate > 0),
-      sprintf("%s: every cell rate is finite and strictly positive", tr)
+      info = sprintf("%s: every cell rate is finite and strictly positive", tr)
     )
   }
 
@@ -250,16 +247,16 @@ cat("## 1) build_base_rate_table: one schema, all four tracks\n")
     expect_equal(
       nrow(x),
       nrow(o),
-      sprintf("%s and occ cover the same cells", tr)
+      info = sprintf("%s and occ cover the same cells", tr)
     )
     expect_equal(
       x$mr_tier,
       o$mr_tier,
-      sprintf("%s and occ assign identical tiers", tr)
+      info = sprintf("%s and occ assign identical tiers", tr)
     )
     expect_true(
       max(abs(x$mean_rate / o$mean_rate - 1)) < 1e-12,
-      sprintf(
+      info = sprintf(
         "%s and occ agree cell-for-cell on an identical (num, den) corpus",
         tr
       )
@@ -275,21 +272,24 @@ cat("\n## 2) Tier assignment: T1 / T1-zero / T2 on the cell table\n")
     expect_equal(
       g("KEN", "ADM1")$mr_tier,
       "T1",
-      sprintf("%s: KEN/ADM1 (own cell, events observed) -> T1", tr)
+      info = sprintf("%s: KEN/ADM1 (own cell, events observed) -> T1", tr)
     )
     expect_equal(
       g("TZA", "ADM2")$mr_tier,
       "T2",
-      sprintf("%s: TZA/ADM2 (country seen, level not) -> T2", tr)
+      info = sprintf("%s: TZA/ADM2 (country seen, level not) -> T2", tr)
     )
     expect_true(
       is.na(g("TZA", "ADM2")$n_cell),
-      sprintf("%s: TZA/ADM2 has no own-cell rows (n_cell NA)", tr)
+      info = sprintf("%s: TZA/ADM2 has no own-cell rows (n_cell NA)", tr)
     )
     expect_equal(
       g("ZERO", "ADM1")$mr_tier,
       "T1-zero",
-      sprintf("%s: ZERO/ADM1 (cell observed, zero events) -> T1-zero", tr)
+      info = sprintf(
+        "%s: ZERO/ADM1 (cell observed, zero events) -> T1-zero",
+        tr
+      )
     )
   }
 
@@ -299,16 +299,16 @@ cat("\n## 2) Tier assignment: T1 / T1-zero / T2 on the cell table\n")
   expect_equal(
     z$w_shrink,
     0,
-    "T1-zero: EB weight is exactly 0 (Y = 0 => w = Y/(Y + 1/tau2) = 0)"
+    info = "T1-zero: EB weight is exactly 0 (Y = 0 => w = Y/(Y + 1/tau2) = 0)"
   )
   expect_equal(
     z$mean_rate,
     z$mr_parent,
-    "T1-zero: the rate IS the country parent, exactly (no +0.5 fudge)"
+    info = "T1-zero: the rate IS the country parent, exactly (no +0.5 fudge)"
   )
   expect_true(
     !identical(z$mr_tier, "T2"),
-    "T1-zero is a DISTINCT label from T2 -- 'observed, saw nothing' is not 'never observed'"
+    info = "T1-zero is a DISTINCT label from T2 -- 'observed, saw nothing' is not 'never observed'"
   )
 }
 
@@ -321,12 +321,12 @@ cat("\n## 3) Pooled EB shrinkage: w = Y / (Y + 1/tau2), exactly\n")
 
   expect_true(
     is.finite(tau2) && tau2 > 0,
-    "tau2_between is finite and positive"
+    info = "tau2_between is finite and positive"
   )
   expect_equal(
     k,
     1 / tau2,
-    "pooled k is exactly 1/tau2 (the delta-method reparameterisation)"
+    info = "pooled k is exactly 1/tau2 (the delta-method reparameterisation)"
   )
 
   # n_cell counts EVENTS under `pooled`, not rows -- the substitution that lets
@@ -341,11 +341,11 @@ cat("\n## 3) Pooled EB shrinkage: w = Y / (Y + 1/tau2), exactly\n")
   expect_equal(
     ken$n_cell,
     y_ken,
-    "n_cell is the EVENT count Y_c under pooled, not the row count"
+    info = "n_cell is the EVENT count Y_c under pooled, not the row count"
   )
   expect_true(
     ken$n_cell != sum(corpus$country == "KEN" & corpus$admin_level == "ADM1"),
-    "...and that is genuinely different from the row count in this fixture"
+    info = "...and that is genuinely different from the row count in this fixture"
   )
 
   for (nm in c("KEN", "BIGN", "TZA")) {
@@ -353,16 +353,16 @@ cat("\n## 3) Pooled EB shrinkage: w = Y / (Y + 1/tau2), exactly\n")
     expect_equal(
       r$w_shrink,
       r$n_cell / (r$n_cell + 1 / tau2),
-      sprintf("%s/ADM1 w_shrink == Y/(Y + 1/tau2) exactly", nm)
+      info = sprintf("%s/ADM1 w_shrink == Y/(Y + 1/tau2) exactly", nm)
     )
   }
   expect_true(
     bign$w_shrink > tza$w_shrink,
-    "more events shrink less (w closer to 1)"
+    info = "more events shrink less (w closer to 1)"
   )
   expect_true(
     bign$w_shrink > 0.98,
-    "w -> 1 as Y -> infinity (the large cell is essentially untouched)"
+    info = "w -> 1 as Y -> infinity (the large cell is essentially untouched)"
   )
 
   # The shrunk estimate must sit BETWEEN the raw cell rate and its parent -- a
@@ -371,7 +371,7 @@ cat("\n## 3) Pooled EB shrinkage: w = Y / (Y + 1/tau2), exactly\n")
   hi <- pmax(ken$mr_raw, ken$mr_parent)
   expect_true(
     ken$mean_rate >= lo - 1e-12 && ken$mean_rate <= hi + 1e-12,
-    "the shrunk rate lies between the raw cell rate and its parent"
+    info = "the shrunk rate lies between the raw cell rate and its parent"
   )
 }
 
@@ -386,11 +386,14 @@ cat("\n## 4) resolve_base_rate: the full ladder T1 / T1-zero / T2 / T3 / T4\n")
     expect_equal(
       q$br_tier,
       c("T1", "T1-zero", "T2", "T3-own", "T3-parent", "T4"),
-      sprintf("%s: the six resolvable tiers, in one query", tr)
+      info = sprintf("%s: the six resolvable tiers, in one query", tr)
     )
     expect_true(
       all(is.finite(q$base_rate) & q$base_rate > 0),
-      sprintf("%s: every resolved anchor is finite and strictly positive", tr)
+      info = sprintf(
+        "%s: every resolved anchor is finite and strictly positive",
+        tr
+      )
     )
   }
 
@@ -400,17 +403,17 @@ cat("\n## 4) resolve_base_rate: the full ladder T1 / T1-zero / T2 / T3 / T4\n")
   qm <- resolve_mean_rate("KEN", "ADM1", brt$occ)
   expect_true(
     identical(names(q), c("base_rate", "br_tier")),
-    "resolve_base_rate() returns tibble(base_rate, br_tier)"
+    info = "resolve_base_rate() returns tibble(base_rate, br_tier)"
   )
   expect_equal(
     q$base_rate,
     qm$mean_rate,
-    "resolve_base_rate() is a pure delegate to resolve_mean_rate() (same value)"
+    info = "resolve_base_rate() is a pure delegate to resolve_mean_rate() (same value)"
   )
   expect_equal(
     q$br_tier,
     qm$mr_tier,
-    "resolve_base_rate() is a pure delegate to resolve_mean_rate() (same tier)"
+    info = "resolve_base_rate() is a pure delegate to resolve_mean_rate() (same tier)"
   )
 }
 
@@ -428,7 +431,7 @@ cat(
     )
     expect_true(
       !is.null(err) && grepl("T5", err),
-      sprintf("%s: unrecognised admin_level -> T5 hard error", tr)
+      info = sprintf("%s: unrecognised admin_level -> T5 hard error", tr)
     )
   }
   err2 <- tryCatch(
@@ -440,7 +443,7 @@ cat(
   )
   expect_true(
     !is.null(err2) && grepl("T5", err2),
-    "country AND admin_level both unresolvable -> T5 hard error"
+    info = "country AND admin_level both unresolvable -> T5 hard error"
   )
 }
 
@@ -491,19 +494,22 @@ cat(
 
     expect_true(
       all(abs(after$base_rate / before$base_rate - c_scale) < 1e-9),
-      sprintf("%s: every resolved anchor scaled by exactly c", tr)
+      info = sprintf("%s: every resolved anchor scaled by exactly c", tr)
     )
     expect_equal(
       after$br_tier,
       before$br_tier,
-      sprintf("%s: tier assignment is unaffected by a global rescale", tr)
+      info = sprintf(
+        "%s: tier assignment is unaffected by a global rescale",
+        tr
+      )
     )
 
     mu_before <- other_off[[tr]] * before$base_rate * exp(lp)
     mu_after <- other_off[[tr]] * after$base_rate * exp(lp - log(c_scale))
     expect_true(
       all(abs(mu_before - mu_after) < 1e-8 * abs(mu_before)),
-      sprintf(
+      info = sprintf(
         paste(
           "%s: mu = <other offsets> x anchor x exp(lp) is invariant",
           "under a global rescale + compensating intercept shift"
@@ -532,7 +538,7 @@ cat(
     ratio <- sum(mu) / sum(corpus$num)
     expect_true(
       is.finite(ratio) && ratio > 0.1 && ratio < 10,
-      sprintf(
+      info = sprintf(
         "%s: sum(mu) at Intercept = 0 is within 10x of the observed total (ratio %.3f)",
         tr,
         ratio
@@ -552,19 +558,23 @@ cat("\n## 8) attach_base_rate: joins the column the FORMULA will name\n")
     out <- attach_base_rate(d, track_opt(tr), tr, brt = brt[[tr]])
     expect_true(
       spec$column %in% names(out),
-      sprintf("%s: adds the `%s` column", tr, spec$column)
+      info = sprintf("%s: adds the `%s` column", tr, spec$column)
     )
     expect_true(
       spec$tier_col %in% names(out),
-      sprintf("%s: adds the `%s` tier column", tr, spec$tier_col)
+      info = sprintf("%s: adds the `%s` tier column", tr, spec$tier_col)
     )
     expect_true(
       !is.null(attr(out, spec$attr_name)),
-      sprintf("%s: stashes the table as attr(d, '%s')", tr, spec$attr_name)
+      info = sprintf(
+        "%s: stashes the table as attr(d, '%s')",
+        tr,
+        spec$attr_name
+      )
     )
     expect_true(
       all(is.finite(out[[spec$column]]) & out[[spec$column]] > 0),
-      sprintf("%s: joined anchor is finite and strictly positive", tr)
+      info = sprintf("%s: joined anchor is finite and strictly positive", tr)
     )
   }
 }
@@ -586,12 +596,12 @@ cat("\n## 9) Formula gate, bundle flag and table column name the SAME thing\n")
     expect_equal(
       osp$anchor_col,
       asp$column,
-      sprintf("%s: .OFFSET_SPEC$anchor_col == .ANCHOR_SPEC$column", tr)
+      info = sprintf("%s: .OFFSET_SPEC$anchor_col == .ANCHOR_SPEC$column", tr)
     )
     expect_equal(
       osp$block,
       asp$opt_block,
-      sprintf("%s: .OFFSET_SPEC$block == .ANCHOR_SPEC$opt_block", tr)
+      info = sprintf("%s: .OFFSET_SPEC$block == .ANCHOR_SPEC$opt_block", tr)
     )
   }
 
@@ -601,19 +611,19 @@ cat("\n## 9) Formula gate, bundle flag and table column name the SAME thing\n")
   expect_equal(
     sort(names(.BUNDLE_ANCHOR_COL)),
     sort(c("occurrence", "duration", "monthly")),
-    ".BUNDLE_ANCHOR_COL covers exactly the three non-size tracks"
+    info = ".BUNDLE_ANCHOR_COL covers exactly the three non-size tracks"
   )
   for (tr in c("occ", "dur", "mon")) {
     asp <- anchor_spec(tr)
     expect_equal(
       .BUNDLE_ANCHOR_COL[[asp$opt_block]],
       asp$column,
-      sprintf("%s: .BUNDLE_ANCHOR_COL == .ANCHOR_SPEC$column", tr)
+      info = sprintf("%s: .BUNDLE_ANCHOR_COL == .ANCHOR_SPEC$column", tr)
     )
   }
   expect_true(
     is.null(.BUNDLE_ANCHOR_COL[["size"]]),
-    "size is absent from .BUNDLE_ANCHOR_COL (its anchor rides offset_meanrate)"
+    info = "size is absent from .BUNDLE_ANCHOR_COL (its anchor rides offset_meanrate)"
   )
 
   # And the emitted formula offsets: the anchor term must appear iff the gate is
@@ -624,7 +634,7 @@ cat("\n## 9) Formula gate, bundle flag and table column name the SAME thing\n")
     on <- .offset_terms(track_opt(tr), tr)
     expect_true(
       want %in% on,
-      sprintf("%s: gate on -> formula emits %s", tr, want)
+      info = sprintf("%s: gate on -> formula emits %s", tr, want)
     )
   }
   off_opt <- list(
@@ -638,7 +648,7 @@ cat("\n## 9) Formula gate, bundle flag and table column name the SAME thing\n")
     want <- sprintf("offset(log(%s))", asp$column)
     expect_true(
       !(want %in% .offset_terms(off_opt, tr)),
-      sprintf(
+      info = sprintf(
         "%s: gate off -> no anchor offset (every pre-anchor config stays inert)",
         tr
       )
@@ -656,12 +666,12 @@ cat("\n## 10) .anchor_log_offset(): the kernel side of the same flag\n")
   expect_equal(
     .anchor_log_offset(list(offset_baserate = FALSE), frame),
     0,
-    "flag off -> the additive identity 0 (every mu block can add it unconditionally)"
+    info = "flag off -> the additive identity 0 (every mu block can add it unconditionally)"
   )
   expect_equal(
     .anchor_log_offset(list(), frame),
     0,
-    "flag absent (a pre-anchor bundle) -> 0, not an error"
+    info = "flag absent (a pre-anchor bundle) -> 0, not an error"
   )
   expect_equal(
     .anchor_log_offset(
@@ -669,7 +679,7 @@ cat("\n## 10) .anchor_log_offset(): the kernel side of the same flag\n")
       frame
     ),
     log(frame$base_rate_occ),
-    "flag on -> log(anchor) for every row"
+    info = "flag on -> log(anchor) for every row"
   )
   expect_equal(
     .anchor_log_offset(
@@ -678,7 +688,7 @@ cat("\n## 10) .anchor_log_offset(): the kernel side of the same flag\n")
       idx = 2L
     ),
     log(frame$base_rate_occ[2]),
-    "idx subsets the frame, matching the mu blocks' per-location indexing"
+    info = "idx subsets the frame, matching the mu blocks' per-location indexing"
   )
 
   # The three guards. A missing column would otherwise silently rescale every
@@ -693,7 +703,7 @@ cat("\n## 10) .anchor_log_offset(): the kernel side of the same flag\n")
   )
   expect_true(
     !is.null(e1) && grepl("anchor_col", e1),
-    "offset_baserate = TRUE with no anchor_col -> hard error naming anchor_col"
+    info = "offset_baserate = TRUE with no anchor_col -> hard error naming anchor_col"
   )
   e2 <- tryCatch(
     {
@@ -707,7 +717,7 @@ cat("\n## 10) .anchor_log_offset(): the kernel side of the same flag\n")
   )
   expect_true(
     !is.null(e2) && grepl("base_rate_table_paths", e2),
-    "anchored fit + un-anchored frame -> hard error naming build_location_frame()"
+    info = "anchored fit + un-anchored frame -> hard error naming build_location_frame()"
   )
   e3 <- tryCatch(
     {
@@ -721,7 +731,7 @@ cat("\n## 10) .anchor_log_offset(): the kernel side of the same flag\n")
   )
   expect_true(
     !is.null(e3) && grepl("positive", e3),
-    "a non-positive anchor (rate table did not resolve) -> hard error"
+    info = "a non-positive anchor (rate table did not resolve) -> hard error"
   )
 }
 
@@ -733,11 +743,11 @@ cat("\n## 11) resolve_base_rate_paths: opt-in, per track, no silent NULL\n")
 
   expect_true(
     is.null(resolve_base_rate_paths(list())),
-    "no tracks supplied -> NULL (build_location_frame() takes its inert path)"
+    info = "no tracks supplied -> NULL (build_location_frame() takes its inert path)"
   )
   expect_true(
     is.null(resolve_base_rate_paths(list(occ = list(occurrence = list())))),
-    "track supplied but anchor OFF -> NULL (every deployed fit today)"
+    info = "track supplied but anchor OFF -> NULL (every deployed fit today)"
   )
 
   got <- resolve_base_rate_paths(
@@ -747,7 +757,7 @@ cat("\n## 11) resolve_base_rate_paths: opt-in, per track, no silent NULL\n")
   expect_equal(
     got,
     list(occ = sidecar),
-    "explicit config path wins, exactly as mean_rate_table_path does"
+    info = "explicit config path wins, exactly as mean_rate_table_path does"
   )
 
   got2 <- resolve_base_rate_paths(
@@ -761,7 +771,7 @@ cat("\n## 11) resolve_base_rate_paths: opt-in, per track, no silent NULL\n")
   expect_equal(
     names(got2),
     "occ",
-    "a NULL track and an un-anchored track are both dropped"
+    info = "a NULL track and an un-anchored track are both dropped"
   )
 
   err <- tryCatch(
@@ -776,7 +786,7 @@ cat("\n## 11) resolve_base_rate_paths: opt-in, per track, no silent NULL\n")
   )
   expect_true(
     !is.null(err) && grepl("offset_baserate", err),
-    "anchored fit + missing sidecar -> hard error, never a silently un-anchored frame"
+    info = "anchored fit + missing sidecar -> hard error, never a silently un-anchored frame"
   )
 }
 
@@ -807,13 +817,17 @@ cat(
 
   a <- shared$cell %>% dplyr::arrange(country, admin_level)
   b <- orig$cell %>% dplyr::arrange(country, admin_level)
-  expect_equal(nrow(a), nrow(b), "same number of cells")
-  expect_equal(a$mr_tier, b$mr_tier, "identical tier assignment")
+  expect_equal(nrow(a), nrow(b), info = "same number of cells")
+  expect_equal(a$mr_tier, b$mr_tier, info = "identical tier assignment")
   expect_true(
     max(abs(a$mean_rate / b$mean_rate - 1)) < 1e-12,
-    "identical cell rates (relative difference < 1e-12)"
+    info = "identical cell rates (relative difference < 1e-12)"
   )
-  expect_equal(shared$meta$k, orig$meta$k, "identical EB shrinkage constant k")
+  expect_equal(
+    shared$meta$k,
+    orig$meta$k,
+    info = "identical EB shrinkage constant k"
+  )
 
   # ...and pooled genuinely MOVES the numbers (otherwise section 12 would be
   # vacuous). Joined on the cell key rather than compared positionally:
@@ -826,20 +840,17 @@ cat(
   )
   expect_true(
     nrow(cmp) == nrow(b) && nrow(cmp) > 0,
-    "every geometric cell has a pooled counterpart"
+    info = "every geometric cell has a pooled counterpart"
   )
   expect_true(
     max(abs(cmp$mr_pooled / cmp$mr_geom - 1)) > 1e-6,
-    "pooled differs from geometric (the default switch is a real change, measured in s31)"
+    info = "pooled differs from geometric (the default switch is a real change, measured in s31)"
   )
   expect_true(
     !any(brt$siz$cell$country == "ZERO" & is.na(brt$siz$cell$mean_rate)) &&
       all(brt$siz$cell$mean_rate[brt$siz$cell$country == "ZERO"] > 0),
-    "pooled keeps the all-zero country and gives it a strictly positive parent rate"
+    info = "pooled keeps the all-zero country and gives it a strictly positive parent rate"
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0) {
-  quit(status = 1)
-}
+test_done()

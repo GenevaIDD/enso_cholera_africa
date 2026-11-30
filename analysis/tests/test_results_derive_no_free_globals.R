@@ -14,8 +14,6 @@
 #   exercises. codetools sees every branch. Pure parse -- no data, no fit.
 
 suppressPackageStartupMessages(library(codetools))
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 cat("# results_derive.R: former 09 globals are read only via ctx\n")
@@ -23,9 +21,9 @@ env <- new.env(parent = globalenv())
 sys.source("analysis/utils/base.R", env)
 sys.source("analysis/utils/results_derive.R", env)
 ctx_vars <- get(".RESULTS_CTX_VARS", env)
-expect(
+expect_true(
   length(ctx_vars) >= 40L,
-  sprintf(
+  info = sprintf(
     "results_context() exports the former globals (%d names)",
     length(ctx_vars)
   )
@@ -40,13 +38,13 @@ for (f in fns) {
     offenders <- c(offenders, sprintf("%s: %s", f, paste(free, collapse = ",")))
   }
 }
-expect(
+expect_true(
   length(fns) >= 40L,
-  sprintf("scanned every function in results_derive.R (%d)", length(fns))
+  info = sprintf("scanned every function in results_derive.R (%d)", length(fns))
 )
-expect(
+expect_true(
   length(offenders) == 0L,
-  sprintf(
+  info = sprintf(
     "no function reads a former 09 global directly (offenders: %s)",
     if (length(offenders)) paste(offenders, collapse = "; ") else "none"
   )
@@ -54,12 +52,9 @@ expect(
 
 # results_context() itself returns exactly the advertised names.
 ctx_fn_locals <- all.names(body(get("results_context", env)))
-expect(
+expect_true(
   all(setdiff(ctx_vars, "opt") %in% ctx_fn_locals),
-  "every exported name is assigned inside results_context()"
+  info = "every exported name is assigned inside results_context()"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

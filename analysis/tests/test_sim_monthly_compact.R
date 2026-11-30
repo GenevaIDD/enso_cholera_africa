@@ -15,8 +15,6 @@ suppressPackageStartupMessages({
   library(tibble)
   library(qs2)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 for (m in c("base", "gid", "paths", "sim_io", "results_core")) {
   source(sprintf("analysis/utils/%s.R", m))
@@ -82,91 +80,100 @@ dir.create(td)
 #     identical(); sim_io_read() expands; expand(cols =) = the long table's
 #     columns; rds too.
 cat("# [1] round trip\n")
-expect(
+expect_true(
   rt(kernel_ms()),
-  "full column set (Y, active, mu_mon, cases_month, detected)"
+  info = "full column set (Y, active, mu_mon, cases_month, detected)"
 )
-expect(rt(kernel_ms(cols = "Y")), "legacy Y-only table")
-expect(rt(kernel_ms(cols = c("Y", "active"))), "duration-only table")
-expect(
+expect_true(rt(kernel_ms(cols = "Y")), info = "legacy Y-only table")
+expect_true(
+  rt(kernel_ms(cols = c("Y", "active"))),
+  info = "duration-only table"
+)
+expect_true(
   rt(kernel_ms(cols = c("Y", "active", "mu_mon"))),
-  "mon track without detected"
+  info = "mon track without detected"
 )
 ms0 <- kernel_ms(draw = FALSE)
-expect(
+expect_true(
   is.integer(ms0$cases_month) && rt(ms0),
-  "never-drawn cases column stays integer NA"
+  info = "never-drawn cases column stays integer NA"
 )
-expect(
+expect_true(
   rt(kernel_ms(rids = c(5, 9, 11, 2, 3, 4, 8))),
-  "double, unsorted replicate ids"
+  info = "double, unsorted replicate ids"
 )
 msf <- kernel_ms()
 msf$gid <- factor(msf$gid)
-expect(rt(msf), "factor gid")
-expect(rt(kernel_ms(R = 1L, M = 1L)), "one replicate, one month")
+expect_true(rt(msf), info = "factor gid")
+expect_true(rt(kernel_ms(R = 1L, M = 1L)), info = "one replicate, one month")
 cx <- sim_monthly_compact(kernel_ms())
-expect(
+expect_true(
   identical(cx$blocks[[1]]$cols$cases_month$enc, "ref"),
-  "cases_month stored on the active cells"
+  info = "cases_month stored on the active cells"
 )
 f <- file.path(td, "ms.qs")
 sim_monthly_save(kernel_ms(), f, "qs")
-expect(
+expect_true(
   is_sim_monthly_compact(qs_read(f)) &&
     identical(sim_io_read(f, "qs"), kernel_ms()),
-  "sim_monthly_save() writes format 2; sim_io_read() returns the long table"
+  info = "sim_monthly_save() writes format 2; sim_io_read() returns the long table"
 )
-expect(
+expect_true(
   is_sim_monthly_compact(sim_io_read(f, "qs", expand = FALSE)),
-  "expand = FALSE keeps it compact"
+  info = "expand = FALSE keeps it compact"
 )
 fr <- file.path(td, "ms.rds")
 sim_monthly_save(kernel_ms(), fr, "rds")
-expect(
+expect_true(
   is_sim_monthly_compact(readRDS(fr)) &&
     identical(sim_io_read(fr, "rds"), kernel_ms()),
-  "rds"
+  info = "rds"
 )
 keep <- c("replicate_id", "gid", "month", "Y", "active", "cases_month")
-expect(
+expect_true(
   identical(
     sim_monthly_expand(cx, cols = c("Y", "active", "cases_month")),
     kernel_ms()[, keep]
   ),
-  "expand(cols =): the long table's columns, in its order"
+  info = "expand(cols =): the long table's columns, in its order"
 )
 
 # [2] a table that is not a dense grid (shuffled, censored) is written long;
 #     parquet stays long; options(cholera.sim_monthly_long) forces long.
 cat("# [2] long fallbacks\n")
 sh <- kernel_ms()[sample(nrow(kernel_ms())), ]
-expect(is.null(sim_monthly_compact(sh)), "shuffled rows: not a dense grid")
+expect_true(
+  is.null(sim_monthly_compact(sh)),
+  info = "shuffled rows: not a dense grid"
+)
 f2 <- file.path(td, "sh.qs")
 sim_monthly_save(sh, f2, "qs")
-expect(
+expect_true(
   tibble::is_tibble(qs_read(f2)) && identical(qs_read(f2), sh),
-  "written long"
+  info = "written long"
 )
 cen <- kernel_ms() %>% filter(!(gid == "UGA.3.1_1" & month > "2027-03-01"))
-expect(is.null(sim_monthly_compact(cen)), "censored grid: not dense")
+expect_true(
+  is.null(sim_monthly_compact(cen)),
+  info = "censored grid: not dense"
+)
 options(cholera.sim_monthly_long = TRUE)
 f3 <- file.path(td, "lg.qs")
 sim_monthly_save(kernel_ms(), f3, "qs")
 options(cholera.sim_monthly_long = NULL)
-expect(
+expect_true(
   tibble::is_tibble(qs_read(f3)),
-  "options(cholera.sim_monthly_long = TRUE) writes long"
+  info = "options(cholera.sim_monthly_long = TRUE) writes long"
 )
 if (requireNamespace("nanoparquet", quietly = TRUE)) {
   f4 <- file.path(td, "ms.parquet")
   sim_monthly_save(cx, f4, "parquet")
-  expect(
+  expect_true(
     identical(
       as.data.frame(sim_io_read(f4, "parquet")),
       as.data.frame(kernel_ms())
     ),
-    "parquet: long"
+    info = "parquet: long"
   )
 } else {
   cat("  SKIP  nanoparquet not installed\n")
@@ -180,9 +187,9 @@ for (nm in c("full", "Y")) {
   m <- if (nm == "full") kernel_ms(R = 20L) else kernel_ms(R = 20L, cols = "Y")
   a <- sim_monthly_cells(sim_monthly_compact(m), c("Y", "cases_month"), kg)
   b <- sim_monthly_cells(m, c("Y", "cases_month"), kg)
-  expect(identical(a, b), sprintf("%s: compact == long", nm))
+  expect_true(identical(a, b), info = sprintf("%s: compact == long", nm))
   rid <- paste(m$replicate_id, m$gid, m$month)
-  expect(
+  expect_true(
     identical(
       m[match(paste(a$rows$replicate_id, a$rows$gid, a$rows$month), rid), ],
       a$rows
@@ -191,7 +198,7 @@ for (nm in c("full", "Y")) {
         paste(a$rows$replicate_id, a$rows$gid, a$rows$month),
         rid
       )),
-    sprintf("%s: a row subset of the long table, in its order", nm)
+    info = sprintf("%s: a row subset of the long table, in its order", nm)
   )
 }
 
@@ -255,21 +262,24 @@ aX <- suppressMessages(aggregate_partitions(
 ))
 mL <- qs_read(file.path(td, "L", "merged", "monthly_summary.qs"))
 mC <- qs_read(file.path(td, "C", "merged", "monthly_summary.qs"))
-expect(
+expect_true(
   is_sim_monthly_compact(mC) && length(mC$blocks) == 4L,
-  "merged file: one block per partition"
+  info = "merged file: one block per partition"
 )
-expect(
+expect_true(
   identical(sim_monthly_expand(mC), mL),
-  "merged compact expands to bind_rows() of the long parts"
+  info = "merged compact expands to bind_rows() of the long parts"
 )
-expect(identical(aC, aL), "return value equals the long-format run's")
-expect(
+expect_true(
+  identical(aC, aL),
+  info = "return value equals the long-format run's"
+)
+expect_true(
   is_sim_monthly_compact(aC2$monthly_summary) &&
     identical(sim_monthly_expand(aC2$monthly_summary), mL),
-  "return_long = FALSE: the compact object as written"
+  info = "return_long = FALSE: the compact object as written"
 )
-expect(
+expect_true(
   identical(aX, aL) &&
     tibble::is_tibble(qs_read(file.path(
       td,
@@ -277,7 +287,7 @@ expect(
       "merged",
       "monthly_summary.qs"
     ))),
-  "mixed long and compact parts: merged long, same table"
+  info = "mixed long and compact parts: merged long, same table"
 )
 cL <- suppressMessages(combine_group_runs(
   list(a = file.path(td, "L", "merged")),
@@ -289,24 +299,24 @@ cC <- suppressMessages(combine_group_runs(
   file.path(td, "C", "comb"),
   "2027-03-01"
 ))
-expect(identical(cC, cL), "combine_group_runs(): same return on compact input")
+expect_true(
+  identical(cC, cL),
+  info = "combine_group_runs(): same return on compact input"
+)
 fc <- file.path(td, "C", "comb", "monthly_summary.qs")
-expect(
+expect_true(
   identical(
     sim_io_read(fc, "qs"),
     qs_read(file.path(td, "L", "comb", "monthly_summary.qs"))
   ),
-  "combined file reads back as the long-format combined table"
+  info = "combined file reads back as the long-format combined table"
 )
 
 # [5] the 09 loader: every load of tests/test_results_stitched_load_golden.R on
 #     compact parts (and on detected-series parts) equals the golden / the
 #     long-format loads.
 cat("# [5] the 09 loader on compact parts\n")
-counts <- c(PASS, FAIL)
-source("analysis/tests/test_results_stitched_load_golden.R") # stitched_load_world(), stitched_loads(); resets the counters
-PASS <- counts[1]
-FAIL <- counts[2]
+source("analysis/tests/test_results_stitched_load_golden.R") # stitched_load_world(), stitched_loads()
 tw <- file.path(td, "stl")
 dir.create(tw)
 W <- stitched_load_world(tw)
@@ -319,20 +329,20 @@ for (p in Sys.glob(file.path(
 ))) {
   sim_monthly_save(qs_read(p), p, "qs")
 }
-expect(
+expect_true(
   all(vapply(
     Sys.glob(file.path(W$sim, "fc", "parts", "*", "monthly_summary.qs")),
     function(p) is_sim_monthly_compact(qs_read(p)),
     logical(1)
   )),
-  "fixture parts rewritten in format 2"
+  info = "fixture parts rewritten in format 2"
 )
 gold <- readRDS(GOLDEN)
 L <- stitched_loads(W)
 for (nm in names(gold)) {
-  expect(
+  expect_true(
     identical(gold[[nm]], L[[nm]]),
-    sprintf("%s: compact parts == golden", nm)
+    info = sprintf("%s: compact parts == golden", nm)
   )
 }
 # detected series and an empty ADM1 window, long vs compact
@@ -353,14 +363,14 @@ for (fmt in c("long", "compact")) {
   file.create(file.path(pd, "_SUCCESS"))
 }
 ld <- function(fmt, ...) load_sim_run_monthly(file.path(dw, fmt), "r", ...)
-expect(
+expect_true(
   identical(
     ld("long", "2027-01-01", "2027-05-01", series = "detected"),
     ld("compact", "2027-01-01", "2027-05-01", series = "detected")
   ),
-  "detected series"
+  info = "detected series"
 )
-expect(
+expect_true(
   identical(
     ld(
       "long",
@@ -377,14 +387,14 @@ expect(
       keep_beyond = TRUE
     )
   ),
-  "per-country horizons, flagged"
+  info = "per-country horizons, flagged"
 )
-expect(
+expect_true(
   identical(
     ld("long", "2030-01-01", "2030-05-01"),
     ld("compact", "2030-01-01", "2030-05-01")
   ),
-  "ADM1 window outside the run (empty adm1_month)"
+  info = "ADM1 window outside the run (empty adm1_month)"
 )
 
 # [6] utils/compact_sim_outputs.R (CLI): --dry-run writes nothing; parts and
@@ -431,45 +441,45 @@ cli <- function(...) {
   )
 }
 o <- cli("--pattern", "'run*'", "--dry-run")
-expect(
+expect_true(
   identical(lapply(stats::setNames(fs, fs), qs_read), before) &&
     all(file.mtime(fs) == old_t),
-  "--dry-run reads and writes nothing"
+  info = "--dry-run reads and writes nothing"
 )
 lg <- file.path(td, "conv.csv")
 o <- cli("--pattern", "'run*'", "--log", lg)
 st <- utils::read.csv(lg, stringsAsFactors = FALSE)
-expect(
+expect_true(
   nrow(st) == length(fs) && is.null(attr(o, "status")),
-  "every file processed, exit 0"
+  info = "every file processed, exit 0"
 )
-expect(
+expect_true(
   all(vapply(
     fs,
     function(f) identical(sim_io_read(f, "qs"), before[[f]]),
     logical(1)
   )),
-  "every file reads back as the long table it held"
+  info = "every file reads back as the long table it held"
 )
-expect(all(file.mtime(fs) == old_t), "modification times kept")
+expect_true(all(file.mtime(fs) == old_t), info = "modification times kept")
 conv <- st$path[st$status == "compacted"]
-expect(
+expect_true(
   length(conv) == length(fs) - 2L &&
     all(vapply(
       conv,
       function(f) is_sim_monthly_compact(qs_read(f)),
       logical(1)
     )),
-  "all but the shuffled part and its run's merged file compacted"
+  info = "all but the shuffled part and its run's merged file compacted"
 )
-expect(
+expect_true(
   identical(
     sort(st$path[st$status == "left_long"]),
     sort(c(odd, file.path(root, "runB", "merged", "monthly_summary.qs")))
   ),
-  "the shuffled part and runB's merged file left long"
+  info = "the shuffled part and runB's merged file left long"
 )
-expect(
+expect_true(
   is_sim_monthly_compact(qs_read(file.path(
     root,
     "runA",
@@ -480,12 +490,12 @@ expect(
       qs_read(file.path(root, "runA", "merged", "monthly_summary.qs"))$blocks
     ) ==
       4L,
-  "merged file rebuilt from its compact parts (one block each)"
+  info = "merged file rebuilt from its compact parts (one block each)"
 )
 o <- cli("--pattern", "'runA'", "--log", lg)
-expect(
+expect_true(
   all(utils::read.csv(lg)$status == "already_compact"),
-  "second pass: already compact"
+  info = "second pass: already compact"
 )
 
 # [7] 09 freshness: an artefact whose stamp recorded a long-format input stays
@@ -525,36 +535,37 @@ stale <- function() {
   )
 }
 Sys.unsetenv("RESULTS_ALLOW_STALE_INPUTS")
-expect(!stale(), "fresh before the conversion")
+expect_true(!stale(), info = "fresh before the conversion")
 source("analysis/utils/compact_sim_outputs.R") # compact_one_file(); CLI guarded
 cv <- compact_one_file(inp)
-expect(
+expect_true(
   identical(cv$status, "compacted") &&
     cv$bytes_after < cv$bytes_before &&
     file.exists(sim_monthly_sidecar_path(inp)),
-  "converted (smaller), sidecar written"
+  info = "converted (smaller), sidecar written"
 )
-expect(!stale(), "still fresh after the conversion (sidecar)")
+expect_true(!stale(), info = "still fresh after the conversion (sidecar)")
 sc <- sim_monthly_sidecar_path(inp)
 keep <- readLines(sc)
 invisible(file.rename(sc, paste0(sc, ".off")))
-expect(stale(), "no sidecar: stale (size changed)")
+expect_true(stale(), info = "no sidecar: stale (size changed)")
 invisible(file.rename(paste0(sc, ".off"), sc))
 d <- read.dcf(sc)
 d[1, "original_size"] <- "123"
 write.dcf(d, sc)
-expect(stale(), "sidecar naming another original size: stale")
+expect_true(stale(), info = "sidecar naming another original size: stale")
 writeLines(keep, sc)
-expect(!stale(), "sidecar restored: fresh")
+expect_true(!stale(), info = "sidecar restored: fresh")
 mt <- file.mtime(inp)
 sim_monthly_save(kernel_ms(R = 31L), inp, "qs")
 Sys.setFileTime(inp, mt)
-expect(stale(), "file rewritten again (same mtime, other size): stale")
+expect_true(
+  stale(),
+  info = "file rewritten again (same mtime, other size): stale"
+)
 Sys.setFileTime(inp, mt + 60)
-expect(stale(), "file touched later: stale")
+expect_true(stale(), info = "file touched later: stale")
 
 unlink(td, recursive = TRUE)
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+
+test_done()

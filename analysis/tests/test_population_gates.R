@@ -15,8 +15,6 @@ suppressPackageStartupMessages({
 
 source("analysis/utils/population_qc.R")
 
-.fails <- 0L
-.passes <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat("# population QC gate tests\n\n")
@@ -65,27 +63,27 @@ cat("## A) check_population_integrity: gates 1-2\n")
 
   expect_true(
     isTRUE(by_lp("lp1")$flag_low_pop),
-    "pop == 0 flagged low_pop (below the person-count floor)"
+    info = "pop == 0 flagged low_pop (below the person-count floor)"
   )
   expect_true(
     isTRUE(by_lp("lp2")$flag_low_pop),
-    "pop == 0.5 (near-zero raster failure mode) flagged low_pop"
+    info = "pop == 0.5 (near-zero raster failure mode) flagged low_pop"
   )
   expect_true(
     !isTRUE(by_lp("lp4")$flag_low_pop),
-    "pop == 10000 not flagged low_pop"
+    info = "pop == 10000 not flagged low_pop"
   )
   expect_true(
     isTRUE(by_lp("lp3")$flag_na_pop),
-    "all-NA pop flagged na_pop (gate 1: must be NA, never left unflagged)"
+    info = "all-NA pop flagged na_pop (gate 1: must be NA, never left unflagged)"
   )
   expect_true(
     isTRUE(by_lp("lp3")$flag_no_geom),
-    "LP with no matching geometry flagged flag_no_geom"
+    info = "LP with no matching geometry flagged flag_no_geom"
   )
   expect_true(
     !isTRUE(by_lp("lp1")$flag_no_geom),
-    "LP with a matching geometry not flagged flag_no_geom"
+    info = "LP with a matching geometry not flagged flag_no_geom"
   )
 }
 
@@ -97,19 +95,19 @@ cat("\n## B) check_attack_rates: warn / impossible / infinite-rate flags\n")
 
   expect_true(
     isTRUE(by_lp("lp1")$flag_inf_rate),
-    "cases > 0 with pop <= 0 -> flag_inf_rate (the zero-routing trap)"
+    info = "cases > 0 with pop <= 0 -> flag_inf_rate (the zero-routing trap)"
   )
   expect_true(
     !isTRUE(by_lp("lp1")$flag_warn),
-    "an infinite-rate LP is not double counted under flag_warn (rate is NA, not > threshold)"
+    info = "an infinite-rate LP is not double counted under flag_warn (rate is NA, not > threshold)"
   )
   expect_true(
     isTRUE(by_lp("lp2")$flag_warn) && isTRUE(by_lp("lp2")$flag_impossible),
-    "50 cases / 0.5 pop = 1e5 per 1k -> both warn and impossible"
+    info = "50 cases / 0.5 pop = 1e5 per 1k -> both warn and impossible"
   )
   expect_true(
     !isTRUE(by_lp("lp4")$flag_warn),
-    "20 cases / 10000 pop = 2 per 1k -> not flagged"
+    info = "20 cases / 10000 pop = 2 per 1k -> not flagged"
   )
 }
 
@@ -119,7 +117,7 @@ cat("\n## D) check_duplicate_geometry_provenance: gates 4/5a/5b\n")
   fx <- make_ob_shp()
   expect_true(
     is.null(check_duplicate_geometry_provenance(fx$ob)),
-    "pop_geom_dup_n/_class absent -> NULL (graceful skip, no error)"
+    info = "pop_geom_dup_n/_class absent -> NULL (graceful skip, no error)"
   )
 
   cat("  D2) present columns -> mismatch + unknown-class detection\n")
@@ -141,23 +139,23 @@ cat("\n## D) check_duplicate_geometry_provenance: gates 4/5a/5b\n")
 
   expect_true(
     !isTRUE(by_lp("lp1")$flag_n_class_mismatch),
-    "dup_n=1 & class=unique -> consistent, not flagged"
+    info = "dup_n=1 & class=unique -> consistent, not flagged"
   )
   expect_true(
     !isTRUE(by_lp("lp2")$flag_n_class_mismatch),
-    "dup_n=7 & class=parent_inherited -> consistent, not flagged"
+    info = "dup_n=7 & class=parent_inherited -> consistent, not flagged"
   )
   expect_true(
     isTRUE(by_lp("lp3")$flag_n_class_mismatch),
-    "dup_n=7 & class=unique -> inconsistent (the Guinea/Conakry signature), flagged"
+    info = "dup_n=7 & class=unique -> inconsistent (the Guinea/Conakry signature), flagged"
   )
   expect_true(
     !isTRUE(by_lp("lp4")$flag_n_class_mismatch),
-    "dup_n=2 & class=cross_unit -> consistent, not flagged"
+    info = "dup_n=2 & class=cross_unit -> consistent, not flagged"
   )
   expect_true(
     is.na(by_lp("lp5")$flag_n_class_mismatch),
-    "both dup_n and class NA -> mismatch flag is NA, not TRUE/FALSE"
+    info = "both dup_n and class NA -> mismatch flag is NA, not TRUE/FALSE"
   )
 
   ob_bad_class <- tibble::tibble(
@@ -170,7 +168,7 @@ cat("\n## D) check_duplicate_geometry_provenance: gates 4/5a/5b\n")
   dup_bad <- check_duplicate_geometry_provenance(ob_bad_class)
   expect_true(
     isTRUE(dup_bad$flag_unknown_class),
-    "pop_geom_dup_class outside the taxonomy -> flag_unknown_class"
+    info = "pop_geom_dup_class outside the taxonomy -> flag_unknown_class"
   )
 }
 
@@ -188,22 +186,22 @@ cat("\n## E) check_adj_factor_banding: gate 3 (refined bands)\n")
   adj <- check_adj_factor_banding(ob_adj)
   by_lp <- function(id) adj %>% filter(location_period_id == id)
 
-  expect_true(by_lp("lp1")$band == "accept", "adj_factor 1.0 -> accept")
+  expect_true(by_lp("lp1")$band == "accept", info = "adj_factor 1.0 -> accept")
   expect_true(
     by_lp("lp3")$band == "accept",
-    "adj_factor 1.5 (upper accept boundary, inclusive) -> accept"
+    info = "adj_factor 1.5 (upper accept boundary, inclusive) -> accept"
   )
   expect_true(
     by_lp("lp4")$band == "accept_flag",
-    "adj_factor 0.55 -> accept_flag (audit's observed range never gets here)"
+    info = "adj_factor 0.55 -> accept_flag (audit's observed range never gets here)"
   )
   expect_true(
     by_lp("lp5")$band == "accept_flag",
-    "adj_factor 1.8 -> accept_flag"
+    info = "adj_factor 1.8 -> accept_flag"
   )
   expect_true(
     by_lp("lp6")$band == "out_of_band" && isTRUE(by_lp("lp6")$flag_out_of_band),
-    "adj_factor 0.3 (outside [0.5,2.0]) -> out_of_band, flagged"
+    info = "adj_factor 0.3 (outside [0.5,2.0]) -> out_of_band, flagged"
   )
 
   ob_missing <- tibble::tibble(
@@ -214,7 +212,7 @@ cat("\n## E) check_adj_factor_banding: gate 3 (refined bands)\n")
   )
   expect_true(
     check_adj_factor_banding(ob_missing)$band == "missing",
-    "NA adj_factor -> band 'missing', not silently dropped"
+    info = "NA adj_factor -> band 'missing', not silently dropped"
   )
 
   ob_no_col <- tibble::tibble(
@@ -224,7 +222,7 @@ cat("\n## E) check_adj_factor_banding: gate 3 (refined bands)\n")
   )
   expect_true(
     is.null(check_adj_factor_banding(ob_no_col)),
-    "adj_factors column absent -> NULL (graceful skip)"
+    info = "adj_factors column absent -> NULL (graceful skip)"
   )
 }
 
@@ -238,7 +236,7 @@ cat(
       tibble::tibble(lctn_pr = "lp1"),
       tibble::tibble(lctn_pr = "lp1")
     )),
-    "xwalk/lp_pop missing required columns -> NULL (graceful skip)"
+    info = "xwalk/lp_pop missing required columns -> NULL (graceful skip)"
   )
 
   cat("  F2) reconciling vs. failing LPs, at two gadm_level tilings\n")
@@ -265,27 +263,27 @@ cat(
 
   expect_true(
     nrow(rec) == 4L,
-    "one row per (lctn_pr, year, gadm_level) group (lp_ok x2, lp_bad, lp_noPD)"
+    info = "one row per (lctn_pr, year, gadm_level) group (lp_ok x2, lp_bad, lp_noPD)"
   )
   expect_true(
     !isTRUE(by_lp_lvl("lp_ok", "ADM1")$flag_reconcile_fail),
-    "lp_ok ADM1 tiling (600+400=1000 vs P_direct 1000) reconciles"
+    info = "lp_ok ADM1 tiling (600+400=1000 vs P_direct 1000) reconciles"
   )
   expect_true(
     !isTRUE(by_lp_lvl("lp_ok", "ADM2")$flag_reconcile_fail),
-    "lp_ok ADM2 tiling (600+400=1000 vs P_direct 1000) reconciles"
+    info = "lp_ok ADM2 tiling (600+400=1000 vs P_direct 1000) reconciles"
   )
   expect_true(
     isTRUE(by_lp_lvl("lp_bad", "ADM1")$flag_reconcile_fail),
-    "lp_bad (800 vs P_direct 1000, 20% off) fails at tol=0.01"
+    info = "lp_bad (800 vs P_direct 1000, 20% off) fails at tol=0.01"
   )
   expect_true(
     isTRUE(rec$flag_no_p_direct[rec$lctn_pr == "lp_noPD"]),
-    "lp_noPD has no matching P_direct row -> flag_no_p_direct, not a silent pass"
+    info = "lp_noPD has no matching P_direct row -> flag_no_p_direct, not a silent pass"
   )
   expect_true(
     is.na(rec$flag_reconcile_fail[rec$lctn_pr == "lp_noPD"]),
-    "lp_noPD reconcile-fail flag is NA (nothing to compare), not FALSE"
+    info = "lp_noPD reconcile-fail flag is NA (nothing to compare), not FALSE"
   )
 }
 
@@ -297,23 +295,23 @@ cat("\n## G) run_population_gates: orchestration returns all five tables\n")
     all(
       c("lp_pop", "evt", "geom_dup", "adj_band", "reconcile") %in% names(gates)
     ),
-    "returns list(lp_pop, evt, geom_dup, adj_band, reconcile)"
+    info = "returns list(lp_pop, evt, geom_dup, adj_band, reconcile)"
   )
   expect_true(
     nrow(gates$lp_pop) == 4L,
-    "lp_pop has one row per location period"
+    info = "lp_pop has one row per location period"
   )
   expect_true(
     is.null(gates$geom_dup),
-    "geom_dup NULL when the fixture lacks pop_geom_dup_* columns"
+    info = "geom_dup NULL when the fixture lacks pop_geom_dup_* columns"
   )
   expect_true(
     is.data.frame(gates$adj_band),
-    "adj_band populated when adj_factors is present"
+    info = "adj_band populated when adj_factors is present"
   )
   expect_true(
     is.null(gates$reconcile),
-    "reconcile NULL when xwalk/lp_pop_direct not supplied (default args)"
+    info = "reconcile NULL when xwalk/lp_pop_direct not supplied (default args)"
   )
 
   cat("  G2) reconcile populated when xwalk/lp_pop_direct are supplied\n")
@@ -337,11 +335,8 @@ cat("\n## G) run_population_gates: orchestration returns all five tables\n")
   )
   expect_true(
     is.data.frame(gates2$reconcile),
-    "reconcile populated when both inputs supplied"
+    info = "reconcile populated when both inputs supplied"
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0) {
-  quit(status = 1)
-}
+test_done()

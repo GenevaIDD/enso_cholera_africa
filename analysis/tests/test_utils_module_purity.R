@@ -10,8 +10,6 @@
 #   plus its transitive closure (README dependency table). Second check: the
 #   config modules each load alone after base.R.
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/tests/helpers_parse.R") # parse_data_of()
 
@@ -51,9 +49,9 @@ ALLOWED_SOURCERS <- c(
 )
 
 files <- list.files("analysis/utils", pattern = "\\.R$", full.names = TRUE)
-expect(
+expect_true(
   length(files) > 30L,
-  sprintf("scanned analysis/utils (%d files)", length(files))
+  info = sprintf("scanned analysis/utils (%d files)", length(files))
 )
 
 sourcers <- character(0)
@@ -70,17 +68,17 @@ for (f in files) {
 }
 
 new_sourcers <- setdiff(sourcers, ALLOWED_SOURCERS)
-expect(
+expect_true(
   length(new_sourcers) == 0L,
-  sprintf(
+  info = sprintf(
     "no utils module sources another outside the documented exceptions (offenders: %s)",
     if (length(new_sourcers)) paste(new_sourcers, collapse = ", ") else "none"
   )
 )
 stale <- setdiff(ALLOWED_SOURCERS, sourcers)
-expect(
+expect_true(
   length(stale) == 0L,
-  sprintf(
+  info = sprintf(
     "no stale ALLOWED_SOURCERS entry (stale: %s)",
     if (length(stale)) paste(stale, collapse = ", ") else "none"
   )
@@ -98,7 +96,10 @@ for (m in c("config", "formula", "formula_legacy", "priors")) {
     function(e) is.call(e) && as.character(e[[1]]) %in% c("<-", "="),
     TRUE
   ))
-  expect(defs_only, sprintf("%s.R holds top-level assignments only", m))
+  expect_true(
+    defs_only,
+    info = sprintf("%s.R holds top-level assignments only", m)
+  )
   env <- new.env(parent = globalenv())
   sys.source("analysis/utils/base.R", env)
   loaded <- tryCatch(
@@ -108,9 +109,9 @@ for (m in c("config", "formula", "formula_legacy", "priors")) {
     },
     error = function(e) conditionMessage(e)
   )
-  expect(
+  expect_true(
     isTRUE(loaded),
-    sprintf(
+    info = sprintf(
       "%s.R loads alone after base.R%s",
       m,
       if (isTRUE(loaded)) "" else paste0(" (", loaded, ")")
@@ -118,7 +119,4 @@ for (m in c("config", "formula", "formula_legacy", "priors")) {
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

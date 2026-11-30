@@ -28,8 +28,6 @@ cli <- parse_args(OptionParser(
     )
   )
 ))
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 for (m in c(
   "base",
@@ -187,30 +185,31 @@ got <- list(pop = pop, censor = cen)
 if (cli$capture) {
   saveRDS(got, GOLDEN_PATH)
   cat("captured", GOLDEN_PATH, "\n")
-  quit(status = 0)
+  test_skip(paste("golden captured:", GOLDEN_PATH))
 }
 gold <- readRDS(GOLDEN_PATH)
 for (k in names(gold$pop)) {
-  expect(
+  expect_true(
     identical(got$pop[[k]], gold$pop[[k]]),
-    paste0("resolve_gid_population / rescale: ", k, " identical to golden")
+    info = paste0(
+      "resolve_gid_population / rescale: ",
+      k,
+      " identical to golden"
+    )
   )
 }
 for (k in names(gold$censor)) {
-  expect(
+  expect_true(
     identical(got$censor[[k]], gold$censor[[k]]),
-    paste0("censor_sim_by_country: ", k, " identical to golden")
+    info = paste0("censor_sim_by_country: ", k, " identical to golden")
   )
 }
-expect(
+expect_true(
   all(
     c("direct", "wpp_rescale", "parent_share", "missing") %in%
       gold$pop$na_wpp$pop_tier
   ),
-  "fixture reaches all four tiers"
+  info = "fixture reaches all four tiers"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

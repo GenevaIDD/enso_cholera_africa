@@ -14,8 +14,6 @@ suppressPackageStartupMessages({
   library(tibble)
   library(tidyr)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/figures_supp.R")
 TH <- ggplot2::theme_bw(base_size = 7)
@@ -75,41 +73,41 @@ d <- hindcast_clim_skill_frame(
   "atrisk_gids",
   lead_levels = LEADS
 )
-expect(
+expect_true(
   identical(sort(unique(d$target)), c("cases_log", "cases_raw", "onsets")) &&
     nrow(d) == 3L * 2L * length(LEADS) &&
     setequal(d$scope, c("africa", "enso_west")),
-  "frame: three targets x (Africa + region) x leads; country / region_year scopes out"
+  info = "frame: three targets x (Africa + region) x leads; country / region_year scopes out"
 )
-expect(
+expect_true(
   identical(
     d$crpss[
       d$target == "onsets" & d$scope == "enso_west" & d$lead_class == "0-3"
     ],
     0.42
   ),
-  "frame: occurrence row is window grain, crps_fair, the given reference"
+  info = "frame: occurrence row is window grain, crps_fair, the given reference"
 )
-expect(
+expect_true(
   all(d$crpss[d$target == "cases_raw"] == -0.5) &&
     all(d$crpss[d$target == "cases_log"] == 0.3),
-  "frame: crps_raw -> cases_raw, crps_log1p -> cases_log (twcrps out)"
+  info = "frame: crps_raw -> cases_raw, crps_log1p -> cases_log (twcrps out)"
 )
-expect(
+expect_true(
   is.factor(d$lead_class) && identical(levels(d$lead_class), LEADS),
-  "frame: lead_class a factor in lead_levels order"
+  info = "frame: lead_class a factor in lead_levels order"
 )
 d2 <- hindcast_clim_skill_frame(occ, cas, lead_levels = c("0-3", "all"))
-expect(
+expect_true(
   identical(sort(unique(as.character(d2$lead_class))), c("0-3", "all")),
-  "frame: other leads dropped"
+  info = "frame: other leads dropped"
 )
-expect(
+expect_true(
   inherits(
     try(hindcast_clim_skill_frame(occ, cas, "regional"), silent = TRUE),
     "try-error"
   ),
-  "frame: a reference absent from the skill table stops"
+  info = "frame: a reference absent from the skill table stops"
 )
 
 # [2] build_figS_hindcast_clim_skill(): builds; scopes in display order with
@@ -120,27 +118,24 @@ lab <- c(africa = "Africa", enso_west = "GW")
 col <- c(africa = "grey25", enso_west = "#66a61e")
 p <- build_figS_hindcast_clim_skill(d, lab, col, TH, ylim_lo = -1)
 b <- try(suppressMessages(ggplot2::ggplot_build(p)), silent = TRUE)
-expect(!inherits(b, "try-error"), "builder: builds")
-expect(
+expect_true(!inherits(b, "try-error"), info = "builder: builds")
+expect_true(
   identical(levels(p$data$scope), c("Africa", "GW")) &&
     length(levels(p$data$target)) == 3L,
-  "builder: scope labels in display order, three panels"
+  info = "builder: scope labels in display order, three panels"
 )
 rng <- b$data[[2]]
 tri <- b$data[[4]]
 tri <- tri[!is.na(tri$y), ] # unclipped rows carry NA
-expect(
+expect_true(
   all(rng$ymin >= -1) &&
     sum(p$data$clipped) == 2L * length(LEADS) &&
     nrow(tri) == 2L * length(LEADS),
-  "builder: intervals below ylim_lo clipped there and marked once each"
+  info = "builder: intervals below ylim_lo clipped there and marked once each"
 )
-expect(
+expect_true(
   all(tri$y == -1) && all(round(tri$x, 6) %in% round(rng$x[rng$ymin == -1], 6)),
-  "builder: the clip markers sit on their intervals (same dodge)"
+  info = "builder: the clip markers sit on their intervals (same dodge)"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

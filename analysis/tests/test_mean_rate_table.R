@@ -18,8 +18,6 @@ source("analysis/utils/base.R") # transitive dependency of provenance.R (utils/R
 source("analysis/utils/paths.R") # transitive dependency of provenance.R (utils/README.md)
 source("analysis/utils/provenance.R") # build_mean_rate_table()/fit_training_mean_rate()/resolve_mean_rate() -- used directly
 
-.fails <- 0L
-.passes <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat("# mean_rate table (build_mean_rate_table / resolve_mean_rate) tests\n\n")
@@ -84,7 +82,7 @@ cat("## 1) build_mean_rate_table: schema + own-cell tiers (T1/T2)\n")
 {
   expect_true(
     all(c("cell", "group", "global", "meta") %in% names(mrt)),
-    "returns list(cell, group, global, meta)"
+    info = "returns list(cell, group, global, meta)"
   )
   expect_true(
     all(
@@ -103,20 +101,23 @@ cat("## 1) build_mean_rate_table: schema + own-cell tiers (T1/T2)\n")
       ) %in%
         names(mrt$cell)
     ),
-    "cell table has the documented schema"
+    info = "cell table has the documented schema"
   )
 
   ken1 <- dplyr::filter(mrt$cell, country == "KEN", admin_level == "ADM1")
   ken2 <- dplyr::filter(mrt$cell, country == "KEN", admin_level == "ADM2")
   tza2 <- dplyr::filter(mrt$cell, country == "TZA", admin_level == "ADM2")
-  expect_equal(ken1$mr_tier, "T1", "KEN/ADM1 (own data) -> T1")
-  expect_equal(ken2$mr_tier, "T1", "KEN/ADM2 (own data) -> T1")
+  expect_equal(ken1$mr_tier, "T1", info = "KEN/ADM1 (own data) -> T1")
+  expect_equal(ken2$mr_tier, "T1", info = "KEN/ADM2 (own data) -> T1")
   expect_equal(
     tza2$mr_tier,
     "T2",
-    "TZA/ADM2 (country present, level absent) -> T2"
+    info = "TZA/ADM2 (country present, level absent) -> T2"
   )
-  expect_true(is.na(tza2$n_cell), "TZA/ADM2 has no own-cell rows (n_cell NA)")
+  expect_true(
+    is.na(tza2$n_cell),
+    info = "TZA/ADM2 has no own-cell rows (n_cell NA)"
+  )
 }
 
 cat("\n## 2) resolve_mean_rate: full ladder T1/T2/T3/T4\n")
@@ -126,30 +127,30 @@ cat("\n## 2) resolve_mean_rate: full ladder T1/T2/T3/T4\n")
     admin_level = c("ADM1", "ADM2", "ADM1", "ADM3", "ADM1"),
     mrt
   )
-  expect_equal(q$mr_tier[1], "T1", "KEN/ADM1 -> T1 (own cell)")
+  expect_equal(q$mr_tier[1], "T1", info = "KEN/ADM1 -> T1 (own cell)")
   expect_equal(
     q$mr_tier[2],
     "T2",
-    "TZA/ADM2 -> T2 (country present, level absent)"
+    info = "TZA/ADM2 -> T2 (country present, level absent)"
   )
   expect_equal(
     q$mr_tier[3],
     "T3-own",
-    "RWA/ADM1 -> T3-own (country absent, but enso_east has ADM1 rows)"
+    info = "RWA/ADM1 -> T3-own (country absent, but enso_east has ADM1 rows)"
   )
   expect_equal(
     q$mr_tier[4],
     "T3-parent",
-    "RWA/ADM3 -> T3-parent (enso_east has no ADM3 rows -> group parent + level_factor)"
+    info = "RWA/ADM3 -> T3-parent (enso_east has no ADM3 rows -> group parent + level_factor)"
   )
   expect_equal(
     q$mr_tier[5],
     "T4",
-    "ZZZ/ADM1 -> T4 (absent from training AND the ENSO registry)"
+    info = "ZZZ/ADM1 -> T4 (absent from training AND the ENSO registry)"
   )
   expect_true(
     all(is.finite(q$mean_rate) & q$mean_rate > 0),
-    "every resolved mean_rate is a finite positive number"
+    info = "every resolved mean_rate is a finite positive number"
   )
 }
 
@@ -160,7 +161,7 @@ cat("\n## 3) resolve_mean_rate: T5 hard error on an unresolvable admin_level\n")
   })
   expect_true(
     !is.null(err) && grepl("T5", err),
-    "unrecognised admin_level (no cell/group/global row) -> T5 hard error"
+    info = "unrecognised admin_level (no cell/group/global row) -> T5 hard error"
   )
 
   # A genuinely unresolvable pair should error even when the code path is
@@ -170,7 +171,7 @@ cat("\n## 3) resolve_mean_rate: T5 hard error on an unresolvable admin_level\n")
   })
   expect_true(
     !is.null(err2) && grepl("T5", err2),
-    "country AND admin_level both unresolvable -> T5 hard error"
+    info = "country AND admin_level both unresolvable -> T5 hard error"
   )
 }
 
@@ -182,25 +183,25 @@ cat("\n## 4) EB shrinkage: w = n/(n+k) increases toward 1 as n grows\n")
 
   expect_true(
     is.finite(k) && k > 0,
-    "k (EB shrinkage constant) is finite and positive"
+    info = "k (EB shrinkage constant) is finite and positive"
   )
   expect_equal(
     tza1$w_shrink,
     tza1$n_cell / (tza1$n_cell + k),
-    "TZA/ADM1 w_shrink matches the n/(n+k) formula exactly"
+    info = "TZA/ADM1 w_shrink matches the n/(n+k) formula exactly"
   )
   expect_equal(
     bign$w_shrink,
     bign$n_cell / (bign$n_cell + k),
-    "BIGN/ADM1 w_shrink matches the n/(n+k) formula exactly"
+    info = "BIGN/ADM1 w_shrink matches the n/(n+k) formula exactly"
   )
   expect_true(
     bign$w_shrink > tza1$w_shrink,
-    "larger n_cell (500 vs 3) shrinks less (w closer to 1)"
+    info = "larger n_cell (500 vs 3) shrinks less (w closer to 1)"
   )
   expect_true(
     bign$w_shrink > 0.98,
-    "w -> 1 as n -> infinity (n=500 essentially untouched by shrinkage)"
+    info = "w -> 1 as n -> infinity (n=500 essentially untouched by shrinkage)"
   )
 }
 
@@ -232,19 +233,19 @@ cat(
 
   expect_true(
     all(abs(after$mean_rate / before$mean_rate - c_scale) < 1e-9),
-    "every resolved mean_rate scaled by exactly c_scale"
+    info = "every resolved mean_rate scaled by exactly c_scale"
   )
   expect_equal(
     after$mr_tier,
     before$mr_tier,
-    "tier assignment is unaffected by a global rescale"
+    info = "tier assignment is unaffected by a global rescale"
   )
 
   mu_before <- pop * before$mean_rate * exp(lp)
   mu_after <- pop * after$mean_rate * exp(lp - log(c_scale))
   expect_true(
     all(abs(mu_before - mu_after) < 1e-8 * abs(mu_before)),
-    "mu = pop * mean_rate * exp(lp) is invariant under a global rescale + compensating intercept shift"
+    info = "mu = pop * mean_rate * exp(lp) is invariant under a global rescale + compensating intercept shift"
   )
 }
 
@@ -257,7 +258,7 @@ cat(
   expect_equal(
     mr,
     2.5e-4,
-    "constant mean_rate column -> returns that scalar unchanged"
+    info = "constant mean_rate column -> returns that scalar unchanged"
   )
 
   fit_varying <- list(data = data.frame(mean_rate = c(1e-4, 2e-4, 3e-4, 1e-4)))
@@ -270,21 +271,18 @@ cat(
   )
   expect_true(
     !is.null(err),
-    "per-row (non-constant) mean_rate -> fit_training_mean_rate() now hard-errors (D5)"
+    info = "per-row (non-constant) mean_rate -> fit_training_mean_rate() now hard-errors (D5)"
   )
   expect_true(
     !is.null(err) && grepl("not constant", err),
-    "error message explains why (fit trained with a per-unit country x admin-level rate)"
+    info = "error message explains why (fit trained with a per-unit country x admin-level rate)"
   )
 
   fit_no_data <- list(data = NULL)
   expect_true(
     is.na(fit_training_mean_rate(fit_no_data)),
-    "missing fit$data -> NA (unchanged legacy behaviour, not an error)"
+    info = "missing fit$data -> NA (unchanged legacy behaviour, not an error)"
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0) {
-  quit(status = 1)
-}
+test_done()

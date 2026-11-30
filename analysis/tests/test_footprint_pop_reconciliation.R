@@ -22,8 +22,6 @@ suppressPackageStartupMessages({
 source("analysis/utils/population.R") # reconcile_footprint_pop() -- used directly
 source("analysis/utils/composite_lp.R") # transitive dependency of population.R (utils/README.md)
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 near <- function(a, b, tol = 1e-9) {
   isTRUE(length(a) == length(b)) && all(is.finite(a)) && all(abs(a - b) <= tol)
@@ -52,38 +50,38 @@ r <- reconcile_footprint_pop(
   H_sum = 30000 + 45000,
   gid_pop = gid_pop
 )
-expect(
+expect_true(
   near(r$pop, 75000) && r$pop_tier == "footprint",
-  "two ADM3 children of 30000 + 45000 give 75000, below Q = 100000"
+  info = "two ADM3 children of 30000 + 45000 give 75000, below Q = 100000"
 )
-expect(
+expect_true(
   nrow(r) == 1L && identical(names(r), c("gid", "year", "pop", "pop_tier")),
-  "returns one row per bucket with the documented columns"
+  info = "returns one row per bucket with the documented columns"
 )
 
 # --- 2. overlapping reports saturate ---------------------------------------
 cat("\n[2] overlapping location periods SATURATE, they do not double\n")
 r2 <- reconcile_footprint_pop("AAA.2_1", 2020L, H_sum = 2 * 50000, gid_pop)
-expect(
+expect_true(
   near(r2$pop, 50000) && r2$pop_tier == "gid_capped",
-  "two whole-gid reports give Q = 50000, not 100000 — the NGA_19_1 defect"
+  info = "two whole-gid reports give Q = 50000, not 100000 — the NGA_19_1 defect"
 )
-expect(
+expect_true(
   sum(c(50000, 50000)) == 100000,
-  "(for contrast: the sum() rule this replaces would have returned 100000)"
+  info = "(for contrast: the sum() rule this replaces would have returned 100000)"
 )
 r2b <- reconcile_footprint_pop("AAA.2_1", 2020L, H_sum = 6 * 50000, gid_pop)
-expect(
+expect_true(
   near(r2b$pop, 50000),
-  "the cap is absolute — six overlapping reports still give Q, not 6Q"
+  info = "the cap is absolute — six overlapping reports still give Q, not 6Q"
 )
 
 # --- 3. exact equality is not a cap ----------------------------------------
 cat("\n[3] H_sum == Q is the normal case, not an anomaly\n")
 r3 <- reconcile_footprint_pop("AAA.3_1", 2020L, H_sum = 20000, gid_pop)
-expect(
+expect_true(
   near(r3$pop, 20000) && r3$pop_tier == "footprint",
-  "a single LP that IS the gid reports 'footprint', not 'gid_capped'"
+  info = "a single LP that IS the gid reports 'footprint', not 'gid_capped'"
 )
 r3b <- reconcile_footprint_pop(
   "AAA.3_1",
@@ -91,74 +89,74 @@ r3b <- reconcile_footprint_pop(
   H_sum = 20000 * (1 + 1e-12),
   gid_pop
 )
-expect(
+expect_true(
   r3b$pop_tier == "footprint",
-  "floating-point dust above Q does not trip a spurious cap"
+  info = "floating-point dust above Q does not trip a spurious cap"
 )
 r3c <- reconcile_footprint_pop("AAA.3_1", 2020L, H_sum = 20000 * 1.001, gid_pop)
-expect(
+expect_true(
   r3c$pop_tier == "gid_capped",
-  "a real 0.1% excess DOES trip the cap — the slack is dust-sized, not a tolerance"
+  info = "a real 0.1% excess DOES trip the cap — the slack is dust-sized, not a tolerance"
 )
 
 # --- 4. the COD_4_6_1 zero --------------------------------------------------
 cat("\n[4] zero is never a population\n")
 r4 <- reconcile_footprint_pop("AAA.4_1", 2020L, H_sum = 0, gid_pop)
-expect(
+expect_true(
   near(r4$pop, 8000) && r4$pop_tier == "gid_fallback",
-  "H_sum = 0 (sum() of an empty group) falls back to Q — the COD_4_6_1 fix"
+  info = "H_sum = 0 (sum() of an empty group) falls back to Q — the COD_4_6_1 fix"
 )
-expect(
+expect_true(
   near(reconcile_footprint_pop("AAA.4_1", 2020L, NA_real_, gid_pop)$pop, 8000),
-  "H_sum = NA falls back the same way"
+  info = "H_sum = NA falls back the same way"
 )
-expect(
+expect_true(
   near(reconcile_footprint_pop("AAA.4_1", 2020L, -5, gid_pop)$pop, 8000),
-  "a negative H_sum is treated as absent, never propagated"
+  info = "a negative H_sum is treated as absent, never propagated"
 )
 
 # --- 5. no canonical Q ------------------------------------------------------
 cat("\n[5] a gid absent from the canonical table\n")
 r5 <- reconcile_footprint_pop("QQQ.9_1", 2020L, H_sum = 1234, gid_pop)
-expect(
+expect_true(
   near(r5$pop, 1234) && r5$pop_tier == "lp_mass_only",
-  "with no Q_g the LP mass is used, and TAGGED so the fallback is countable"
+  info = "with no Q_g the LP mass is used, and TAGGED so the fallback is countable"
 )
-expect(
+expect_true(
   inherits(
     try(reconcile_footprint_pop("QQQ.9_1", 2020L, 0, gid_pop), silent = TRUE),
     "try-error"
   ),
-  "no Q and no mass is a hard stop — it refuses to invent a denominator"
+  info = "no Q and no mass is a hard stop — it refuses to invent a denominator"
 )
 r5b <- reconcile_footprint_pop("QQQ.9_1", 2020L, 0, gid_pop, on_missing = "na")
-expect(
+expect_true(
   is.na(r5b$pop) && r5b$pop_tier == "missing",
-  "on_missing = 'na' yields NA + tier 'missing', for QC reporting only"
+  info = "on_missing = 'na' yields NA + tier 'missing', for QC reporting only"
 )
 
 # --- 6. vectorised, order-preserving ---------------------------------------
 cat("\n[6] vectorised over buckets, in input order\n")
 g <- c("AAA.4_1", "AAA.1_1", "QQQ.9_1", "AAA.2_1")
 rv <- reconcile_footprint_pop(g, 2020L, c(0, 75000, 1234, 999999), gid_pop)
-expect(
+expect_true(
   identical(rv$gid, g),
-  "output rows are in input order — safe to bind back onto a grouped frame"
+  info = "output rows are in input order — safe to bind back onto a grouped frame"
 )
-expect(
+expect_true(
   near(rv$pop, c(8000, 75000, 1234, 50000)),
-  "each bucket takes its own branch independently"
+  info = "each bucket takes its own branch independently"
 )
-expect(
+expect_true(
   identical(
     rv$pop_tier,
     c("gid_fallback", "footprint", "lp_mass_only", "gid_capped")
   ),
-  "all four tiers appear in one vectorised call"
+  info = "all four tiers appear in one vectorised call"
 )
-expect(
+expect_true(
   !any(is.na(rv$pop)) && all(rv$pop > 0),
-  "no NA and no zero survives the default on_missing = 'error' path"
+  info = "no NA and no zero survives the default on_missing = 'error' path"
 )
 
 # --- 7. the year is honoured ------------------------------------------------
@@ -173,18 +171,18 @@ r7 <- reconcile_footprint_pop(
   c(999999, 999999),
   gp2
 )
-expect(
+expect_true(
   near(r7$pop, c(50000, 60000)),
-  "the same gid caps at 50000 in 2020 and 60000 in 2025"
+  info = "the same gid caps at 50000 in 2020 and 60000 in 2025"
 )
 
 wpp <- tibble(iso3 = "AAA", year = c(2020L, 2040L), pop_total = c(1e6, 2e6))
 r7b <- reconcile_footprint_pop("AAA.2_1", 2040L, 999999, gid_pop, wpp = wpp)
-expect(
+expect_true(
   near(r7b$pop, 100000),
-  "an out-of-range year rescales Q by the WPP national ratio (2x) before capping"
+  info = "an out-of-range year rescales Q by the WPP national ratio (2x) before capping"
 )
-expect(
+expect_true(
   inherits(
     try(
       reconcile_footprint_pop("AAA.2_1", 2040L, 0, gid_pop, wpp = NULL),
@@ -192,7 +190,7 @@ expect(
     ),
     "try-error"
   ),
-  "without a WPP table that same year has no Q and stops, rather than guessing"
+  info = "without a WPP table that same year has no Q and stops, rather than guessing"
 )
 
 # A MALFORMED wpp table is not an ABSENT one. NULL means "T2 unavailable" and is
@@ -205,13 +203,10 @@ err <- try(
   reconcile_footprint_pop("AAA.2_1", 2040L, 999999, gid_pop, wpp = bad_wpp),
   silent = TRUE
 )
-expect(
+expect_true(
   inherits(err, "try-error") &&
     grepl("pop_total", conditionMessage(attr(err, "condition")), fixed = TRUE),
-  "a WPP table missing 'pop_total' errors BY NAME, not with a length-zero crash"
+  info = "a WPP table missing 'pop_total' errors BY NAME, not with a length-zero crash"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

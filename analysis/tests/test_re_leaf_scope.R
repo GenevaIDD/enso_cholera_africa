@@ -40,8 +40,6 @@ local({
   }
 })
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 throws <- function(expr, pattern = NULL) {
   r <- tryCatch(
@@ -104,72 +102,75 @@ cat("# re_adm2_leaf_scope\n")
 # identified, and the singletons still feed sd(leaf).
 cat("\n[1] default 'all' is the historical nested leaf\n")
 p_all <- build_monthly_formula_parts(mk_mon_opt("all"), dat)
-expect(
+expect_true(
   any(grepl(
     "(1 | AFRO_region/country/ADM1/gid)",
     p_all$re_terms,
     fixed = TRUE
   )),
-  "monthly: (1 | AFRO_region/country/ADM1/gid)"
+  info = "monthly: (1 | AFRO_region/country/ADM1/gid)"
 )
-expect(!any(grepl("is_adm2", p_all$re_terms, fixed = TRUE)), "no is_adm2 term")
+expect_true(
+  !any(grepl("is_adm2", p_all$re_terms, fixed = TRUE)),
+  info = "no is_adm2 term"
+)
 opt_nokey <- mk_mon_opt("all")
 opt_nokey$monthly$random_effects$re_adm2_leaf_scope <- NULL
-expect(
+expect_true(
   identical(
     build_monthly_formula_parts(opt_nokey, dat)$re_terms,
     p_all$re_terms
   ),
-  "absent key == 'all'"
+  info = "absent key == 'all'"
 )
 
 cat(
   "\n[2] 'adm2_only': nested intercept stops at ADM1, separate ADM2-only leaf\n"
 )
 d2 <- .leaf_columns(dat, canonical_ok = TRUE)
-expect(
+expect_true(
   identical(d2$is_adm2, as.integer(dat$admin_level == "ADM2")) &&
     all(d2$gid_leaf[d2$is_adm2 == 0L] == "none") &&
     all(d2$gid_leaf[d2$is_adm2 == 1L] == d2$gid[d2$is_adm2 == 1L]),
-  ".leaf_columns(): is_adm2 / gid_leaf"
+  info = ".leaf_columns(): is_adm2 / gid_leaf"
 )
 p_adm2 <- build_monthly_formula_parts(mk_mon_opt("adm2_only"), d2)
-expect(
+expect_true(
   any(p_adm2$re_terms == "(1 | AFRO_region/country/ADM1)"),
-  "monthly: (1 | AFRO_region/country/ADM1)"
+  info = "monthly: (1 | AFRO_region/country/ADM1)"
 )
-expect(
+expect_true(
   any(p_adm2$re_terms == "(0 + is_adm2 | AFRO_region:country:ADM1:gid_leaf)"),
-  "monthly: (0 + is_adm2 | AFRO_region:country:ADM1:gid_leaf)"
+  info = "monthly: (0 + is_adm2 | AFRO_region:country:ADM1:gid_leaf)"
 )
-expect(
+expect_true(
   !any(grepl("/gid)", p_adm2$re_terms, fixed = TRUE)),
-  "no nested /gid leaf"
+  info = "no nested /gid leaf"
 )
 p_grp <- build_monthly_formula_parts(
   mk_mon_opt("adm2_only", grouping_enable = TRUE),
   d2
 )
-expect(
+expect_true(
   any(p_grp$re_terms == "(0 + is_adm2 | country:ADM1:gid_leaf)"),
-  "grouped: (0 + is_adm2 | country:ADM1:gid_leaf)"
+  info = "grouped: (0 + is_adm2 | country:ADM1:gid_leaf)"
 )
 tiers <- .re_group_tiers(p_grp$re_terms)
-expect(
+expect_true(
   "country:ADM1:gid_leaf" %in% tiers$adm1,
-  "the leaf takes the ADM1-tier sd prior"
+  info = "the leaf takes the ADM1-tier sd prior"
 )
 
 cat("\n[3] the leaf needs the geometry-derived admin level\n")
-expect(
+expect_true(
   throws(.leaf_columns(dat, canonical_ok = FALSE), "canonical_admin_level"),
-  ".leaf_columns() refuses corpus labels"
+  info = ".leaf_columns() refuses corpus labels"
 )
-expect(
+expect_true(
   throws(.leaf_scope_of(list(
     random_effects = list(re_adm2_leaf_scope = "gid")
   ))),
-  "an unknown scope is an error"
+  info = "an unknown scope is an error"
 )
 
 cat("\n[4] size builder routes through the same helper\n")
@@ -193,11 +194,11 @@ ps <- tryCatch(
   build_size_formula_parts(opt_s, d2 %>% mutate(ADM2 = gid)),
   error = function(e) e
 )
-expect(
+expect_true(
   !inherits(ps, "error") &&
     any(ps$re_terms == "(1 | country/ADM1)") &&
     any(ps$re_terms == "(0 + is_adm2 | country:ADM1:gid_leaf)"),
-  "size: same two terms under grouping"
+  info = "size: same two terms under grouping"
 )
 
 cat("\n[5] fit filenames carry the scope (no file.exists() collision)\n")
@@ -208,11 +209,11 @@ o_adm2 <- c(
 )
 f_all <- make_monthly_run_file(o_all, "mon_fit")
 f_adm2 <- make_monthly_run_file(o_adm2, "mon_fit")
-expect(
+expect_true(
   !grepl("leaf-adm2", f_all) &&
     grepl("_leaf-adm2", f_adm2) &&
     identical(sub("_leaf-adm2", "", f_adm2), f_all),
-  "only adm2_only adds _leaf-adm2"
+  info = "only adm2_only adds _leaf-adm2"
 )
 
 cat("\n[6] the simulator reads the is_adm2 leaf back into its adm2 bucket\n")
@@ -226,12 +227,12 @@ draws_df <- data.frame(
   `r_country:ADM1:gid_leaf[KEN_KEN_1_none,is_adm2]` = c(0.9, 0.9)
 )
 pr <- .parse_brms_re_draws(draws_df)
-expect(
+expect_true(
   !is.null(pr$re_intercept$adm2) &&
     "KEN_KEN_1_KEN_1_2_1" %in% colnames(pr$re_intercept$adm2),
-  "is_adm2 leaf parsed as the adm2 intercept"
+  info = "is_adm2 leaf parsed as the adm2 intercept"
 )
-expect(length(pr$re_slope) == 0L, "and NOT as a slope")
+expect_true(length(pr$re_slope) == 0L, info = "and NOT as a slope")
 frame <- data.frame(
   country = c("KEN", "KEN"),
   adm1_unit = c("KEN_1", "KEN_1"),
@@ -239,11 +240,11 @@ frame <- data.frame(
   stringsAsFactors = FALSE
 )
 k <- re_level_key(frame, "adm2", drop_region = TRUE)
-expect(
+expect_true(
   k[1] %in%
     colnames(pr$re_intercept$adm2) &&
     !(k[2] %in% colnames(pr$re_intercept$adm2)),
-  "an ADM2 unit matches its leaf; an ADM1-only unit matches none (RE 0)"
+  info = "an ADM2 unit matches its leaf; an ADM1-only unit matches none (RE 0)"
 )
 
 cat(
@@ -270,11 +271,11 @@ mk_dur_opt <- function(level = "ADM1", adm2i = NULL, scope = NULL) {
 dd <- dat %>%
   mutate(y = 0L, mso_band = factor(rep(c("1", "2"), length.out = n)))
 pd0 <- build_duration_formula_parts(mk_dur_opt(), dd)
-expect(
+expect_true(
   any(pd0$re_terms == "(1 | country/ADM1)") && !any(grepl("gid", pd0$re_terms)),
-  "duration default: (1 | country/ADM1), no gid term"
+  info = "duration default: (1 | country/ADM1), no gid term"
 )
-expect(
+expect_true(
   identical(
     build_duration_formula_parts(
       mk_dur_opt(adm2i = FALSE, scope = "all"),
@@ -282,7 +283,7 @@ expect(
     )$re_terms,
     pd0$re_terms
   ),
-  "explicit defaults (re_adm2_intercept false, scope all) == absent keys"
+  info = "explicit defaults (re_adm2_intercept false, scope all) == absent keys"
 )
 dd2 <- .leaf_columns_for(
   dd,
@@ -294,21 +295,21 @@ pd2 <- build_duration_formula_parts(
   mk_dur_opt("ADM1-ADM2", TRUE, "adm2_only"),
   dd2
 )
-expect(
+expect_true(
   any(pd2$re_terms == "(1 | country/ADM1)") &&
     any(pd2$re_terms == "(0 + is_adm2 | country:ADM1:gid_leaf)"),
-  "duration ADM1-ADM2 + adm2_only: (1 | country/ADM1) + (0 + is_adm2 | country:ADM1:gid_leaf)"
+  info = "duration ADM1-ADM2 + adm2_only: (1 | country/ADM1) + (0 + is_adm2 | country:ADM1:gid_leaf)"
 )
-expect(
+expect_true(
   "country:ADM1:gid_leaf" %in% .re_group_tiers(pd2$re_terms)$adm1,
-  "duration: the leaf takes the ADM1-tier sd prior"
+  info = "duration: the leaf takes the ADM1-tier sd prior"
 )
-expect(
+expect_true(
   identical(
     .leaf_columns_for(dd, mk_dur_opt()$duration, list(key = "gid_season")),
     dd
   ),
-  ".leaf_columns_for(): no-op under the default scope"
+  info = ".leaf_columns_for(): no-op under the default scope"
 )
 
 # duration_episode_rows() (dur_data.R), extracted by parsing: dur_data.R's own
@@ -331,25 +332,22 @@ ep <- data.frame(
   admin_level = c("ADM1", "ADM2", "ADM1", "ADM2", "ADM2"),
   stringsAsFactors = FALSE
 )
-expect(
+expect_true(
   identical(
     duration_episode_rows(ep, list(admin_level = "ADM1-ADM2"))$episode_id,
     2:5
   ),
-  "ADM1-ADM2 drops the ADM1 parent with ADM2 rows, keeps an ADM1-only unit"
+  info = "ADM1-ADM2 drops the ADM1 parent with ADM2 rows, keeps an ADM1-only unit"
 )
-expect(
+expect_true(
   identical(duration_episode_rows(ep, list(admin_level = "ADM1")), ep) &&
     identical(duration_episode_rows(ep, list(admin_level = "ADM2")), ep) &&
     identical(duration_episode_rows(ep, NULL), ep),
-  "ADM1 / ADM2 / absent: no row filter (historical duration semantics)"
+  info = "ADM1 / ADM2 / absent: no row filter (historical duration semantics)"
 )
-expect(
+expect_true(
   throws(duration_episode_rows(ep, list(admin_level = "ADM0")), "admin_level"),
-  "an unknown duration admin_level is an error"
+  info = "an unknown duration admin_level is an error"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

@@ -28,8 +28,6 @@ source("analysis/utils/provenance.R")
 source("analysis/utils/occ_data.R")
 source("analysis/utils/anchor.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 opt_cli <- parse_args(OptionParser(
@@ -89,13 +87,13 @@ saveRDS(synth_panel, tmp_path)
 on.exit(unlink(tmp_path), add = TRUE)
 
 loaded <- load_monthly_data(mk_opt(), path = tmp_path)
-expect(
+expect_true(
   nrow(loaded) == nrow(synth_panel),
-  "load_monthly_data() drops no rows from an all-country, matching-admin_level panel"
+  info = "load_monthly_data() drops no rows from an all-country, matching-admin_level panel"
 )
-expect(
+expect_true(
   sum(loaded$cases_gap, na.rm = TRUE) == sum(synth_panel$cases_gap),
-  "cases_gap = TRUE rows are all still present after load_monthly_data()"
+  info = "cases_gap = TRUE rows are all still present after load_monthly_data()"
 )
 
 # --- Real prepared-panel checks (a, c) -----------------------------------------
@@ -118,39 +116,42 @@ if (!file.exists(path)) {
   d <- load_monthly_data(opt, path = path)
 
   # (a) pop > 0 on every training row -> log(pop) finite.
-  expect(
+  expect_true(
     nrow(d) > 0L,
-    "load_monthly_data() (ADM2, all countries) returns at least one row"
+    info = "load_monthly_data() (ADM2, all countries) returns at least one row"
   )
-  expect(all(d$pop > 0, na.rm = FALSE), "pop > 0 on every training row")
-  expect(all(is.finite(log(d$pop))), "log(pop) finite on every training row")
-  expect(
+  expect_true(
+    all(d$pop > 0, na.rm = FALSE),
+    info = "pop > 0 on every training row"
+  )
+  expect_true(
+    all(is.finite(log(d$pop))),
+    info = "log(pop) finite on every training row"
+  )
+  expect_true(
     all(is.finite(d$log_offset)),
-    "log_offset finite on every training row (already pmax-guarded)"
+    info = "log_offset finite on every training row (already pmax-guarded)"
   )
 
   # (c) row count equals the panel's own country + admin_level filter, for
   # admin_level = "ADM2" (a plain equality filter -- no filter_overlapping_adm1
   # collapse logic to replicate for this check).
-  expect(
+  expect_true(
     nrow(d) == sum(raw$admin_level == "ADM2"),
-    "row count (all countries, ADM2) equals the raw panel's own admin_level == 'ADM2' filter"
+    info = "row count (all countries, ADM2) equals the raw panel's own admin_level == 'ADM2' filter"
   )
 
   some_country <- raw$country[raw$admin_level == "ADM2"][1]
   opt_ctry <- mk_opt(country = some_country, admin_level = "ADM2")
   d_ctry <- load_monthly_data(opt_ctry, path = path)
-  expect(
+  expect_true(
     nrow(d_ctry) ==
       sum(raw$admin_level == "ADM2" & raw$country == some_country),
-    sprintf(
+    info = sprintf(
       "row count for country = %s (ADM2) equals the raw panel's own country + admin_level filter",
       some_country
     )
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

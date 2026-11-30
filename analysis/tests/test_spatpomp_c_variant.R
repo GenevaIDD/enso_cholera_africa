@@ -25,21 +25,8 @@ source("analysis/utils/spatpomp_core_c.R") # also sources 08a
 # ---------------------------------------------------------------------------
 # Test harness
 # ---------------------------------------------------------------------------
-.fails <- 0L
-.passes <- 0L
 
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
-expect_equal <- function(a, b, label, tol = 1e-9) {
-  ok <- isTRUE(all.equal(as.numeric(a), as.numeric(b), tolerance = tol))
-  if (!ok) {
-    cat(sprintf(
-      "         got  = %s\n         want = %s\n",
-      paste(head(round(as.numeric(a), 9), 8), collapse = " "),
-      paste(head(round(as.numeric(b), 9), 8), collapse = " ")
-    ))
-  }
-  expect_true(ok, label)
-}
 
 cat("# test_spatpomp_c_variant\n\n")
 
@@ -160,20 +147,20 @@ obj_c_lo <- tryCatch(
 
 expect_true(
   !is.null(obj_c_hi),
-  "hi-hazard C-variant object builds without error"
+  info = "hi-hazard C-variant object builds without error"
 )
 expect_true(
   !is.null(obj_c_lo),
-  "lo-hazard C-variant object builds without error"
+  info = "lo-hazard C-variant object builds without error"
 )
 
 if (!is.null(obj_c_hi)) {
   U <- nrow(frame_tu)
   expect_equal(
-    length(obj_c_hi@unit_names),
-    U,
-    sprintf("unit_names length = U (%d)", U),
-    tol = 0
+    as.numeric(length(obj_c_hi@unit_names)),
+    as.numeric(U),
+    info = sprintf("unit_names length = U (%d)", U),
+    tolerance = 0
   )
 
   # Check new covariate columns are present in the covariate table.
@@ -218,7 +205,7 @@ if (!is.null(obj_c_hi)) {
   all_present <- all(new_cols %in% names(aug_cov))
   expect_true(
     all_present,
-    sprintf(
+    info = sprintf(
       "all %d new covariate columns present in augmented covar table",
       length(new_cols)
     )
@@ -226,11 +213,11 @@ if (!is.null(obj_c_hi)) {
 
   expect_true(
     identical(attr(obj_c_hi, "core_variant"), "c"),
-    "core_variant attribute = 'c'"
+    info = "core_variant attribute = 'c'"
   )
   expect_true(
     !is.null(attr(obj_c_hi, "fixed_draw_idx")),
-    "fixed_draw_idx attribute set"
+    info = "fixed_draw_idx attribute set"
   )
 }
 
@@ -241,7 +228,7 @@ err_null <- tryCatch(
 )
 expect_true(
   is.character(err_null) && nchar(err_null) > 0,
-  "build_spatpomp_tu_c errors when fixed_draw_idx=NULL"
+  info = "build_spatpomp_tu_c errors when fixed_draw_idx=NULL"
 )
 
 # ===========================================================================
@@ -326,9 +313,13 @@ if (!is.null(obj_c_hi)) {
   lp_decomp_u <- lp_static_frame_order[u_check] + ttlo_contrib + spill_contrib
 
   expect_equal(
-    lp_decomp_u,
-    lp_ref[u_check],
-    sprintf("LP decomp for unit %d (bin2, o=1) matches evaluate_lp", u_check)
+    as.numeric(lp_decomp_u),
+    as.numeric(lp_ref[u_check]),
+    tolerance = 1e-9,
+    info = sprintf(
+      "LP decomp for unit %d (bin2, o=1) matches evaluate_lp",
+      u_check
+    )
   )
 
   # Also check a unit that is in bin 0 ([0,1)) with all-zero spillover
@@ -356,9 +347,10 @@ if (!is.null(obj_c_hi)) {
   lp_dec2 <- lp_static_frame_order[u_check2] + ttlo2 + spill2
 
   expect_equal(
-    lp_dec2,
-    lp_ref2[u_check2],
-    sprintf(
+    as.numeric(lp_dec2),
+    as.numeric(lp_ref2[u_check2]),
+    tolerance = 1e-9,
+    info = sprintf(
       "LP decomp for unit %d (bin0, all-zero spillover) matches evaluate_lp",
       u_check2
     )
@@ -435,7 +427,7 @@ run_degenerate <- function(draws_case, label) {
   all_ok_c <- all(!is.na(Y_c) & Y_c == expected_Y)
   expect_true(
     all_ok_c,
-    sprintf(
+    info = sprintf(
       "T3 %s: C-variant Yout all = %.0f under LP %s15",
       label,
       expected_Y,
@@ -450,7 +442,7 @@ run_degenerate <- function(draws_case, label) {
       p_row1 <- as.numeric(unlist(sm_c[sm_c$time == 1L, p_cols, drop = FALSE]))
       expect_true(
         all(p_row1 > 0.999, na.rm = TRUE),
-        "T3 hi: C-variant latent p near 1 at t=1"
+        info = "T3 hi: C-variant latent p near 1 at t=1"
       )
     }
   }
@@ -497,7 +489,7 @@ if (!is.null(obj_c_hi)) {
     }
     expect_true(
       is.finite(ll_c),
-      sprintf("T4: C-variant logLik finite (%.3f)", ll_c %||% NaN)
+      info = sprintf("T4: C-variant logLik finite (%.3f)", ll_c %||% NaN)
     )
 
     # run_one_bpfilter_replicate interface
@@ -512,7 +504,7 @@ if (!is.null(obj_c_hi)) {
     )
     expect_true(
       !is.null(bpf_rep_c) && is.finite(bpf_rep_c$logLik),
-      "T4: C-variant run_one_bpfilter_replicate logLik finite"
+      info = "T4: C-variant run_one_bpfilter_replicate logLik finite"
     )
   } else {
     cat("  SKIP   T4 — object build failed for moderate-hazard draws\n")
@@ -576,11 +568,11 @@ cat(sprintf(
 ))
 expect_true(
   !is.null(obj_c_large),
-  sprintf("T5: U=%d C-variant builds without error", U_large)
+  info = sprintf("T5: U=%d C-variant builds without error", U_large)
 )
 expect_true(
   isTRUE(t5_time < 20.0),
-  sprintf(
+  info = sprintf(
     "T5: build CPU time %.2f s < 20 s (O(1)-code regression guard)",
     t5_time
   )
@@ -643,7 +635,7 @@ if (!is.null(obj_c6)) {
   }
   expect_true(
     is.finite(ll_c6),
-    sprintf(
+    info = sprintf(
       "T6: C-variant logLik finite at U=%d (%.3f)",
       U_med,
       if (is.finite(ll_c6)) ll_c6 else NaN
@@ -754,7 +746,7 @@ if (!requireNamespace("dlnm", quietly = TRUE)) {
   )
   expect_true(
     !is.null(obj_c_cb),
-    "T7: build_spatpomp_tu_c with cb_meta builds without error"
+    info = "T7: build_spatpomp_tu_c with cb_meta builds without error"
   )
 
   if (!is.null(obj_c_cb)) {
@@ -771,7 +763,7 @@ if (!requireNamespace("dlnm", quietly = TRUE)) {
     all_cb_present <- all(cb_col_names_t7 %in% names(base_cov_cb))
     expect_true(
       all_cb_present,
-      sprintf(
+      info = sprintf(
         "T7: %s present in covar table from build_covar_for_tu",
         paste(cb_col_names_t7, collapse = ", ")
       )
@@ -781,7 +773,7 @@ if (!requireNamespace("dlnm", quietly = TRUE)) {
     cb1_vals <- base_cov_cb[[cb_col_names_t7[1]]]
     expect_true(
       any(!is.na(cb1_vals) & cb1_vals != 0),
-      "T7: first cb column is non-zero (lag columns consumed by build_cb_design)"
+      info = "T7: first cb column is non-zero (lag columns consumed by build_cb_design)"
     )
 
     # (d) lp_static with cb differs from lp_static without cb.
@@ -809,7 +801,7 @@ if (!requireNamespace("dlnm", quietly = TRUE)) {
     max_diff <- max(abs(lp_with_cb - lp_nocb), na.rm = TRUE)
     expect_true(
       max_diff > 1e-6,
-      sprintf(
+      info = sprintf(
         "T7: lp_static differs by max %.4f when cb FE=2, precip=1.5",
         max_diff
       )
@@ -820,7 +812,5 @@ if (!requireNamespace("dlnm", quietly = TRUE)) {
 # ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
-cat(sprintf("\n# Results: %d PASS  %d FAIL\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(status = 1L)
-}
+
+test_done()

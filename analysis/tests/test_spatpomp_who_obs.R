@@ -21,8 +21,6 @@ source("analysis/utils/dlnm.R")
 source("analysis/utils/who_dashboard.R")
 source("analysis/utils/spatpomp_core_c.R") # also sources spatpomp_core.R
 source("analysis/tests/helpers.R")
-.passes <- 0L
-.fails <- 0L
 cat("# test_spatpomp_who_obs\n\n")
 
 WHO_MEAS <- "occurrence_duration_mon_NB_state_detect_act_who"
@@ -53,22 +51,22 @@ a_jan <- m[m$iso3 == "AAA" & m$t_start == as.Date("2023-01-01"), ]
 a_feb <- m[m$iso3 == "AAA" & m$t_start == as.Date("2023-02-01"), ]
 expect_true(
   abs(a_jan$cases - 20) < 1e-9 && a_jan$n_days == 2L && a_jan$partial,
-  "W1: straddling week puts 2/7 in January (partial month)"
+  info = "W1: straddling week puts 2/7 in January (partial month)"
 )
 expect_true(
   abs(a_feb$cases - 64) < 1e-9 && a_feb$n_days == 12L && a_feb$partial,
-  "W1: 5/7 + a full week in February; the NA week is not covered"
+  info = "W1: 5/7 + a full week in February; the NA week is not covered"
 )
 expect_true(
   is_err(who_weekly_to_monthly(rbind(
     wk,
     tibble(iso_3_code = "BBB", date_wk = as.Date("2023-02-06"), cases = 9)
   ))),
-  "W1: conflicting duplicate week is an error"
+  info = "W1: conflicting duplicate week is an error"
 )
 expect_true(
   nrow(who_weekly_to_monthly(rbind(wk, wk[1, ]))) == nrow(m),
-  "W1: exact duplicate collapsed"
+  info = "W1: exact duplicate collapsed"
 )
 full <- tibble(
   iso_3_code = "CCC",
@@ -79,29 +77,29 @@ mf <- who_weekly_to_monthly(full)
 expect_true(
   identical(mf$partial[mf$t_start == as.Date("2023-03-01")], FALSE) &&
     abs(mf$cases[mf$t_start == as.Date("2023-03-01")] - 31) < 1e-9,
-  "W1: fully covered month is complete with cases = days"
+  info = "W1: fully covered month is complete with cases = days"
 )
 ot <- who_obs_table(mf, "2023-03-01", "2023-04-01")
 expect_true(
   nrow(ot) == 1L && ot$country == "CCC",
-  "W1: who_obs_table keeps complete months in window"
+  info = "W1: who_obs_table keeps complete months in window"
 )
 fr <- tibble(country = c("AAA", "AAA", "BBB"), pop = c(1, 3, 0))
 expect_true(
   isTRUE(all.equal(who_block_share(fr, "pop"), c(.25, .75, 1))) &&
     isTRUE(all.equal(who_block_share(fr, "equal"), c(.5, .5, 1))),
-  "W1: who_block_share sums to 1 per country (zero-pop country -> equal)"
+  info = "W1: who_block_share sums to 1 per country (zero-pop country -> equal)"
 )
 wpp <- data.frame(iso3 = c("AAA", "BBB"), year = 2020L, pop_total = c(8, 1))
 fr2 <- tibble(country = c("AAA", "AAA", "BBB"), pop = c(1, 3, 2))
 cv <- who_coverage_fraction(fr2, wpp, 2020L)
 expect_true(
   isTRUE(all.equal(cv$who_f, c(0.5, 1))),
-  "W1: who_f = covered / national, clamped at 1"
+  info = "W1: who_f = covered / national, clamped at 1"
 )
 expect_true(
   is_err(who_coverage_fraction(tibble(country = "ZZZ", pop = 1), wpp, 2020L)),
-  "W1: country missing from WPP is an error"
+  info = "W1: country missing from WPP is an error"
 )
 
 # --------------------------------------------------------------------------
@@ -138,7 +136,7 @@ expect_true(
     abs(d_jan$cases - 50) < 1e-9 &&
     d_jan$n_days == 25L &&
     d_jan$partial,
-  "W1b: first cut of the year runs from 1 January (year-to-date reset), 25 covered days"
+  info = "W1b: first cut of the year runs from 1 January (year-to-date reset), 25 covered days"
 )
 d_feb0 <- cm0[cm0$iso3 == "DDD" & cm0$t_start == as.Date("2026-02-01"), ]
 expect_true(
@@ -146,18 +144,18 @@ expect_true(
     d_feb0$n_days == 6L &&
     d_feb0$partial &&
     abs(d_feb0$cases - 30 * 6 / 35) < 1e-9,
-  "W1b: unchanged cumulative without allowlist -> Jan 26-Feb 22 dropped; February keeps only the next interval's 6 days"
+  info = "W1b: unchanged cumulative without allowlist -> Jan 26-Feb 22 dropped; February keeps only the next interval's 6 days"
 )
 d_mar <- cm0[cm0$iso3 == "DDD" & cm0$t_start == as.Date("2026-03-01"), ]
 expect_true(
   abs(d_mar$cases - 30 * 29 / 35) < 1e-9 &&
     d_mar$n_days == 29L &&
     d_mar$partial,
-  "W1b: Feb 23-Mar 29 interval (35 days) puts 29/35 of its 30 cases in March"
+  info = "W1b: Feb 23-Mar 29 interval (35 days) puts 29/35 of its 30 cases in March"
 )
 expect_true(
   !any(cm0$iso3 == "DDD" & cm0$t_start < as.Date("2026-01-01")),
-  "W1b: a lone December year-to-date cut (362 days) exceeds max_interval_days and is dropped"
+  info = "W1b: a lone December year-to-date cut (362 days) exceeds max_interval_days and is dropped"
 )
 cm_long <- suppressWarnings(who_cumulative_to_monthly(
   snap,
@@ -170,24 +168,24 @@ expect_true(
   nrow(d_dec) == 1L &&
     abs(d_dec$cases - 100 * 28 / 362) < 1e-9 &&
     d_dec$partial,
-  "W1b: with a long max_interval_days the lone cut is spread over 1 Jan-cut (December partial)"
+  info = "W1b: with a long max_interval_days the lone cut is spread over 1 Jan-cut (December partial)"
 )
 e_feb <- cm0[cm0$iso3 == "EEE" & cm0$t_start == as.Date("2026-02-01"), ]
 expect_true(
   nrow(e_feb) == 1L && e_feb$cases == 0 && e_feb$n_days == 22L,
-  "W1b: explicit last-28-days 0 -> reported zero interval"
+  info = "W1b: explicit last-28-days 0 -> reported zero interval"
 )
 expect_true(
   !any(cm0$iso3 == "FFF" & cm0$t_start == as.Date("2026-02-01")) &&
     any(cm0$iso3 == "FFF" & cm0$t_start == as.Date("2026-01-01")),
-  "W1b: downward revision drops the interval, keeps the earlier one"
+  info = "W1b: downward revision drops the interval, keeps the earlier one"
 )
 expect_true(
   inherits(
     tryCatch(who_cumulative_to_monthly(snap), warning = function(w) w),
     "warning"
   ),
-  "W1b: downward revision warns"
+  info = "W1b: downward revision warns"
 )
 cm1 <- suppressWarnings(who_cumulative_to_monthly(snap, zero_iso3 = "DDD"))
 d_feb1 <- cm1[cm1$iso3 == "DDD" & cm1$t_start == as.Date("2026-02-01"), ]
@@ -196,12 +194,12 @@ expect_true(
     d_feb1$n_days == 28L &&
     !d_feb1$partial &&
     abs(d_feb1$cases - 30 * 6 / 35) < 1e-9,
-  "W1b: allowlisted country: unchanged cumulative -> zero over Jan 26-Feb 22, February complete"
+  info = "W1b: allowlisted country: unchanged cumulative -> zero over Jan 26-Feb 22, February complete"
 )
 d_jan1 <- cm1[cm1$iso3 == "DDD" & cm1$t_start == as.Date("2026-01-01"), ]
 expect_true(
   abs(d_jan1$cases - 50) < 1e-9 && d_jan1$n_days == 31L && !d_jan1$partial,
-  "W1b: allowlisted zero interval completes January too"
+  info = "W1b: allowlisted zero interval completes January too"
 )
 expect_true(
   is_err(who_cumulative_to_monthly(rbind(
@@ -213,7 +211,7 @@ expect_true(
       last28_cases = NA
     )
   ))),
-  "W1b: conflicting duplicate cut is an error"
+  info = "W1b: conflicting duplicate cut is an error"
 )
 # merge: weekly has DDD Jan (partial) and Mar (complete) -> both win; Feb filled.
 wk_m <- tibble(
@@ -233,18 +231,18 @@ expect_true(
     abs(g$cases[1] - 5) < 1e-9 &&
     g$partial[1] &&
     abs(g$cases[3] - 7) < 1e-9,
-  "W1b: weekly rows (partial January, March) win; February filled from the cumulative"
+  info = "W1b: weekly rows (partial January, March) win; February filled from the cumulative"
 )
 expect_true(
   all(who_merge_monthly(wk_m, NULL)$source == "dashboard_weekly") &&
     nrow(who_merge_monthly(wk_m, NULL)) == 2L,
-  "W1b: no cumulative table -> weekly rows only, source = dashboard_weekly"
+  info = "W1b: no cumulative table -> weekly rows only, source = dashboard_weekly"
 )
 ot2 <- who_obs_table(mg, "2026-01-01", "2026-04-01")
 ot2 <- ot2[ot2$country == "DDD", ]
 expect_true(
   nrow(ot2) == 2L && all(ot2$t_start == as.Date(c("2026-02-01", "2026-03-01"))),
-  "W1b: who_obs_table keeps the filled complete month and ignores `source`"
+  info = "W1b: who_obs_table keeps the filled complete month and ignores `source`"
 )
 who_rds <- "generated_data/who_dashboard_monthly_africa.rds"
 who_wk <- "data/who_annual_report_africa/who_dashboard_weekly_africa.rds"
@@ -259,7 +257,7 @@ if (file.exists(who_rds) && file.exists(who_wk)) {
   }
   expect_true(
     isTRUE(all.equal(as.data.frame(disk), as.data.frame(rebuilt))),
-    "W1b: shared interval helper reproduces the on-disk weekly rows exactly"
+    info = "W1b: shared interval helper reproduces the on-disk weekly rows exactly"
   )
 } else {
   cat("  (skip) on-disk WHO tables not present\n")
@@ -272,14 +270,14 @@ cat("\n## W2: config guards\n")
 base <- list(monthly_case_obs = "zero_filled", covariate_feed = "detected")
 expect_true(
   is_err(resolve_filter_cfg(c(base, list(measurement = WHO_MEAS)))),
-  "W2: _who without who_obs.enable -> error"
+  info = "W2: _who without who_obs.enable -> error"
 )
 expect_true(
   is_err(resolve_filter_cfg(c(
     base,
     list(measurement = ACT_MEAS, who_obs = list(enable = TRUE))
   ))),
-  "W2: who_obs.enable under another measurement -> error"
+  info = "W2: who_obs.enable under another measurement -> error"
 )
 expect_true(
   is_err(resolve_filter_cfg(c(
@@ -289,7 +287,7 @@ expect_true(
       who_obs = list(enable = TRUE, block_share = "contribution")
     )
   ))),
-  "W2: contribution shares refused"
+  info = "W2: contribution shares refused"
 )
 fc <- resolve_filter_cfg(c(
   base,
@@ -297,19 +295,19 @@ fc <- resolve_filter_cfg(c(
 ))
 expect_true(
   fc$who_obs$enable && fc$who_obs$phi == 3 && fc$who_obs$block_share == "pop",
-  "W2: who_obs resolved (phi from config, defaults filled)"
+  info = "W2: who_obs resolved (phi from config, defaults filled)"
 )
 expect_true(
   !resolve_filter_cfg(c(base, list(measurement = ACT_MEAS)))$who_obs$enable,
-  "W2: default who_obs disabled"
+  info = "W2: default who_obs disabled"
 )
 expect_true(
   is_err(.check_who_obs_blocks(fc$who_obs, "adm1")),
-  "W2: ADM1 blocks refused by default"
+  info = "W2: ADM1 blocks refused by default"
 )
 expect_true(
   isTRUE(.check_who_obs_blocks(fc$who_obs, "country")),
-  "W2: country blocks accepted"
+  info = "W2: country blocks accepted"
 )
 w_adm1 <- tryCatch(
   .check_who_obs_blocks(
@@ -318,7 +316,7 @@ w_adm1 <- tryCatch(
   ),
   warning = function(w) "warned"
 )
-expect_true(identical(w_adm1, "warned"), "W2: allow_adm1_blocks warns")
+expect_true(identical(w_adm1, "warned"), info = "W2: allow_adm1_blocks warns")
 
 # --------------------------------------------------------------------------
 # Fixture: 2 countries x 4 units (as test_spatpomp_detected_feed.R)
@@ -443,19 +441,19 @@ o_act <- build(ACT_MEAS)
 o_who <- build(WHO_MEAS, who_in())
 expect_true(
   identical(o_who@unit_statenames, c(.SP_UNIT_STATENAMES, "det", "cm", "ccm")),
-  "W3: _who appends cm, ccm after det"
+  info = "W3: _who appends cm, ccm after det"
 )
 expect_true(
   identical(o_act@unit_statenames, c(.SP_UNIT_STATENAMES, "det")),
-  "W3: _act layout unchanged"
+  info = "W3: _act layout unchanged"
 )
 expect_true(
   !grepl("rnbinom_mu", rp(o_act)) && grepl("rnbinom_mu", rp(o_who)),
-  "W3: simulated-cases block emitted only for _who"
+  info = "W3: simulated-cases block emitted only for _who"
 )
 expect_true(
   is_err(build(WHO_MEAS)) && is_err(build(ACT_MEAS, who_in())),
-  "W3: measurement / who_obs mismatch refused by the builder"
+  info = "W3: measurement / who_obs mismatch refused by the builder"
 )
 dat <- o_who@data
 U <- length(o_who@unit_names)
@@ -474,7 +472,7 @@ expect_true(
       logical(1)
     )) &&
     all(is.na(dat[paste0("obs_W", seq_len(U)), c(1, 4:6)])),
-  "W3: obs_W replicated on every unit of the country, NA elsewhere"
+  info = "W3: obs_W replicated on every unit of the country, NA elsewhere"
 )
 
 # --------------------------------------------------------------------------
@@ -500,15 +498,15 @@ cm <- st(sm, "cm")
 ccm <- st(sm, "ccm")
 expect_true(
   all(cm[mu == 0] == 0) && any(cm > 0),
-  "W4: cm = 0 where mu = 0, positive somewhere"
+  info = "W4: cm = 0 where mu = 0, positive somewhere"
 )
 ct <- sub("_.*", "", o_who@unit_names)
 ccm_ref <- t(apply(cm, 1, function(x) ave(x, ct, FUN = sum)))
 expect_true(
   isTRUE(all.equal(ccm, ccm_ref)),
-  "W4: ccm is the country sum of cm on every unit"
+  info = "W4: ccm is the country sum of cm on every unit"
 )
-expect_true(all(cm == round(cm)), "W4: cm are counts")
+expect_true(all(cm == round(cm)), info = "W4: cm are counts")
 
 # --------------------------------------------------------------------------
 # W5: summed over a country's units = `_act` sum + log NB(W; ccm * scale / f,
@@ -567,7 +565,7 @@ for (share in c("pop", "equal")) {
       if (is.na(cfg$W)) 0 else dnbinom(cfg$W, size = 4, mu = m_nat, log = TRUE)
     expect_true(
       abs(tot_who - want) < 1e-8,
-      sprintf(
+      info = sprintf(
         "W5 [%s] W=%s ccm=%s: country sum = _act + NB term (got %.6f want %.6f)",
         share,
         cfg$W,
@@ -587,27 +585,27 @@ bl <- make_block_list(o_who, frame, granularity = "country")
 res <- run_one_bpfilter_replicate(o_who, Np = 50L, block_list = bl, seed = 1L)
 expect_true(
   is.finite(res$logLik),
-  sprintf("W6: bpfilter logLik finite (%.3f)", res$logLik)
+  info = sprintf("W6: bpfilter logLik finite (%.3f)", res$logLik)
 )
 rn <- dimnames(res$filter_traj)[[1]]
 expect_true(
   any(startsWith(rn, "ccm")),
-  "W6: filter_traj carries the scratch slots in memory"
+  info = "W6: filter_traj carries the scratch slots in memory"
 )
 ft <- .sp_strip_scratch_slots(res$filter_traj)
 expect_true(
   !any(grepl("^c?cm[0-9]+$", dimnames(ft)[[1]])) &&
     dim(ft)[1] == length(.sp_unit_statenames("detected")) * U,
-  "W6: stripped trajectory has the sv12 (detected) layout"
+  info = "W6: stripped trajectory has the sv12 (detected) layout"
 )
 expect_true(
   identical(.sp_strip_scratch_slots(ft), ft),
-  "W6: strip is the identity without scratch slots"
+  info = "W6: strip is the identity without scratch slots"
 )
 res_a <- run_one_bpfilter_replicate(o_act, Np = 50L, block_list = bl, seed = 1L)
 expect_true(
   is.finite(res_a$logLik) && res$logLik < res_a$logLik,
-  sprintf(
+  info = sprintf(
     "W6: WHO term lowers the logLik (%.2f < %.2f)",
     res$logLik,
     res_a$logLik
@@ -645,7 +643,7 @@ for (ct_i in c("AAA", "BBB")) {
     )
   expect_true(
     abs(tot_who - want) < 1e-8,
-    sprintf(
+    info = sprintf(
       "W7 [%s]: country sum = _act + log NB(W; ccm x scale_c / f_c)",
       ct_i
     )
@@ -656,16 +654,16 @@ expect_true(
     attr(o_u, "who_obs")$scale_u,
     unname(sc_ctry[sub("_.*", "", o_u@unit_names)])
   ),
-  "W7: the object records scale_u in unit order"
+  info = "W7: the object records scale_u in unit order"
 )
 expect_true(
   is_err(build(WHO_MEAS, c(who_in(), list(scale_u = c(1, 2))))) &&
     is_err(build(WHO_MEAS, c(who_in(), list(scale_u = rep(-1, nrow(frame)))))),
-  "W7: scale_u of the wrong length or <= 0 refused"
+  info = "W7: scale_u of the wrong length or <= 0 refused"
 )
 expect_true(
   isTRUE(all.equal(who_multiplier(f_ctry, sc_ctry), sc_ctry / f_ctry)),
-  "W7: who_multiplier() = scale / who_f"
+  info = "W7: who_multiplier() = scale / who_f"
 )
 
 cat("\n## W8: fixed-scale build = the pre-item-10 golden (c032a12)\n")
@@ -681,15 +679,15 @@ for (sc in c(1, 1.5)) {
   )
   expect_true(
     identical(rp(o), g$csnippet),
-    sprintf("W8 scale %s: Csnippet text identical to the golden", sc)
+    info = sprintf("W8 scale %s: Csnippet text identical to the golden", sc)
   )
   expect_true(
     identical(res_g$logLik, g$logLik),
-    sprintf("W8 scale %s: seeded bpfilter logLik identical", sc)
+    info = sprintf("W8 scale %s: seeded bpfilter logLik identical", sc)
   )
   expect_true(
     identical(attr(o, "who_obs"), g$who_attr),
-    sprintf("W8 scale %s: who_obs attribute identical", sc)
+    info = sprintf("W8 scale %s: who_obs attribute identical", sc)
   )
 }
 
@@ -700,13 +698,13 @@ r <- .resolve_who_obs_cfg(
 )
 expect_true(
   identical(r$scale, 1) && is.null(list(scale_mode = "estimated")[["scale"]]),
-  "W9: `scale` absent -> 1 (no partial match of scale_mode / scale_est)"
+  info = "W9: `scale` absent -> 1 (no partial match of scale_mode / scale_est)"
 )
 expect_true(
   identical(r$scale_est$fallback, "pooled") &&
     identical(r$scale_est$clamp, c(0.1, 10)) &&
     identical(r$db_overlap, "score_both"),
-  "W9: scale_est / db_overlap defaults"
+  info = "W9: scale_est / db_overlap defaults"
 )
 expect_true(
   is_err(.resolve_who_obs_cfg(
@@ -725,14 +723,11 @@ expect_true(
       ),
       WHO_MEAS
     )),
-  "W9: bad scale_mode / db_overlap / clamp refused"
+  info = "W9: bad scale_mode / db_overlap / clamp refused"
 )
 expect_true(
   is.null(who_in()[["scale_u"]]),
-  "W9: who_obs[['scale_u']] is NULL when only `scale` is set"
+  info = "W9: who_obs[['scale_u']] is NULL when only `scale` is set"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(status = 1L)
-}
+test_done()

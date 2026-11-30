@@ -21,8 +21,6 @@ source("analysis/utils/simulator_core.R")
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 source("analysis/utils/spatpomp_core_c.R") # also sources spatpomp_core.R
 
-.passes <- 0L
-.fails <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat("# test_mon_measurement_enum — mon-track config-validation guards\n\n")
@@ -41,11 +39,11 @@ cat("## 1. .check_measurement() rejects an unrecognised measurement string\n")
   )
   expect_true(
     is.character(err) && grepl("unknown measurement", err),
-    "unknown measurement string raises 'unknown measurement'"
+    info = "unknown measurement string raises 'unknown measurement'"
   )
   expect_true(
     grepl("occurrence_duration_mon_NB", err),
-    "the error names the mon enum value among the supported set"
+    info = "the error names the mon enum value among the supported set"
   )
 
   ok <- tryCatch(
@@ -57,7 +55,7 @@ cat("## 1. .check_measurement() rejects an unrecognised measurement string\n")
   )
   expect_true(
     ok,
-    "the real mon measurement value passes .check_measurement() unchanged"
+    info = "the real mon measurement value passes .check_measurement() unchanged"
   )
 
   # The episode-total NegBin (size track) family is retired with the size
@@ -73,12 +71,12 @@ cat("## 1. .check_measurement() rejects an unrecognised measurement string\n")
     )
     expect_true(
       is.character(err_m) && grepl("unknown measurement", err_m),
-      sprintf("retired size-track measurement '%s' is rejected", m)
+      info = sprintf("retired size-track measurement '%s' is rejected", m)
     )
   }
   expect_true(
     !any(grepl("negbin", .SP_ALL_MEAS)),
-    ".SP_ALL_MEAS carries no NegBin (size-track) measurement"
+    info = ".SP_ALL_MEAS carries no NegBin (size-track) measurement"
   )
 
   # Issue 8: the normalized `_actn` siblings are valid measurements.
@@ -95,7 +93,7 @@ cat("## 1. .check_measurement() rejects an unrecognised measurement string\n")
     )
     expect_true(
       ok_m && .is_mon_meas(m) && .is_act_meas(m) && .is_actn_meas(m),
-      sprintf(
+      info = sprintf(
         "'%s' passes .check_measurement() and is a mon / act / actn measurement",
         m
       )
@@ -124,7 +122,7 @@ cat("\n## 2. generate_rprocess_csnippet(): mon path without duration stops\n")
   )
   expect_true(
     is.character(err) && grepl("requires use_dur=TRUE", err),
-    "generate_rprocess_csnippet: mon measurement + use_dur=FALSE raises 'requires use_dur=TRUE'"
+    info = "generate_rprocess_csnippet: mon measurement + use_dur=FALSE raises 'requires use_dur=TRUE'"
   )
 }
 
@@ -146,11 +144,8 @@ cat("\n## 3. extract_monthly_draws(): monthly.prev_cases = TRUE stops\n")
   )
   expect_true(
     is.character(err) && grepl("prev_cases", err),
-    "monthly.prev_cases = TRUE raises a clear error before touching `fit`"
+    info = "monthly.prev_cases = TRUE raises a clear error before touching `fit`"
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(save = "no", status = 1L)
-}
+test_done()

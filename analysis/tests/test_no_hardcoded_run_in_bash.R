@@ -14,8 +14,6 @@
 #
 # See: analysis/bash/README.md ("Run identity")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 cat("# no maintained bash driver hardcodes a prod_run<N>\n")
@@ -42,9 +40,9 @@ sh_files <- sh_files[!nzchar(Sys.readlink(sh_files))]
 # pipeline runs its own deploy (configs/deploy/synth_run1.yml).
 RUN_PINNED_TOOLS <- c("analysis/bash/tools/run_synthetic_pipeline.sh")
 sh_files <- setdiff(sh_files, RUN_PINNED_TOOLS)
-expect(
+expect_true(
   length(sh_files) > 20L,
-  sprintf("scanned the tiered bash drivers (%d files)", length(sh_files))
+  info = sprintf("scanned the tiered bash drivers (%d files)", length(sh_files))
 )
 
 hits <- character(0)
@@ -56,17 +54,17 @@ for (f in sh_files) {
 }
 
 new_hits <- setdiff(hits, KNOWN_RUN_PINNED)
-expect(
+expect_true(
   length(new_hits) == 0L,
-  sprintf(
+  info = sprintf(
     "no non-comment run-numbered token (offenders: %s)",
     if (length(new_hits)) paste(new_hits, collapse = ", ") else "none"
   )
 )
 stale <- setdiff(KNOWN_RUN_PINNED, hits)
-expect(
+expect_true(
   length(stale) == 0L,
-  sprintf(
+  info = sprintf(
     "no stale KNOWN_RUN_PINNED entry (stale: %s)",
     if (length(stale)) paste(stale, collapse = ", ") else "none"
   )
@@ -93,18 +91,15 @@ if (file.exists("analysis/RELEASE")) {
   DEPLOY_AWARE <- DEPLOY_AWARE[file.exists(DEPLOY_AWARE)]
 }
 for (f in DEPLOY_AWARE) {
-  expect(
+  expect_true(
     file.exists(f) &&
       mentions(f, "--deploy)") &&
       mentions(f, "deploy_prod_run.R -C \"$DEPLOY\" --stage resolve"),
-    sprintf(
+    info = sprintf(
       "%s takes --deploy and resolves via deploy_prod_run.R --stage resolve",
       f
     )
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

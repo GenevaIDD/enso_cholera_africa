@@ -27,8 +27,6 @@ source("analysis/utils/provenance.R")
 source("analysis/utils/occ_data.R")
 source("analysis/tests/helpers.R")
 
-PASS <- 0L
-FAIL <- 0L
 errmsg <- function(expr) {
   tryCatch(
     {
@@ -110,7 +108,7 @@ r <- national_zero_surv_rows(
   build = stub_build
 )
 key <- function(x) paste(x$gid, format(x$t_start))
-expect(
+expect_true(
   setequal(
     key(r),
     c(
@@ -124,21 +122,24 @@ expect(
       "g2 2017-03-01"
     )
   ),
-  "adds new season-years, extends a no-onset season, keeps a pre-season month of the gid's own calendar"
+  info = "adds new season-years, extends a no-onset season, keeps a pre-season month of the gid's own calendar"
 )
-expect(!any(key(r) %in% key(surv)), "no existing panel cell is duplicated")
-expect(
+expect_true(
+  !any(key(r) %in% key(surv)),
+  info = "no existing panel cell is duplicated"
+)
+expect_true(
   !any(key(r) %in% c("g1 2016-05-01", "g1 2016-06-01")) &&
     attr(r, "n_after_onset") == 2L,
-  "months after an onset in the same season-year are dropped (2)"
+  info = "months after an onset in the same season-year are dropped (2)"
 )
-expect(
+expect_true(
   !any(r$gid == "g3"),
-  "a country without national-zero months gets nothing"
+  info = "a country without national-zero months gets nothing"
 )
-expect(
+expect_true(
   all(!r$outbreak) && all(r$national_zero_fill),
-  "added rows: outbreak FALSE, national_zero_fill TRUE"
+  info = "added rows: outbreak FALSE, national_zero_fill TRUE"
 )
 ref <- stub_build(
   tibble(
@@ -154,19 +155,19 @@ ref <- stub_build(
 got <- r %>% filter(gid == "g1") %>% arrange(t_start)
 g_cmp <- as.data.frame(select(got, -outbreak, -national_zero_fill))
 r_cmp <- as.data.frame(select(ref, -outbreak))
-expect(
+expect_true(
   identical(names(g_cmp), names(r_cmp)) &&
     isTRUE(all.equal(g_cmp, r_cmp, check.attributes = FALSE)),
-  "rows are the builder's rows for those months (columns, t_start_seas, ids)"
+  info = "rows are the builder's rows for those months (columns, t_start_seas, ids)"
 )
 g2s <- r %>% filter(gid == "g2", t_start == d("2015-11-01"))
-expect(
+expect_true(
   identical(g2s$t_start_seas, as.numeric(d("2015-11-01") - d("2015-07-01"))),
-  "season month follows the gid's own calendar (min_seas 7)"
+  info = "season month follows the gid's own calendar (min_seas 7)"
 )
-expect(
+expect_true(
   attr(r, "n_season_years") == 4L && attr(r, "n_new_season_years") == 3L,
-  "season-years: 4 touched (g2 2014, 2015, 2016; g1 2017), 3 new (g2 2015 already had rows)"
+  info = "season-years: 4 touched (g2 2014, 2015, 2016; g1 2017), 3 new (g2 2015 already had rows)"
 )
 r0 <- national_zero_surv_rows(
   surv,
@@ -175,9 +176,9 @@ r0 <- national_zero_surv_rows(
   baseline = "1990_2019",
   build = stub_build
 )
-expect(
+expect_true(
   nrow(r0) == 0L && "national_zero_fill" %in% names(r0),
-  "no national-zero months -> no rows"
+  info = "no national-zero months -> no rows"
 )
 
 cat("\n[2] path tokens\n")
@@ -190,7 +191,7 @@ o_bad <- list(
   baseline = "1990_2019",
   episodes = list(key = "lp_season", national_zero_fill = TRUE)
 )
-expect(
+expect_true(
   identical(
     as.character(make_surv_dat_file(list(baseline = "1990_2019"))),
     "generated_data/outbreaks_survival_data_base-1990_2019.rds"
@@ -199,21 +200,21 @@ expect(
       as.character(make_surv_dat_file(o_gs)),
       "generated_data/outbreaks_survival_data_base-1990_2019_ep-gs.rds"
     ),
-  "default and gid_season survival paths unchanged"
+  info = "default and gid_season survival paths unchanged"
 )
-expect(
+expect_true(
   identical(
     as.character(make_surv_dat_file(o_nz)),
     "generated_data/outbreaks_survival_data_base-1990_2019_ep-gs_nz.rds"
   ),
-  "national zero-fill survival path carries _ep-gs_nz"
+  info = "national zero-fill survival path carries _ep-gs_nz"
 )
-expect(
+expect_true(
   grepl("_ep-gs_nz", make_occ_run_file(o_nz, "occ_base_rate"), fixed = TRUE) &&
     !grepl("_nz", make_occ_run_file(o_gs, "occ_base_rate"), fixed = TRUE),
-  "occurrence base-rate table carries _nz only with the flag"
+  info = "occurrence base-rate table carries _nz only with the flag"
 )
-expect(
+expect_true(
   identical(
     as.character(make_monthly_dat_file(o_nz)),
     as.character(make_monthly_dat_file(o_gs))
@@ -222,23 +223,23 @@ expect(
       as.character(make_sim_panel_file(o_nz)),
       as.character(make_sim_panel_file(o_gs))
     ),
-  "monthly frame and sim climate panel take no _nz token"
+  info = "monthly frame and sim climate panel take no _nz token"
 )
-expect(
+expect_true(
   grepl(
     "requires episodes.key = 'gid_season'",
     errmsg(make_surv_dat_file(o_bad))
   ),
-  "national_zero_fill under lp_season is refused"
+  info = "national_zero_fill under lp_season is refused"
 )
 fits <- c(
   "outbreaks_survival_brms_cb_fit_x_ep-gs.rds",
   "outbreaks_survival_brms_cb_fit_x_ep-gs_nz.rds"
 )
-expect(
+expect_true(
   identical(fits[.national_zero_fill_file_match(fits, TRUE)], fits[2]) &&
     identical(fits[.national_zero_fill_file_match(fits, FALSE)], fits[1]),
-  ".national_zero_fill_file_match() separates the two occurrence fits"
+  info = ".national_zero_fill_file_match() separates the two occurrence fits"
 )
 o_t60 <- list(
   baseline = "1990_2019",
@@ -248,7 +249,7 @@ o_t60 <- list(
     national_zero_threshold = 60L
   )
 )
-expect(
+expect_true(
   identical(
     as.character(make_surv_dat_file(o_t60)),
     "generated_data/outbreaks_survival_data_base-1990_2019_ep-gs_nz60.rds"
@@ -258,12 +259,12 @@ expect(
       make_occ_run_file(o_t60, "occ_base_rate"),
       fixed = TRUE
     ),
-  "threshold variant: survival path and base rate carry _ep-gs_nz60"
+  info = "threshold variant: survival path and base rate carry _ep-gs_nz60"
 )
-expect(
+expect_true(
   grepl("national_zero_months_t60.rds$", make_national_zero_months_file(60L)) &&
     grepl("national_zero_months.rds$", make_national_zero_months_file()),
-  "make_national_zero_months_file(): _t<N> for a threshold, unchanged at 0"
+  info = "make_national_zero_months_file(): _t<N> for a threshold, unchanged at 0"
 )
 fits3 <- c(
   "outbreaks_survival_brms_cb_fit_x_ep-gs.rds",
@@ -271,13 +272,13 @@ fits3 <- c(
   "outbreaks_survival_brms_cb_fit_x_ep-gs_nz60.rds",
   "outbreaks_survival_brms_cb_fit_x_sl0_ep-gs_nz60_extra.rds"
 )
-expect(
+expect_true(
   identical(which(.national_zero_fill_file_match(fits3, TRUE, 60L)), 3:4) &&
     identical(which(.national_zero_fill_file_match(fits3, TRUE)), 2L) &&
     identical(which(.national_zero_fill_file_match(fits3, FALSE)), 1L),
-  "exact token match: _nz and _nz60 never match each other"
+  info = "exact token match: _nz and _nz60 never match each other"
 )
-expect(
+expect_true(
   grepl(
     "requires episodes.national_zero_fill = true",
     errmsg(make_surv_dat_file(list(
@@ -292,7 +293,7 @@ expect(
         national_zero_threshold = -1
       )
     )))),
-  "threshold without zero-fill, or negative, is refused"
+  info = "threshold without zero-fill, or negative, is refused"
 )
 
 cat("\n[3] assert_national_zero_fill()\n")
@@ -321,15 +322,15 @@ persist_prep_policy_stamp(
     episode_key = "gid_season"
   )
 )
-expect(
+expect_true(
   isTRUE(assert_national_zero_fill(o_nz, p_nz)) &&
     identical(assert_national_zero_fill(o_gs, p_gs), FALSE),
-  "matching stamp and config pass"
+  info = "matching stamp and config pass"
 )
-expect(
+expect_true(
   grepl("prepped without", errmsg(assert_national_zero_fill(o_nz, p_gs))) &&
     grepl("prepped with", errmsg(assert_national_zero_fill(o_gs, p_nz))),
-  "a stamp disagreeing with the config is refused"
+  info = "a stamp disagreeing with the config is refused"
 )
 p_t60 <- file.path(td, "surv_ep-gs_nz60.rds")
 saveRDS(tibble(), p_t60)
@@ -343,12 +344,12 @@ persist_prep_policy_stamp(
     counts = list(national_zero_fill = TRUE, national_zero_threshold = 60L)
   )
 )
-expect(
+expect_true(
   isTRUE(assert_national_zero_fill(o_t60, p_t60)) &&
     isTRUE(assert_national_zero_fill(o_nz, p_nz)),
-  "threshold stamp matches; a stamp without the threshold field reads as 0"
+  info = "threshold stamp matches; a stamp without the threshold field reads as 0"
 )
-expect(
+expect_true(
   grepl(
     "threshold = 60 but .* threshold 0",
     errmsg(assert_national_zero_fill(o_t60, p_nz))
@@ -357,36 +358,36 @@ expect(
       "threshold = 0 but .* threshold 60",
       errmsg(assert_national_zero_fill(o_nz, p_t60))
     ),
-  "a threshold disagreeing with the stamp is refused"
+  info = "a threshold disagreeing with the stamp is refused"
 )
 unlink(td, recursive = TRUE)
 
 cat("\n[4] apply_episode_key_to_sim_config()\n")
 cfg <- list(simulator = list(run_tag = "x"))
-expect(
+expect_true(
   identical(
     apply_episode_key_to_sim_config(cfg, "gid_season")$episodes,
     list(key = "gid_season")
   ),
-  "default: episodes block exactly as before"
+  info = "default: episodes block exactly as before"
 )
 c_nz <- apply_episode_key_to_sim_config(
   cfg,
   "gid_season",
   national_zero_fill = TRUE
 )
-expect(
+expect_true(
   identical(c_nz$episodes, list(key = "gid_season", national_zero_fill = TRUE)),
-  "national_zero_fill = TRUE is written"
+  info = "national_zero_fill = TRUE is written"
 )
-expect(
+expect_true(
   identical(
     apply_episode_key_to_sim_config(c_nz, "gid_season")$episodes,
     c_nz$episodes
   ),
-  "national_zero_fill = NULL keeps the template's flag"
+  info = "national_zero_fill = NULL keeps the template's flag"
 )
-expect(
+expect_true(
   grepl(
     "deploy declares false",
     errmsg(apply_episode_key_to_sim_config(
@@ -395,9 +396,9 @@ expect(
       national_zero_fill = FALSE
     ))
   ),
-  "a template disagreeing with the deploy is refused"
+  info = "a template disagreeing with the deploy is refused"
 )
-expect(
+expect_true(
   grepl(
     "requires episodes.key",
     errmsg(apply_episode_key_to_sim_config(
@@ -406,7 +407,7 @@ expect(
       national_zero_fill = TRUE
     ))
   ),
-  "national_zero_fill under lp_season is refused"
+  info = "national_zero_fill under lp_season is refused"
 )
 c_t60 <- apply_episode_key_to_sim_config(
   cfg,
@@ -414,7 +415,7 @@ c_t60 <- apply_episode_key_to_sim_config(
   national_zero_fill = TRUE,
   national_zero_threshold = 60L
 )
-expect(
+expect_true(
   identical(
     c_t60$episodes,
     list(
@@ -432,9 +433,9 @@ expect(
       )$episodes,
       c_nz$episodes
     ),
-  "threshold written only when > 0"
+  info = "threshold written only when > 0"
 )
-expect(
+expect_true(
   grepl(
     "deploy declares 0",
     errmsg(apply_episode_key_to_sim_config(
@@ -452,9 +453,8 @@ expect(
         national_zero_threshold = 60L
       ))
     ),
-  "a template threshold disagreeing with the deploy, or a threshold without zero-fill, is refused"
+  info = "a template threshold disagreeing with the deploy, or a threshold without zero-fill, is refused"
 )
-
 
 cat(
   "\n[item 12] named rule: fill kept out of own episode spans; post-mask gate\n"
@@ -485,21 +485,21 @@ r_new <- national_zero_surv_rows(
   build = stub_build,
   episodes = ep12
 )
-expect(
+expect_true(
   identical(r_leg, r),
-  "episodes = NULL (legacy) -> identical to the default call (attributes included)"
+  info = "episodes = NULL (legacy) -> identical to the default call (attributes included)"
 )
-expect(
+expect_true(
   is.null(attr(r_leg, "n_in_episode")),
-  "legacy: no n_in_episode attribute"
+  info = "legacy: no n_in_episode attribute"
 )
-expect(
+expect_true(
   setequal(
     key(r_leg)[!key(r_leg) %in% key(r_new)],
     c("g2 2016-05-01", "g2 2016-06-01")
   ) &&
     identical(attr(r_new, "n_in_episode"), 2L),
-  "named rule: g2's months inside its own running episode are not added (2)"
+  info = "named rule: g2's months inside its own running episode are not added (2)"
 )
 full_leg <- bind_rows(
   mutate(
@@ -517,25 +517,25 @@ full_new <- bind_rows(
   ),
   r_new
 )
-expect(
+expect_true(
   grepl(
     "inside their gid's own episode span",
     errmsg(assert_nz_rows_outside_episodes(full_leg, ep12))
   ),
-  "gate asserts under a named rule (legacy fill would trip it)"
+  info = "gate asserts under a named rule (legacy fill would trip it)"
 )
 n_rep <- suppressMessages(assert_nz_rows_outside_episodes(
   full_leg,
   ep12,
   assert = FALSE
 ))
-expect(
+expect_true(
   identical(n_rep, 2L),
-  "gate is report-only under the legacy rule (count returned)"
+  info = "gate is report-only under the legacy rule (count returned)"
 )
-expect(
+expect_true(
   identical(errmsg(assert_nz_rows_outside_episodes(full_new, ep12)), ""),
-  "named-rule fill passes the gate"
+  info = "named-rule fill passes the gate"
 )
 
 cat("\n[item 11/12] .own_episode_span_hits()\n")
@@ -558,30 +558,27 @@ rows <- tibble(
     "2016-07-31"
   ))
 )
-expect(
+expect_true(
   identical(
     .own_episode_span_hits(rows, ep12, "span"),
     c(TRUE, TRUE, TRUE, FALSE, TRUE, FALSE)
   ),
-  "span: month-level overlap with an own episode; other gids never hit"
+  info = "span: month-level overlap with an own episode; other gids never hit"
 )
-expect(
+expect_true(
   identical(
     .own_episode_span_hits(rows, ep12, "running"),
     c(FALSE, TRUE, TRUE, FALSE, FALSE, FALSE)
   ),
-  "running: only rows of a LATER season inside (TL, TR] (the onset row and same-season rows are not hit)"
+  info = "running: only rows of a LATER season inside (TL, TR] (the onset row and same-season rows are not hit)"
 )
-expect(
+expect_true(
   identical(.own_episode_span_hits(rows[0, ], ep12, "span"), logical(0)) &&
     identical(
       .own_episode_span_hits(rows, ep12[0, ], "running"),
       rep(FALSE, 6L)
     ),
-  "empty inputs"
+  info = "empty inputs"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

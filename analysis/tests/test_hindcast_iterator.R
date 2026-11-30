@@ -17,8 +17,6 @@ suppressPackageStartupMessages({
   library(tibble)
   library(qs2)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 for (m in c(
   "base",
@@ -76,14 +74,14 @@ saveRDS(tibble(gid = "A"), panel)
 ol <- list(optparse::make_option(c("-C", "--config"), type = "character"))
 
 # read_hindcast_manifest: argument checks
-expect(
+expect_true(
   inherits(
     try(read_hindcast_manifest(file.path(tmp, "x.yml"), panel), silent = TRUE),
     "try-error"
   ),
-  "read_hindcast_manifest stops on a missing manifest"
+  info = "read_hindcast_manifest stops on a missing manifest"
 )
-expect(
+expect_true(
   inherits(
     try(
       read_hindcast_manifest(man_path, file.path(tmp, "x.rds")),
@@ -91,13 +89,13 @@ expect(
     ),
     "try-error"
   ),
-  "read_hindcast_manifest stops on a missing obs panel"
+  info = "read_hindcast_manifest stops on a missing obs panel"
 )
 m2 <- file.path(tmp, "m2.yml")
 yaml::write_yaml(list(groups = list()), m2)
-expect(
+expect_true(
   inherits(try(read_hindcast_manifest(m2, panel), silent = TRUE), "try-error"),
-  "read_hindcast_manifest stops on a manifest without groups"
+  info = "read_hindcast_manifest stops on a manifest without groups"
 )
 man_r <- read_hindcast_manifest(man_path, panel)
 
@@ -125,23 +123,23 @@ it <- withCallingHandlers(
   }
 )
 
-expect(
+expect_true(
   identical(it$n_ok, 2L) && identical(it$n_skip, 2L),
-  "2 runs scored, 2 skipped"
+  info = "2 runs scored, 2 skipped"
 )
-expect(
+expect_true(
   identical(unlist(it$results), c("g1 2018 ready", "g2 2019 merged")),
-  "fn sees the manifest merged_dir, else the run's spatpomp merged dir"
+  info = "fn sees the manifest merged_dir, else the run's spatpomp merged dir"
 )
-expect(
+expect_true(
   identical(built, c("built", "empty")),
-  "ensure_summary is called only where the summary is missing"
+  info = "ensure_summary is called only where the summary is missing"
 )
-expect(
+expect_true(
   length(warns) == 2L &&
     grepl("config missing", warns[1]) &&
     grepl("no monthly_summary", warns[2]),
-  "one warning per skip, naming the reason"
+  info = "one warning per skip, naming the reason"
 )
 
 it2 <- suppressWarnings(suppressMessages(for_each_hindcast_run(
@@ -151,9 +149,9 @@ it2 <- suppressWarnings(suppressMessages(for_each_hindcast_run(
   function(run) NULL,
   announce = "after"
 )))
-expect(
+expect_true(
   identical(it2$n_ok, 2L) && identical(length(it2$results), 0L),
-  "NULL returns are counted but not collected"
+  info = "NULL returns are counted but not collected"
 )
 
 # Parallel runs (forked workers): same results, counts and order as serial, and
@@ -175,17 +173,17 @@ itp <- withCallingHandlers(
     invokeRestart("muffleWarning")
   }
 )
-expect(
+expect_true(
   identical(itp$n_ok, it$n_ok) &&
     identical(itp$n_skip, it$n_skip) &&
     identical(itp$results, it$results),
-  "workers = 2: same results, counts and order as the serial loop"
+  info = "workers = 2: same results, counts and order as the serial loop"
 )
-expect(
+expect_true(
   length(warns_p) == 2L &&
     grepl("config missing", warns_p[1]) &&
     grepl("no monthly_summary", warns_p[2]),
-  "workers = 2: skip warnings re-raised in the parent"
+  info = "workers = 2: skip warnings re-raised in the parent"
 )
 
 # Parallel dispatch order: largest merged monthly_summary first, results still
@@ -213,9 +211,9 @@ ents <- lapply(names(md_sz), function(tag) {
 })
 ents[[4]] <- list(entry = list()) # no merged_dir in the manifest
 sz <- hindcast_entry_size(ents)
-expect(
+expect_true(
   sz[3] > sz[2] && sz[2] > sz[1] && sz[4] == 0,
-  "hindcast_entry_size(): summary bytes per entry, 0 without a merged_dir"
+  info = "hindcast_entry_size(): summary bytes per entry, 0 without a merged_dir"
 )
 man_s <- list(
   groups = list(
@@ -245,13 +243,13 @@ its <- suppressMessages(for_each_hindcast_run(
   workers = 2L
 ))
 map_workers <- mw_orig
-expect(
+expect_true(
   identical(unlist(its$results), c("2018", "2019", "2020")),
-  "workers = 2: results in manifest order after largest-first dispatch"
+  info = "workers = 2: results in manifest order after largest-first dispatch"
 )
-expect(
+expect_true(
   identical(unname(submitted), unname(md_sz[c("s3", "s2", "s1")])),
-  "workers = 2: runs submitted largest first"
+  info = "workers = 2: runs submitted largest first"
 )
 
 # v2 (registry) manifest: runs keyed by unit; fn sees the unit's fit groups and
@@ -289,17 +287,17 @@ itu <- suppressMessages(for_each_hindcast_run(man_u, ol, "[t]", function(run) {
   list(g = run$group, ug = run$unit_groups, fh = run$firm_horizon_by_country)
 }))
 r1 <- itu$results[[1L]]
-expect(
+expect_true(
   identical(itu$n_ok, 1L) && identical(r1$g, "eh"),
-  "v2: one run keyed by its unit"
+  info = "v2: one run keyed by its unit"
 )
-expect(
+expect_true(
   identical(r1$ug, c("enso_east", "enso_horn")),
-  "v2: run carries its fit groups"
+  info = "v2: run carries its fit groups"
 )
-expect(
+expect_true(
   identical(r1$fh[c("KEN", "ETH")], c(KEN = "2018-12-01", ETH = "2019-06-01")),
-  "v2: per-country firm windows for the launch year"
+  info = "v2: per-country firm windows for the launch year"
 )
 itv1 <- suppressWarnings(suppressMessages(for_each_hindcast_run(
   man_r,
@@ -307,11 +305,11 @@ itv1 <- suppressWarnings(suppressMessages(for_each_hindcast_run(
   "[t]",
   function(run) list(fh = run$firm_horizon_by_country, ug = run$unit_groups)
 )))
-expect(
+expect_true(
   is.null(itv1$results[[1L]]$fh) && identical(itv1$results[[1L]]$ug, "g1"),
-  "v1 runs carry no per-country firm map; unit_groups = the group"
+  info = "v1 runs carry no per-country firm map; unit_groups = the group"
 )
-expect(
+expect_true(
   identical(r1$fh, itu$results[[1L]]$fh) &&
     identical(
       suppressMessages(for_each_hindcast_run(man_u, ol, "[t]", function(run) {
@@ -319,7 +317,7 @@ expect(
       }))$results[[1L]],
       list(ly = 2018L, sc = NULL)
     ),
-  "v2: launch_year = the integer key; no scored_countries outside season windows"
+  info = "v2: launch_year = the integer key; no scored_countries outside season windows"
 )
 
 # Season-window manifest (make_hindcast_configs.R --season_window): run keys
@@ -352,34 +350,32 @@ its <- suppressMessages(for_each_hindcast_run(man_s, ol, "[t]", function(run) {
   )
 }))
 rs <- its$results[[1L]]
-expect(
+expect_true(
   identical(rs$y, "2018-06") &&
     identical(rs$ly, 2018L) &&
     identical(rs$sc, "ETH"),
-  "season windows: run key, integer season year, scored countries"
+  info = "season windows: run key, integer season year, scored countries"
 )
-expect(
+expect_true(
   identical(rs$fh[c("ETH", "KEN")], c(ETH = "2019-06-01", KEN = "2018-05-01")),
-  "season windows: the scored country's firm end; the unscored member padded to launch - 1 month"
+  info = "season windows: the scored country's firm end; the unscored member padded to launch - 1 month"
 )
-expect(
+expect_true(
   identical(
     manifest_country_horizons(man_s, "firm", year = "2018-05"),
     c(KEN = "2019-01-01")
   ),
-  "manifest_country_horizons(): a run key returns only its own countries (no group fallback)"
+  info = "manifest_country_horizons(): a run key returns only its own countries (no group fallback)"
 )
 df <- data.frame(
   gid = c("KEN.1_1", "ETH.1_1"),
   month = as.Date(c("2018-06-01", "2018-06-01"))
 )
-expect(
+expect_true(
   identical(censor_sim_by_country(df, rs$fh)$gid, "ETH.1_1"),
-  "season windows: censor_sim_by_country() drops the unscored member's rows"
+  info = "season windows: censor_sim_by_country() drops the unscored member's rows"
 )
 
 unlink(tmp, recursive = TRUE)
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+
+test_done()

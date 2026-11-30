@@ -26,21 +26,8 @@ source("analysis/utils/spatpomp_core_c.R") # also sources spatpomp_core.R
 # ---------------------------------------------------------------------------
 # Test harness
 # ---------------------------------------------------------------------------
-.fails <- 0L
-.passes <- 0L
 
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
-expect_equal <- function(a, b, label, tol = 1e-9) {
-  ok <- isTRUE(all.equal(as.numeric(a), as.numeric(b), tolerance = tol))
-  if (!ok) {
-    cat(sprintf(
-      "         got  = %s\n         want = %s\n",
-      paste(head(round(as.numeric(a), 9), 12), collapse = " "),
-      paste(head(round(as.numeric(b), 9), 12), collapse = " ")
-    ))
-  }
-  expect_true(ok, label)
-}
 
 cat(
   "# test_spatpomp_c_variant_mon — monthly-size (mon) C kernel smoke/structural checks\n\n"
@@ -208,15 +195,18 @@ obj_c_mon <- tryCatch(
 
 expect_true(
   !is.null(obj_c_mon),
-  "C-variant object with draws_mon builds without error"
+  info = "C-variant object with draws_mon builds without error"
 )
 
 if (!is.null(obj_c_mon)) {
   expect_true(
     !is.null(attr(obj_c_mon, "draws_mon_sub")),
-    "draws_mon_sub attribute set"
+    info = "draws_mon_sub attribute set"
   )
-  expect_true(!is.null(attr(obj_c_mon, "mso_basis")), "mso_basis attribute set")
+  expect_true(
+    !is.null(attr(obj_c_mon, "mso_basis")),
+    info = "mso_basis attribute set"
+  )
 
   U <- nrow(frame_tu)
   filt_months <- attr(obj_c_mon, "filt_months")
@@ -285,7 +275,7 @@ if (!is.null(obj_c_mon)) {
   all_present <- all(mon_cols %in% names(aug_cov))
   expect_true(
     all_present,
-    sprintf(
+    info = sprintf(
       "all %d mon_* / mso-coefficient covariate columns present",
       length(mon_cols)
     )
@@ -310,11 +300,11 @@ obj_c_nomon <- tryCatch(
 )
 expect_true(
   !is.null(obj_c_nomon),
-  "C-variant object without draws_mon still builds"
+  info = "C-variant object without draws_mon still builds"
 )
 expect_true(
   is.null(attr(obj_c_nomon, "draws_mon_sub")),
-  "draws_mon_sub attribute NULL when draws_mon omitted"
+  info = "draws_mon_sub attribute NULL when draws_mon omitted"
 )
 
 # ===========================================================================
@@ -377,7 +367,7 @@ draws_dur_A <- make_draws_bundle_synthetic(
   active_terms = c("(Intercept)")
 )
 res_A <- run_scenario(draws_dur_A, draws_mon, "A(never-cease)")
-expect_true(!is.null(res_A), "T2 A: C-variant builds and simulates")
+expect_true(!is.null(res_A), info = "T2 A: C-variant builds and simulates")
 
 if (!is.null(res_A)) {
   mat_active_c <- extract_state(res_A$sm_c, res_A$obj_c, "active")
@@ -385,16 +375,17 @@ if (!is.null(res_A)) {
   mat_mu_c <- extract_state(res_A$sm_c, res_A$obj_c, "mu")
   expect_true(
     all(mat_active_c == 1),
-    "T2 A: C-variant active = 1 for all (unit, month)"
+    info = "T2 A: C-variant active = 1 for all (unit, month)"
   )
   expect_equal(
-    mat_mso_c[, 1],
-    seq_len(n_months),
-    "T2 A: C-variant mso increments 1,2,3,... (no re-onset, always active)"
+    as.numeric(mat_mso_c[, 1]),
+    as.numeric(seq_len(n_months)),
+    tolerance = 1e-9,
+    info = "T2 A: C-variant mso increments 1,2,3,... (no re-onset, always active)"
   )
   expect_true(
     all(mat_mu_c > 0),
-    "T2 A: C-variant mu > 0 on every active (unit, month)"
+    info = "T2 A: C-variant mu > 0 on every active (unit, month)"
   )
 }
 
@@ -411,7 +402,7 @@ draws_dur_B <- make_draws_bundle_synthetic(
   active_terms = c("(Intercept)")
 )
 res_B <- run_scenario(draws_dur_B, draws_mon, "B(always-cease)")
-expect_true(!is.null(res_B), "T2 B: C-variant builds and simulates")
+expect_true(!is.null(res_B), info = "T2 B: C-variant builds and simulates")
 
 if (!is.null(res_B)) {
   mat_yout_c <- extract_state(res_B$sm_c, res_B$obj_c, "Yout")
@@ -420,19 +411,19 @@ if (!is.null(res_B)) {
   mat_mu_c <- extract_state(res_B$sm_c, res_B$obj_c, "mu")
   expect_true(
     all(mat_yout_c == 1),
-    "T2 B: C-variant Yout = 1 every month (re-onset every step)"
+    info = "T2 B: C-variant Yout = 1 every month (re-onset every step)"
   )
   expect_true(
     all(mat_active_c == 0),
-    "T2 B: C-variant active = 0 at end of every step (cessation same-step)"
+    info = "T2 B: C-variant active = 0 at end of every step (cessation same-step)"
   )
   expect_true(
     all(mat_mso_c == 0),
-    "T2 B: C-variant mso = 0 at end of every step (reset on cessation)"
+    info = "T2 B: C-variant mso = 0 at end of every step (reset on cessation)"
   )
   expect_true(
     all(mat_mu_c > 0),
-    "T2 B: C-variant mu > 0 every step (mon_mu_block reads PRE-cessation mso)"
+    info = "T2 B: C-variant mu > 0 every step (mon_mu_block reads PRE-cessation mso)"
   )
 }
 
@@ -507,7 +498,7 @@ obj_c3 <- tryCatch(
     NULL
   }
 )
-expect_true(!is.null(obj_c3), "T3: C-variant (mon) builds")
+expect_true(!is.null(obj_c3), info = "T3: C-variant (mon) builds")
 
 if (!is.null(obj_c3)) {
   blks_c3 <- make_block_list(obj_c3, frame_tu4)
@@ -525,7 +516,7 @@ if (!is.null(obj_c3)) {
   }
   expect_true(
     is.finite(ll_c3),
-    sprintf("T3: C-variant logLik finite (%.3f)", ll_c3 %||% NaN)
+    info = sprintf("T3: C-variant logLik finite (%.3f)", ll_c3 %||% NaN)
   )
 } else {
   cat("  SKIP   T3 — object build failed\n")
@@ -761,12 +752,12 @@ obj_c4 <- tryCatch(
     NULL
   }
 )
-expect_true(!is.null(obj_c4), "T4: grouped C-variant (mon) builds")
+expect_true(!is.null(obj_c4), info = "T4: grouped C-variant (mon) builds")
 
 if (!is.null(obj_c4)) {
   expect_true(
     !is.null(attr(obj_c4, "grouping_mon_sub")),
-    "T4: grouped C-variant grouping_mon_sub set"
+    info = "T4: grouped C-variant grouping_mon_sub set"
   )
 
   blks_c4 <- make_block_list(obj_c4, ft_grp)
@@ -784,7 +775,10 @@ if (!is.null(obj_c4)) {
   }
   expect_true(
     is.finite(ll_c4),
-    sprintf("T4: C-variant (grouped) logLik finite (%.3f)", ll_c4 %||% NaN)
+    info = sprintf(
+      "T4: C-variant (grouped) logLik finite (%.3f)",
+      ll_c4 %||% NaN
+    )
   )
 } else {
   cat("  SKIP   T4 — object build failed\n")
@@ -836,7 +830,7 @@ err_u11 <- tryCatch(
 )
 expect_true(
   !is.null(err_u11) && grepl("unique combination of keys", err_u11),
-  "T5a: original mon_mso_coef_j1/j11 names collide at U=11 (reproduces spatPomp's own error)"
+  info = "T5a: original mon_mso_coef_j1/j11 names collide at U=11 (reproduces spatPomp's own error)"
 )
 
 err_u10 <- tryCatch(
@@ -848,7 +842,7 @@ err_u10 <- tryCatch(
 )
 expect_true(
   is.null(err_u10),
-  "T5a: original names do NOT collide at U=10 (pins the U=11 threshold)"
+  info = "T5a: original names do NOT collide at U=10 (pins the U=11 threshold)"
 )
 
 tbl_u11_fixed <- .sp_dedigit_covar_names(make_collision_tbl(11L))
@@ -856,7 +850,7 @@ fixed_cols <- paste0(collision_cols, "_")
 expect_true(
   all(fixed_cols %in% names(tbl_u11_fixed)) &&
     !anyDuplicated(names(tbl_u11_fixed)),
-  "T5a: .sp_dedigit_covar_names() renames both collision columns, no duplicates"
+  info = "T5a: .sp_dedigit_covar_names() renames both collision columns, no duplicates"
 )
 
 flat_u11_fixed <- tryCatch(
@@ -870,7 +864,7 @@ expect_true(
   !is.null(flat_u11_fixed) &&
     !anyDuplicated(names(flat_u11_fixed)) &&
     nrow(flat_u11_fixed) == 2L,
-  "T5a: de-digited names flatten without collision at U=11"
+  info = "T5a: de-digited names flatten without collision at U=11"
 )
 
 # T5b — integration test through the real builder: U=12 (3 countries x 2 adm1
@@ -940,7 +934,7 @@ obj_t5 <- tryCatch(
 )
 expect_true(
   !is.null(obj_t5),
-  sprintf(
+  info = sprintf(
     "T5b: U=%d, mso_max=12 (mon_mso_coef_j1/j11/j12 collision live) builds without error",
     U_t5
   )
@@ -949,7 +943,5 @@ expect_true(
 # ---------------------------------------------------------------------------
 # Summary
 # ---------------------------------------------------------------------------
-cat(sprintf("\n# Results: %d PASS  %d FAIL\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(status = 1L)
-}
+
+test_done()

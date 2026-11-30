@@ -91,6 +91,22 @@ if (!dir.exists("analysis/configs/prod_run_occ_grouped_enso_singlelag")) {
 results <- list()
 
 # Hard-fail tests --------------------------------------------------------
+# helpers.R runs testthat (edition 3) expectations that keep going after a
+# failure and set the exit status. HARD: every other test relies on it.
+results$helpers_testthat <- run_one(
+  "analysis/tests/test_helpers_testthat.R",
+  hard_fail = TRUE
+)
+
+# Test files assert with testthat through helpers.R and end with test_done():
+# no local expect*/skip()/pass(), no `<<-` counters, no label in a testthat
+# argument slot that means something else, no expectation inside try(). HARD,
+# quick-safe (parse only): a homemade assertion can stop counting silently.
+results$no_homemade_assertions <- run_one(
+  "analysis/tests/test_no_homemade_assertions.R",
+  hard_fail = TRUE
+)
+
 results$occurrence_config_merge <- run_one(
   "analysis/tests/test_occurrence_config_merge.R",
   hard_fail = TRUE

@@ -14,8 +14,6 @@ suppressPackageStartupMessages({
   library(lubridate)
 })
 source("analysis/utils/smoothing_core.R") # who_dashboard.R, spatpomp_core.R, base.R
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 err_of <- function(expr) {
   tryCatch(
@@ -43,29 +41,29 @@ obs <- tidyr::expand_grid(gid = c(frame$gid, "ZZZ_1_1"), t_start = mo) %>%
 obs$cases_month[obs$gid == "AAA_2_1" & obs$t_start == mo[1]] <- NA # one AAA gid NA
 obs$cases_month[obs$gid == "CCC_1_1"] <- NA # CCC never observed
 db <- who_db_observed_months(obs, frame, mo[1], mo[7])
-expect(
+expect_true(
   identical(sort(unique(db$country)), c("AAA", "BBB", "CCC")) &&
     all(db$t_start < mo[7]),
-  "E1 frame countries only (ZZZ ignored), window [start, end)"
+  info = "E1 frame countries only (ZZZ ignored), window [start, end)"
 )
-expect(
+expect_true(
   db$db_cases[db$country == "AAA" & db$t_start == mo[1]] == 10 &&
     db$db_cases[db$country == "AAA" & db$t_start == mo[2]] == 20,
-  "E2 cases summed over the country's frame gids (NA gid skipped)"
+  info = "E2 cases summed over the country's frame gids (NA gid skipped)"
 )
-expect(
+expect_true(
   all(db$db_observed[db$country %in% c("AAA", "BBB")]) &&
     !any(db$db_observed[db$country == "CCC"]),
-  "E3 observed = at least one non-NA gid"
+  info = "E3 observed = at least one non-NA gid"
 )
-expect(
+expect_true(
   !is.null(err_of(who_db_observed_months(
     dplyr::select(obs, -cases_month),
     frame,
     mo[1],
     mo[7]
   ))),
-  "E4 no cases_month column (monthly_case_obs none) refused"
+  info = "E4 no cases_month column (monthly_case_obs none) refused"
 )
 
 # ===========================================================================
@@ -92,32 +90,32 @@ st <- function(...) {
 }
 s0 <- st(min_db_cases = 100, min_months = 6, shrink_cases = 0)
 a <- s0[s0$country == "AAA", ]
-expect(
+expect_true(
   isTRUE(all.equal(a$scale, (12 * 200) / (12 * 50 / 0.5))) &&
     isTRUE(all.equal(a$multiplier, 200 / 50)) &&
     isTRUE(all.equal(a$ratio_raw, 4)),
-  "S1 kappa = 0: scale = W / E, multiplier = W / D (who_f cancels)"
+  info = "S1 kappa = 0: scale = W / E, multiplier = W / D (who_f cancels)"
 )
 b <- s0[s0$country == "BBB", ]
-expect(
+expect_true(
   b$source == "estimated" && isTRUE(all.equal(b$multiplier, 15 / 10)),
-  "S2 BBB identified (120 DB cases >= 100, 12 months)"
+  info = "S2 BBB identified (120 DB cases >= 100, 12 months)"
 )
 cc <- s0[s0$country == "CCC", ]
 pooled <- (12 * 200 + 12 * 15) / (12 * 50 / 0.5 + 12 * 10 / 0.8)
-expect(
+expect_true(
   cc$source == "fallback_pooled" &&
     isTRUE(all.equal(cc$scale, pooled)) &&
     cc$est_months == 0L,
-  "S3 CCC (DB never observes it) falls back to the pooled ratio"
+  info = "S3 CCC (DB never observes it) falls back to the pooled ratio"
 )
 s_k <- st(min_db_cases = 100, min_months = 6, shrink_cases = 500)
-expect(
+expect_true(
   isTRUE(all.equal(
     s_k$scale[s_k$country == "BBB"],
     (12 * 15 + 500 * pooled) / (12 * 10 / 0.8 + 500)
   )),
-  "S4 shrinkage (W + kappa s0) / (E + kappa)"
+  info = "S4 shrinkage (W + kappa s0) / (E + kappa)"
 )
 s_m <- st(
   min_db_cases = 100,
@@ -126,19 +124,19 @@ s_m <- st(
   fallback = "fixed",
   fixed_scale = 1.3
 )
-expect(
+expect_true(
   all(s_m$source == "fallback_fixed") && all(s_m$scale == 1.3),
-  "S5 too few overlap months -> fixed fallback = `scale`"
+  info = "S5 too few overlap months -> fixed fallback = `scale`"
 )
-expect(
+expect_true(
   !is.null(err_of(st(min_db_cases = 1e6, min_months = 1))),
-  "S6 no identified country + pooled -> error"
+  info = "S6 no identified country + pooled -> error"
 )
 s_c <- st(min_db_cases = 100, min_months = 6, clamp = c(0.5, 1.5))
-expect(
+expect_true(
   isTRUE(all.equal(s_c$scale[s_c$country == "AAA"], 1.5)) &&
     s_c$clamped[s_c$country == "AAA"],
-  "S7 clamp, flagged"
+  info = "S7 clamp, flagged"
 )
 dbm2 <- dbm
 dbm2$db_observed[dbm2$country == "AAA" & dbm2$t_start %in% mo[1:2]] <- FALSE
@@ -152,9 +150,9 @@ s_x <- estimate_who_scale(
   min_db_cases = 100,
   min_months = 6
 )
-expect(
+expect_true(
   s_x$est_months[s_x$country == "AAA"] == 9L,
-  "S8 DB-unobserved and WHO-absent months excluded from O_c"
+  info = "S8 DB-unobserved and WHO-absent months excluded from O_c"
 )
 dbm3 <- dbm
 dbm3$db_cases[dbm3$country == "BBB" & dbm3$t_start == mo[1]] <- 0
@@ -169,21 +167,21 @@ s_d <- estimate_who_scale(
   min_db_cases = 100,
   min_months = 6
 )
-expect(
+expect_true(
   s_d$months_who_pos_db_zero[s_d$country == "BBB"] == 1L &&
     s_d$months_db_pos_who_zero[s_d$country == "BBB"] == 1L,
-  "S9 D9 diagnostic counts"
+  info = "S9 D9 diagnostic counts"
 )
 
 # ===========================================================================
 # O: who_drop_db_overlap() drops exactly the DB-observed country-months.
 cat("\n## O: who_drop_db_overlap()\n")
 kept <- who_drop_db_overlap(who, dbm2)
-expect(
+expect_true(
   nrow(kept) == 12L + 2L &&
     all(kept$country %in% c("CCC", "AAA")) &&
     all(kept$t_start[kept$country == "AAA"] %in% mo[1:2]),
-  "O1 drops exactly the DB-observed country-months"
+  info = "O1 drops exactly the DB-observed country-months"
 )
 
 # ===========================================================================
@@ -191,13 +189,16 @@ expect(
 cat("\n## D: digest_who_scale()\n")
 d1 <- digest_who_scale(s0)
 d2 <- digest_who_scale(s0[c(3, 1, 2), ])
-expect(
+expect_true(
   is.character(d1) && nchar(d1) == 16L && identical(d1, d2),
-  "D1 stable, row-order independent"
+  info = "D1 stable, row-order independent"
 )
 s0b <- s0
 s0b$scale[1] <- s0b$scale[1] * 1.001
-expect(!identical(digest_who_scale(s0b), d1), "D2 content-sensitive")
+expect_true(
+  !identical(digest_who_scale(s0b), d1),
+  info = "D2 content-sensitive"
+)
 
 # ===========================================================================
 # V: who_vs_smoothing(): who_scale NULL = the fixed-scale table (frozen copy);
@@ -241,9 +242,9 @@ rib_ref <- old_scale(
   c("AAA", "BBB"),
   wf
 )
-expect(
+expect_true(
   identical(v0$ribbon, rib_ref),
-  "V1 who_scale NULL: ribbon identical to the pre-item-10 scaling"
+  info = "V1 who_scale NULL: ribbon identical to the pre-item-10 scaling"
 )
 v1 <- who_vs_smoothing(
   long_mon,
@@ -254,7 +255,7 @@ v1 <- who_vs_smoothing(
   who_f = wf,
   who_scale = c(AAA = 2, BBB = 1)
 )
-expect(
+expect_true(
   isTRUE(all.equal(
     v1$ribbon$n_cases_q50[v1$ribbon$country == "AAA"],
     v0$ribbon$n_cases_q50[v0$ribbon$country == "AAA"] * 2
@@ -264,7 +265,7 @@ expect(
       v0$ribbon$n_cases_q50[v0$ribbon$country == "BBB"]
     )) &&
     "who_scale" %in% names(v1$summary),
-  "V2 a per-country scale multiplies the bands (scale / who_f)"
+  info = "V2 a per-country scale multiplies the bands (scale / who_f)"
 )
 
 # ===========================================================================
@@ -278,7 +279,7 @@ S_fixed <- list(
   run_tag = "x",
   WHO_OBS = list(enable = TRUE, db_overlap = "score_both")
 )
-expect(
+expect_true(
   is.null(
     smoothing_cache_identity(
       S_fixed,
@@ -293,7 +294,7 @@ expect(
         smoothing_cache_optional_fields(S_fixed)
       )$db_overlap
     ),
-  "M1 fixed scale + score_both: nothing written"
+  info = "M1 fixed scale + score_both: nothing written"
 )
 S_est <- modifyList(
   S_fixed,
@@ -307,31 +308,28 @@ m_est <- smoothing_cache_identity(
   "a",
   smoothing_cache_optional_fields(S_est)
 )
-expect(
+expect_true(
   identical(m_est$who_scale_digest, d1) &&
     identical(m_est$db_overlap, "skip_who"),
-  "M2 estimated + skip_who: both recorded"
+  info = "M2 estimated + skip_who: both recorded"
 )
 dm <- tempfile("who_cache_")
 dir.create(dm)
 yaml::write_yaml(m_est, smoothing_cache_meta_path(dm))
-expect(
+expect_true(
   is.null(err_of(check_smoothing_cache_meta(
     dm,
     smoothing_cache_meta("country")
   ))),
-  "M3 a forecast (no expectation) reads an estimated-scale cache: record-only fields not checked"
+  info = "M3 a forecast (no expectation) reads an estimated-scale cache: record-only fields not checked"
 )
-expect(
+expect_true(
   !is.null(err_of(check_smoothing_cache_meta(
     dm,
     c(smoothing_cache_meta("country"), list(who_scale_digest = "other"))
   ))),
-  "M4 an explicit expectation is checked"
+  info = "M4 an explicit expectation is checked"
 )
 unlink(dm, recursive = TRUE)
 
-cat(sprintf("\n# Results: %d PASS  %d FAIL\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

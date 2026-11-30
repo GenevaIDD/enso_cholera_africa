@@ -9,8 +9,6 @@
 #   `03_prepare_enso_continuation_library.R --validate`. Quick, synthetic
 #   inputs only (no library file, no ONI cache, no network).
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/base.R")
 source("analysis/utils/enso.R")
@@ -36,34 +34,34 @@ H <- 6L
 # A degenerate (all-equal) ensemble and a one-member forecast score |error|;
 # the pairwise term lowers a spread ensemble's score.
 cat("\n[1] fair CRPS\n")
-expect(
+expect_true(
   isTRUE(all.equal(crps_fair(rep(0.7, 25), -0.4), 1.1)),
-  "degenerate ensemble: CRPS = |error|"
+  info = "degenerate ensemble: CRPS = |error|"
 )
-expect(
+expect_true(
   isTRUE(all.equal(crps_fair(0.7, -0.4), 1.1)),
-  "one-member forecast: CRPS = |error|"
+  info = "one-member forecast: CRPS = |error|"
 )
-expect(
+expect_true(
   crps_fair(c(-0.4, 0.6, 0.8, 1.0), -0.4) <
     mean(abs(c(-0.4, 0.6, 0.8, 1.0) + 0.4)),
-  "spread ensemble: pairwise term lowers the score"
+  info = "spread ensemble: pairwise term lowers the score"
 )
 
 # History (6 months) and horizon respected; seam state features.
 cat("\n[2] seams\n")
 seams <- enso_skill_seams(obs_d, "1960-01-01", "2000-12-01", horizon = H)
-expect(
+expect_true(
   min(seams) == 7L && max(seams) == length(obs_d) - H,
-  "seams need 6 months of history and H months of future"
+  info = "seams need 6 months of history and H months of future"
 )
 s <- enso_skill_seams(obs_d, "1970-01-01", "1970-12-01", horizon = H)
-expect(
+expect_true(
   length(s) == 12L && all(format(obs_d[s], "%Y") == "1970"),
-  "window restricts the seams"
+  info = "window restricts the seams"
 )
 st <- enso_skill_seam_state(obs, obs_m, 100L)
-expect(
+expect_true(
   identical(
     st,
     list(
@@ -73,9 +71,9 @@ expect(
       phase = obs[94]
     )
   ),
-  "seam state: v, tend = v - ONI(s-3), phase = ONI(s-6), calendar month"
+  info = "seam state: v, tend = v - ONI(s-3), phase = ONI(s-6), calendar month"
 )
-expect(
+expect_true(
   !is.null(err_of(enso_continuation_hindcast(
     obs,
     obs_d,
@@ -84,7 +82,7 @@ expect(
     length(obs) - 2L,
     horizon = H
   ))),
-  "a seam without H months of future is refused"
+  info = "a seam without H months of future is refused"
 )
 
 # An oracle method that returns obs[s + k] at lead k scores 0 at every lead; a
@@ -107,24 +105,24 @@ sc <- enso_continuation_hindcast(
   horizon = H,
   progress = 0L
 )
-expect(
+expect_true(
   all(sc$crps[sc$method == "oracle"] == 0),
-  "oracle (obs[s + k] at lead k) scores 0 at every lead"
+  info = "oracle (obs[s + k] at lead k) scores 0 at every lead"
 )
-expect(
+expect_true(
   all(sc$crps[sc$method == "late"] > 0),
-  "one-month-late oracle scores > 0"
+  info = "one-month-late oracle scores > 0"
 )
-expect(identical(sort(unique(sc$lead)), seq_len(H)), "leads 1..H")
+expect_true(identical(sort(unique(sc$lead)), seq_len(H)), info = "leads 1..H")
 a1 <- sc[sc$method == "ar1", ]
-expect(
+expect_true(
   isTRUE(all.equal(a1$mean, 0.9^a1$lead * a1$x0)) && all(a1$sd == 0),
-  "ar1 lead k = phi^k * ONI(s), sd 0"
+  info = "ar1 lead k = phi^k * ONI(s), sd 0"
 )
 o1 <- sc[sc$method == "oracle", ]
-expect(
+expect_true(
   isTRUE(all.equal(o1$y, obs[match(o1$seam, obs_d) + o1$lead])),
-  "y at lead k = observed ONI(s + k)"
+  info = "y at lead k = observed ONI(s + k)"
 )
 
 # CRPSS of a reference against itself is 0 (per seed and over seeds);
@@ -147,18 +145,18 @@ ctx <- list(
   obs_date = obs_d
 ) # values = indices
 e <- clim(ctx)
-expect(identical(dim(e), c(H, 50L)), "climatology [H x n_ens]")
-expect(
+expect_true(identical(dim(e), c(H, 50L)), info = "climatology [H x n_ens]")
+expect_true(
   all(abs(e - 200) > 24),
-  "climatology leaves out +- exclude months around the seam"
+  info = "climatology leaves out +- exclude months around the seam"
 )
-expect(
+expect_true(
   all(vapply(
     seq_len(H),
     function(k) all(obs_m[e[k, ]] == ((obs_m[200] - 1L + k) %% 12L) + 1L),
     TRUE
   )),
-  "climatology at lead k draws the target calendar month only"
+  info = "climatology at lead k draws the target calendar month only"
 )
 meths <- list(
   neutral = enso_skill_method_neutral(),
@@ -176,14 +174,14 @@ sc2 <- enso_continuation_hindcast(
   progress = 0L
 )
 by <- enso_skill_by_lead(sc2, references = c("clim", "neutral"))
-expect(
+expect_true(
   all(by$crpss_vs_clim[by$method == "clim"] == 0) &&
     all(by$crpss_vs_neutral[by$method == "neutral"] == 0),
-  "a reference's CRPSS against itself is 0"
+  info = "a reference's CRPSS against itself is 0"
 )
-expect(
+expect_true(
   all(is.na(by$r_seam[by$method == "neutral"])),
-  "r_seam NA for a constant forecast"
+  info = "r_seam NA for a constant forecast"
 )
 set.seed(1)
 sc3 <- enso_continuation_hindcast(
@@ -195,9 +193,9 @@ sc3 <- enso_continuation_hindcast(
   horizon = H,
   progress = 0L
 )
-expect(
+expect_true(
   identical(sc2, sc3),
-  "seed = s equals set.seed(s) before the call (one RNG stream)"
+  info = "seed = s equals set.seed(s) before the call (one RNG stream)"
 )
 
 # [H x n_ens] from continue_enso_analog(), seed-reproducible;
@@ -224,17 +222,17 @@ lib$meta <- list(horizon_months = 24L)
 cand <- lib$features[okk, c("model", "i", "mon", "v", "tend", "phase")]
 lib$by_month <- split(cand, factor(cand$mon, levels = 1:12))
 re <- enso_continuation_library_rehorizon(lib, 24L)
-expect(
+expect_true(
   identical(re$features, lib$features) &&
     isTRUE(all.equal(re$feature_sd, lib$feature_sd)) &&
     identical(re$by_month, lib$by_month),
-  "rehorizon to the same horizon is the identity"
+  info = "rehorizon to the same horizon is the identity"
 )
 re12 <- enso_continuation_library_rehorizon(lib, 12L)
-expect(
+expect_true(
   sum(re12$features$ok) == sum(okk) + 2L * 12L &&
     re12$meta$horizon_months == 12L,
-  "rehorizon to 12 months adds 12 candidate starts per series"
+  info = "rehorizon to 12 months adds 12 candidate starts per series"
 )
 an <- enso_skill_method_analog(
   lib,
@@ -262,9 +260,9 @@ m3 <- continue_enso_analog(
   min_sep = 24L,
   exclude_models = "B"
 )
-expect(
+expect_true(
   identical(dim(m1), c(H, 20L)) && identical(m1, m2) && identical(m1, m3),
-  "analog = continue_enso_analog() on the seam state, [H x n_ens], seed-reproducible"
+  info = "analog = continue_enso_analog() on the seam state, [H x n_ens], seed-reproducible"
 )
 
 # compute_enso_continuation_skill(): columns, one row per method x lead,
@@ -298,20 +296,23 @@ want_cols <- c(
   "crpss_vs_neutral_min",
   "crpss_vs_neutral_max"
 )
-expect(identical(names(sk), want_cols), "skill table columns")
-expect(
+expect_true(identical(names(sk), want_cols), info = "skill table columns")
+expect_true(
   nrow(sk) == 4L * H && !anyDuplicated(paste(sk$method, sk$lead)),
-  "one row per method x lead"
+  info = "one row per method x lead"
 )
-expect(
+expect_true(
   all(sk$n_seeds == 2L) && all(sk$n_seams == length(s_test)),
-  "n_seeds, n_seams"
+  info = "n_seeds, n_seams"
 )
-expect(
+expect_true(
   all(sk$crpss_vs_clim[sk$method == "clim"] == 0),
-  "clim vs itself 0 over seeds"
+  info = "clim vs itself 0 over seeds"
 )
-expect(all(sk$crpss_vs_clim_min <= sk$crpss_vs_clim_max), "seed range ordered")
+expect_true(
+  all(sk$crpss_vs_clim_min <= sk$crpss_vs_clim_max),
+  info = "seed range ordered"
+)
 one <- enso_skill_by_lead(enso_continuation_hindcast(
   obs,
   obs_d,
@@ -331,23 +332,23 @@ sk1 <- compute_enso_continuation_skill(
   horizon = H,
   seeds = 1L
 )
-expect(
+expect_true(
   isTRUE(all.equal(sk1$crps, one$crps)) &&
     isTRUE(all.equal(sk1$crpss_vs_clim, one$crpss_vs_clim)),
-  "one seed: the skill table equals enso_skill_by_lead() of that seed"
+  info = "one seed: the skill table equals enso_skill_by_lead() of that seed"
 )
 
 # The defaults' simulator.enso.continuation, overlaid by a deploy YAML's
 # deploy.enso_continuation (.inf -> Inf, exclude_models).
 cat("\n[7] settings\n")
 d <- enso_continuation_skill_settings("analysis/config_defaults.yml")
-expect(
+expect_true(
   identical(d$exclude_models, "CM2.1-NMME") &&
     is.infinite(d$max_per_model) &&
     d$k == 30L &&
     d$min_sep == 24L &&
     d$blend_months == 3,
-  "defaults: k 30, blend 3, min_sep 24, no cap, CM2.1-NMME out"
+  info = "defaults: k 30, blend 3, min_sep 24, no cap, CM2.1-NMME out"
 )
 dep <- tempfile(fileext = ".yml")
 yaml::write_yaml(
@@ -363,24 +364,21 @@ yaml::write_yaml(
   dep
 )
 o <- enso_continuation_skill_settings("analysis/config_defaults.yml", dep)
-expect(
+expect_true(
   o$method == "analog" &&
     o$k == 10L &&
     length(o$exclude_models) == 0L &&
     o$min_sep == 24L &&
     o$source == dep,
-  "deploy block overlays the defaults leaf by leaf"
+  info = "deploy block overlays the defaults leaf by leaf"
 )
 yaml::write_yaml(list(deploy = list(other = 1)), dep)
-expect(
+expect_true(
   !is.null(err_of(enso_continuation_skill_settings(
     "analysis/config_defaults.yml",
     dep
   ))),
-  "a deploy YAML without deploy.enso_continuation is refused"
+  info = "a deploy YAML without deploy.enso_continuation is refused"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

@@ -22,8 +22,6 @@ source("analysis/utils/population.R")
 source("analysis/utils/simulator_core.R")
 source("analysis/utils/results_derive.R")
 source("analysis/tests/helpers.R")
-PASS <- 0L
-FAIL <- 0L
 
 errs <- function(expr, pattern = "no parseable ADM1") {
   r <- try(expr, silent = TRUE)
@@ -33,20 +31,20 @@ errs <- function(expr, pattern = "no parseable ADM1") {
 GHA <- c("GHA14_13_2", "GHA7_2", "GHA6_2", "GHA5_2")
 
 cat("# [1] the four Ghana gids of the survival panel\n")
-expect(
+expect_true(
   identical(gid_to_adm1(GHA), c("GHA_14", "GHA_7", "GHA_6", "GHA_5")),
-  "GHA14_13_2 / GHA7_2 / GHA6_2 / GHA5_2 -> GHA_14 / GHA_7 / GHA_6 / GHA_5"
+  info = "GHA14_13_2 / GHA7_2 / GHA6_2 / GHA5_2 -> GHA_14 / GHA_7 / GHA_6 / GHA_5"
 )
-expect(
+expect_true(
   identical(
     gid_to_adm1(c("GHA14.13_2", "GHA1_2", "GHA1_1_2")),
     c("GHA_14", "GHA_1", "GHA_1")
   ),
-  "dotted ADM2 and GADM GID_1 forms of Ghana parse the same way"
+  info = "dotted ADM2 and GADM GID_1 forms of Ghana parse the same way"
 )
 
 cat("# [2] canonical gids are unchanged\n")
-expect(
+expect_true(
   identical(
     gid_to_adm1(c(
       "AGO.1_1",
@@ -57,27 +55,33 @@ expect(
     )),
     c("AGO_1", "AGO_1", "AGO_10", "AGO_10", "COD_12")
   ),
-  "dotted and flat canonical gids -> same ADM1 as the old regex"
+  info = "dotted and flat canonical gids -> same ADM1 as the old regex"
 )
-expect(
+expect_true(
   identical(gid_to_adm1(c("KEN_1_1", NA)), c("KEN_1", NA)),
-  "NA gid passes through as NA"
+  info = "NA gid passes through as NA"
 )
 
 cat("# [3] an unparseable gid fails loudly\n")
-expect(
+expect_true(
   errs(gid_to_adm1(c("KEN_1_1", "garbage"))),
-  "gid_to_adm1: 'garbage' -> error"
+  info = "gid_to_adm1: 'garbage' -> error"
 )
-expect(errs(gid_to_adm1("gha5_2")), "gid_to_adm1: lower-case ISO3 -> error")
-expect(errs(gid_to_adm1("GHA_x_2")), "gid_to_adm1: non-numeric ADM1 -> error")
+expect_true(
+  errs(gid_to_adm1("gha5_2")),
+  info = "gid_to_adm1: lower-case ISO3 -> error"
+)
+expect_true(
+  errs(gid_to_adm1("GHA_x_2")),
+  info = "gid_to_adm1: non-numeric ADM1 -> error"
+)
 
-expect(
+expect_true(
   identical(
     gid_to_adm1(c("Z01.1_1", "GHA1_2"), strict = FALSE),
     c(NA, "GHA_1")
   ),
-  "strict = FALSE (GADM-layer map keys): NA instead of an error"
+  info = "strict = FALSE (GADM-layer map keys): NA instead of an error"
 )
 
 cat("# [4] build_location_frame() (inlined copy) agrees and fails loudly\n")
@@ -98,20 +102,20 @@ qs2::qs_save(
   gp_file
 )
 fr <- build_location_frame(sd, gid_pop_path = gp_file)
-expect(
+expect_true(
   identical(
     fr$adm1_unit[match(c(GHA, "KEN_1_1"), fr$gid)],
     c(gid_to_adm1(GHA), "KEN_1")
   ),
-  "adm1_unit equals gid_to_adm1()"
+  info = "adm1_unit equals gid_to_adm1()"
 )
-expect(
+expect_true(
   errs(build_location_frame(tibble::tibble(
     gid = "bogus",
     country = "KEN",
     AFRO_region = "E"
   ))),
-  "build_location_frame: unparseable gid -> error"
+  info = "build_location_frame: unparseable gid -> error"
 )
 
 cat("# [5] occ_post.R ADM2 RE-level parser (inlined copy) on a Ghana level\n")
@@ -121,13 +125,13 @@ lvl <- c(
 )
 gid <- str_extract(lvl, "[A-Z]{3}_?[0-9]+_[0-9]+_[0-9]+$")
 a1 <- str_extract(sub("^([A-Z]{3})([0-9])", "\\1_\\2", gid), "^[A-Z]{3}_[0-9]+")
-expect(
+expect_true(
   identical(gid, c("GHA14_13_2", "KEN_1_2_1")),
-  "ADM2 gid extracted from both levels"
+  info = "ADM2 gid extracted from both levels"
 )
-expect(
+expect_true(
   identical(a1, c("GHA_14", "KEN_1")),
-  "ADM1 of the ADM2 level matches gid_to_adm1()"
+  info = "ADM1 of the ADM2 level matches gid_to_adm1()"
 )
 
 cat("# [6] build_adm1_obs_pop(): Ghana is its own ADM1s, never an NA unit\n")
@@ -152,14 +156,14 @@ a <- build_adm1_obs_pop(
   2025L,
   recover_dropped = TRUE
 )
-expect(!anyNA(a$adm1_unit), "no NA adm1_unit")
-expect(
+expect_true(!anyNA(a$adm1_unit), info = "no NA adm1_unit")
+expect_true(
   setequal(a$adm1_unit, c("GHA_14", "GHA_7", "GHA_6", "GHA_5", "KEN_1")),
-  "one row per Ghana ADM1 + KEN_1"
+  info = "one row per Ghana ADM1 + KEN_1"
 )
 bad <- surv
 bad$gid[5] <- "XX9"
-expect(
+expect_true(
   errs(build_adm1_obs_pop(
     list(POP_REF_YEAR = 2025L),
     bad %>% distinct(gid, country, AFRO_region),
@@ -168,10 +172,7 @@ expect(
     "test",
     2025L
   )),
-  "build_adm1_obs_pop: unparseable gid -> error"
+  info = "build_adm1_obs_pop: unparseable gid -> error"
 )
 
-cat(sprintf("\n%d passed, %d failed\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

@@ -21,8 +21,6 @@ source("analysis/utils/base.R") # `%||%`
 source("analysis/utils/config.R")
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 resolve_yaml <- function(yaml_body) {
@@ -48,39 +46,39 @@ default_blocks <- setdiff(
 )
 registry_blocks <- names(.CONFIG_TOPLEVEL_BLOCKS)
 
-expect(
+expect_true(
   setequal(default_blocks, registry_blocks),
-  sprintf(
+  info = sprintf(
     "registry == list-valued top-level defaults minus model blocks (defaults: %s | registry: %s)",
     paste(sort(default_blocks), collapse = ","),
     paste(sort(registry_blocks), collapse = ",")
   )
 )
-expect(
+expect_true(
   length(setdiff(default_blocks, registry_blocks)) == 0L,
-  "no default block is missing from the registry (would never be filled)"
+  info = "no default block is missing from the registry (would never be filled)"
 )
-expect(
+expect_true(
   length(setdiff(registry_blocks, default_blocks)) == 0L,
-  "no registry block is missing from get_default_options() (would merge against NULL)"
+  info = "no registry block is missing from get_default_options() (would merge against NULL)"
 )
-expect(
+expect_true(
   length(intersect(registry_blocks, MODEL_BLOCKS)) == 0L,
-  "no model block is in the registry (they use .fill_model_block)"
+  info = "no model block is in the registry (they use .fill_model_block)"
 )
 
 # --- 2. Registry entries are well-formed -------------------------------------
 cat("\n[2] registry entries are well-formed\n")
 
-expect(
+expect_true(
   all(vapply(
     .CONFIG_TOPLEVEL_BLOCKS,
     function(s) identical(s$merge, "flat") || identical(s$merge, "recursive"),
     logical(1)
   )),
-  "every entry declares merge = flat | recursive"
+  info = "every entry declares merge = flat | recursive"
 )
-expect(
+expect_true(
   all(vapply(
     .CONFIG_TOPLEVEL_BLOCKS,
     function(s) {
@@ -88,7 +86,7 @@ expect(
     },
     logical(1)
   )),
-  "every entry declares a scalar logical fill_when_absent"
+  info = "every entry declares a scalar logical fill_when_absent"
 )
 
 # --- 3. Round-trip: population block is materialised, nested keys included ---
@@ -96,46 +94,46 @@ cat("\n[3] minimal config materialises the population block\n")
 
 opt <- resolve_yaml("occurrence:\n  backend: brms\n")
 
-expect(
+expect_true(
   !is.null(opt$population),
-  "opt$population present even though the YAML never mentions it"
+  info = "opt$population present even though the YAML never mentions it"
 )
-expect(
+expect_true(
   identical(
     opt$population$sliver_mass_frac,
     defaults$population$sliver_mass_frac
   ),
-  "population.sliver_mass_frac filled (flat key)"
+  info = "population.sliver_mass_frac filled (flat key)"
 )
-expect(
+expect_true(
   identical(
     opt$population$slurm$array_concurrency,
     defaults$population$slurm$array_concurrency
   ),
-  "population.slurm.array_concurrency filled (nested — .merge_recursive ran)"
+  info = "population.slurm.array_concurrency filled (nested — .merge_recursive ran)"
 )
-expect(
+expect_true(
   identical(
     opt$population$composite$cover_threshold,
     defaults$population$composite$cover_threshold
   ),
-  "population.composite.cover_threshold filled (nested)"
+  info = "population.composite.cover_threshold filled (nested)"
 )
 
 # --- 4. fill_when_absent = FALSE is honoured ---------------------------------
 cat("\n[4] fill_when_absent = FALSE leaves the block NULL\n")
 
-expect(
+expect_true(
   identical(.CONFIG_TOPLEVEL_BLOCKS$simulator$fill_when_absent, FALSE),
-  "simulator is registered with fill_when_absent = FALSE"
+  info = "simulator is registered with fill_when_absent = FALSE"
 )
-expect(
+expect_true(
   is.null(opt$simulator),
-  "opt$simulator stays NULL for a non-simulator config (downstream tests is.null)"
+  info = "opt$simulator stays NULL for a non-simulator config (downstream tests is.null)"
 )
-expect(
+expect_true(
   !is.null(opt$enso) && !is.null(opt$grouping),
-  "enso/grouping are still always materialised (fill_when_absent = TRUE)"
+  info = "enso/grouping are still always materialised (fill_when_absent = TRUE)"
 )
 
 opt_sim <- resolve_yaml(paste(
@@ -144,23 +142,23 @@ opt_sim <- resolve_yaml(paste(
   "  n_replicates: 3",
   sep = "\n"
 ))
-expect(
+expect_true(
   !is.null(opt_sim$simulator),
-  "opt$simulator present when the YAML declares it"
+  info = "opt$simulator present when the YAML declares it"
 )
-expect(
+expect_true(
   identical(opt_sim$simulator$n_replicates, 3L) ||
     identical(opt_sim$simulator$n_replicates, 3),
-  "YAML value survives the merge"
+  info = "YAML value survives the merge"
 )
-expect(
+expect_true(
   identical(opt_sim$simulator$seed, 999L) ||
     identical(opt_sim$simulator$seed, 999),
-  "simulator.seed still inherits the top-level seed after the loop"
+  info = "simulator.seed still inherits the top-level seed after the loop"
 )
-expect(
+expect_true(
   !is.null(opt_sim$simulator$horizon),
-  "simulator sibling sub-blocks still filled from defaults"
+  info = "simulator sibling sub-blocks still filled from defaults"
 )
 
 # --- 5. YAML wins over defaults; siblings still filled -----------------------
@@ -173,31 +171,28 @@ opt_pop <- resolve_yaml(paste(
   "    array_concurrency: 4",
   sep = "\n"
 ))
-expect(
+expect_true(
   identical(opt_pop$population$reconcile_tol, 0.25),
-  "explicit population.reconcile_tol overrides the default"
+  info = "explicit population.reconcile_tol overrides the default"
 )
-expect(
+expect_true(
   identical(opt_pop$population$slurm$array_concurrency, 4L) ||
     identical(opt_pop$population$slurm$array_concurrency, 4),
-  "explicit nested population.slurm.array_concurrency overrides the default"
+  info = "explicit nested population.slurm.array_concurrency overrides the default"
 )
-expect(
+expect_true(
   identical(
     opt_pop$population$slurm$partition,
     defaults$population$slurm$partition
   ),
-  "unspecified nested sibling population.slurm.partition still defaults"
+  info = "unspecified nested sibling population.slurm.partition still defaults"
 )
-expect(
+expect_true(
   identical(
     opt_pop$population$sliver_mass_min,
     defaults$population$sliver_mass_min
   ),
-  "unspecified flat sibling population.sliver_mass_min still defaults"
+  info = "unspecified flat sibling population.sliver_mass_min still defaults"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

@@ -22,8 +22,6 @@ source("analysis/utils/formula.R") # model-term assembly
 source("analysis/utils/priors.R") # brms prior builders
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 mk_opt <- function(re = list(), covariates = list(), covariates_enso = FALSE) {
@@ -57,9 +55,9 @@ cat("\n[1] intercept-only model\n")
 opt <- mk_opt(re = list(re_region_country_adm1_intercept = TRUE))
 p <- build_size_priors(opt)
 cls <- classes(p)
-expect(
+expect_true(
   identical(cls, c("Intercept", "sd")),
-  "intercept-only: only Intercept + sd classes (no 'b')"
+  info = "intercept-only: only Intercept + sd classes (no 'b')"
 )
 
 # --- 2. Slope RE (prefix flag) alone: 'b' class IS present ---------------
@@ -72,10 +70,13 @@ opt <- mk_opt(
 )
 p <- build_size_priors(opt)
 cls <- classes(p)
-expect("b" %in% cls, "re_adm1_mean_precip_slope -> 'b' class present")
-expect(
+expect_true(
+  "b" %in% cls,
+  info = "re_adm1_mean_precip_slope -> 'b' class present"
+)
+expect_true(
   all(c("Intercept", "sd") %in% cls),
-  "Intercept + sd still present alongside 'b'"
+  info = "Intercept + sd still present alongside 'b'"
 )
 
 # --- 3. Slope from the granular slopes: map: 'b' class IS present --------
@@ -88,9 +89,9 @@ opt <- mk_opt(
   )
 )
 p <- build_size_priors(opt)
-expect(
+expect_true(
   "b" %in% classes(p),
-  "granular slopes.<cov>.adm1=TRUE -> 'b' class present"
+  info = "granular slopes.<cov>.adm1=TRUE -> 'b' class present"
 )
 
 # --- 4. size.covariates alone (no slope RE): 'b' class IS present ---------
@@ -100,7 +101,10 @@ opt <- mk_opt(
   covariates = list(mean_precip = TRUE)
 )
 p <- build_size_priors(opt)
-expect("b" %in% classes(p), "size.covariates=TRUE alone -> 'b' class present")
+expect_true(
+  "b" %in% classes(p),
+  info = "size.covariates=TRUE alone -> 'b' class present"
+)
 
 # --- 5. All-FALSE in size.covariates: NO 'b' class -----------------------
 cat("\n[5] size.covariates with no TRUE entry\n")
@@ -109,7 +113,10 @@ opt <- mk_opt(
   covariates = list(mean_precip = FALSE, dev_precip = FALSE)
 )
 p <- build_size_priors(opt)
-expect(!"b" %in% classes(p), "all-FALSE size.covariates -> no 'b' class")
+expect_true(
+  !"b" %in% classes(p),
+  info = "all-FALSE size.covariates -> no 'b' class"
+)
 
 # --- 6. ENSO fixed effect via covariates$enso emits 'b' class ------------
 cat("\n[6] ENSO fixed effect flag\n")
@@ -121,9 +128,9 @@ opt <- mk_opt(
   covariates_enso = TRUE
 )
 p <- build_size_priors(opt)
-expect(
+expect_true(
   "b" %in% classes(p),
-  "re_region_country_enso_lag11_slope with covariates$enso=TRUE -> 'b' class present"
+  info = "re_region_country_enso_lag11_slope with covariates$enso=TRUE -> 'b' class present"
 )
 
 # --- 7. Custom prior strings round-trip ----------------------------------
@@ -140,17 +147,17 @@ opt$size$brms$prior_sd <- "exponential(1)"
 p <- build_size_priors(opt)
 # brms stores the prior string under $prior; check ours are present.
 priors_str <- as.character(p$prior)
-expect(
+expect_true(
   any(grepl("normal(0, 0.25)", priors_str, fixed = TRUE)),
-  "custom prior_b string round-trips"
+  info = "custom prior_b string round-trips"
 )
-expect(
+expect_true(
   any(grepl("normal(-5, 2)", priors_str, fixed = TRUE)),
-  "custom prior_intercept string round-trips"
+  info = "custom prior_intercept string round-trips"
 )
-expect(
+expect_true(
   any(grepl("exponential(1)", priors_str, fixed = TRUE)),
-  "custom prior_sd string round-trips"
+  info = "custom prior_sd string round-trips"
 )
 
 # --- 8. phi_re = "region_country_adm1" adds shape-class priors ----------------
@@ -160,14 +167,14 @@ opt$size$phi_re <- "region_country_adm1"
 p <- build_size_priors(opt)
 phi_rows <- p[as.character(p$dpar) == "shape", ]
 phi_cls <- sort(unique(as.character(phi_rows$class)))
-expect(
+expect_true(
   identical(phi_cls, c("Intercept", "sd")),
-  "phi_re=region_country_adm1: Intercept(dpar=shape) + sd(dpar=shape) present"
+  info = "phi_re=region_country_adm1: Intercept(dpar=shape) + sd(dpar=shape) present"
 )
 main_rows <- p[as.character(p$dpar) == "", ]
-expect(
+expect_true(
   !"shape" %in% as.character(main_rows$class),
-  "main priors unaffected — no spurious shape contamination"
+  info = "main priors unaffected — no spurious shape contamination"
 )
 
 # --- 9. phi_re = "constant" (default) emits no shape-class priors -----------
@@ -176,10 +183,9 @@ opt <- mk_opt(re = list(re_region_country_adm1_intercept = TRUE))
 opt$size$phi_re <- "constant"
 p <- build_size_priors(opt)
 phi_rows <- p[as.character(p$dpar) == "shape", ]
-expect(nrow(phi_rows) == 0L, "phi_re=constant: no shape-dpar priors emitted")
+expect_true(
+  nrow(phi_rows) == 0L,
+  info = "phi_re=constant: no shape-dpar priors emitted"
+)
 
-cat(sprintf("\n=== %d passed, %d failed ===\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(save = "no", status = 1)
-}
-message("PASS  test_size_priors")
+test_done()

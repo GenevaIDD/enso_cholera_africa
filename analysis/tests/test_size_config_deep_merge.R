@@ -20,8 +20,6 @@ source("analysis/utils/base.R") # `%||%`
 source("analysis/utils/config.R")
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 defaults <- get_default_options()
@@ -59,27 +57,30 @@ cat("\n[1] empty YAML config -> all defaults populated\n")
 opt <- resolve_yaml("size:\n  backend: brms\n") # minimum legal size config
 # .fill_model_block fills only the active backend sub-block, not all backends.
 # Check individual keys rather than an exact whole-block comparison.
-expect(
+expect_true(
   identical(opt$size$backend, defaults$size$backend),
-  "opt$size$backend matches default"
+  info = "opt$size$backend matches default"
 )
-expect(
+expect_true(
   identical(opt$size$family, defaults$size$family),
-  "opt$size$family matches default"
+  info = "opt$size$family matches default"
 )
-expect(
+expect_true(
   identical(opt$size$link, defaults$size$link),
-  "opt$size$link matches default"
+  info = "opt$size$link matches default"
 )
-expect(
+expect_true(
   identical(opt$size$random_effects, defaults$size$random_effects),
-  "opt$size$random_effects matches default (deep merge)"
+  info = "opt$size$random_effects matches default (deep merge)"
 )
-expect(
+expect_true(
   !is.null(opt$size$brms$sampling),
-  "active backend (brms) sub-block is filled from defaults"
+  info = "active backend (brms) sub-block is filled from defaults"
 )
-expect(identical(opt$enso, defaults$enso), "opt$enso matches defaults$enso")
+expect_true(
+  identical(opt$enso, defaults$enso),
+  info = "opt$enso matches defaults$enso"
+)
 
 # --- 2. Partial size block: only the touched key changes ------------------
 cat("\n[2] partial size: override only family -> siblings preserved\n")
@@ -90,22 +91,25 @@ opt <- resolve_yaml(paste(
   "  family: poisson",
   sep = "\n"
 ))
-expect(identical(opt$size$family, "poisson"), "user-set family wins")
-expect(
+expect_true(
+  identical(opt$size$family, "poisson"),
+  info = "user-set family wins"
+)
+expect_true(
   identical(opt$size$link, defaults$size$link),
-  "size$link default is preserved (not wiped)"
+  info = "size$link default is preserved (not wiped)"
 )
-expect(
+expect_true(
   identical(opt$size$admin_level, defaults$size$admin_level),
-  "size$admin_level default is preserved"
+  info = "size$admin_level default is preserved"
 )
-expect(
+expect_true(
   identical(opt$size$offset_pop, defaults$size$offset_pop),
-  "size$offset_pop default is preserved"
+  info = "size$offset_pop default is preserved"
 )
-expect(
+expect_true(
   identical(opt$size$random_effects, defaults$size$random_effects),
-  "size$random_effects map is preserved (recursive merge respects siblings)"
+  info = "size$random_effects map is preserved (recursive merge respects siblings)"
 )
 
 # --- 3. Partial random_effects map: 2-deep merge fills sibling defaults ---
@@ -121,14 +125,14 @@ opt <- resolve_yaml(paste(
   "    re_adm1_mean_precip_slope: true",
   sep = "\n"
 ))
-expect(
+expect_true(
   isTRUE(opt$size$random_effects$re_adm1_mean_precip_slope),
-  "user-set re_adm1_mean_precip_slope is TRUE"
+  info = "user-set re_adm1_mean_precip_slope is TRUE"
 )
 # 2-deep merge: sibling defaults ARE auto-filled when partial random_effects given.
-expect(
+expect_true(
   isTRUE(opt$size$random_effects$re_region_country_adm1_intercept),
-  "2-deep merge: sibling re_region_country_adm1_intercept default preserved"
+  info = "2-deep merge: sibling re_region_country_adm1_intercept default preserved"
 )
 
 # --- 4. Partial size$covariates: only listed keys change ------------------
@@ -141,9 +145,9 @@ opt <- resolve_yaml(paste(
   "    mean_precip: true",
   sep = "\n"
 ))
-expect(
+expect_true(
   isTRUE(opt$size$covariates$mean_precip),
-  "user-set size$covariates$mean_precip is TRUE"
+  info = "user-set size$covariates$mean_precip is TRUE"
 )
 
 # --- 5. Top-level covariates partial: untouched flags inherit defaults ---
@@ -157,17 +161,20 @@ opt <- resolve_yaml(paste(
   "  mean_precip_lag1: true",
   sep = "\n"
 ))
-expect(
+expect_true(
   identical(opt$covariates$mean_precip_lag1, TRUE),
-  "user-set covariates$mean_precip_lag1 is TRUE"
+  info = "user-set covariates$mean_precip_lag1 is TRUE"
 )
 # Any other default-covariate flag should survive.
 other_cov <- setdiff(names(defaults$covariates), "mean_precip_lag1")
 if (length(other_cov) > 0) {
   k <- other_cov[1]
-  expect(
+  expect_true(
     identical(opt$covariates[[k]], defaults$covariates[[k]]),
-    sprintf("covariates$%s default preserved alongside the partial override", k)
+    info = sprintf(
+      "covariates$%s default preserved alongside the partial override",
+      k
+    )
   )
 }
 
@@ -180,16 +187,19 @@ opt <- resolve_yaml(paste(
   "  enso: true",
   sep = "\n"
 ))
-expect(isTRUE(opt$covariates$enso), "user-set covariates$enso is TRUE")
+expect_true(
+  isTRUE(opt$covariates$enso),
+  info = "user-set covariates$enso is TRUE"
+)
 if (!is.null(defaults$enso$lag_months)) {
-  expect(
+  expect_true(
     identical(opt$enso$lag_months, defaults$enso$lag_months),
-    "enso$lag_months default preserved (enso block is data-prep params only)"
+    info = "enso$lag_months default preserved (enso block is data-prep params only)"
   )
 }
-expect(
+expect_true(
   is.null(defaults$enso$use),
-  "defaults$enso no longer carries a 'use' key"
+  info = "defaults$enso no longer carries a 'use' key"
 )
 
 # --- 7. CLI -> YAML -> defaults priority chain ----------------------------
@@ -217,14 +227,14 @@ unlink(tmp)
 # Current behaviour: YAML wins because the merge heuristic only promotes
 # CLI keys that are absent from the YAML (cf. utils/config.R, the "Simple
 # heuristic" comment block). Pinning this ensures the limitation is visible.
-expect(
+expect_true(
   identical(opt$country, "ETH"),
-  "CURRENT: YAML country wins over CLI --country (1-deep heuristic)"
+  info = "CURRENT: YAML country wins over CLI --country (1-deep heuristic)"
 )
 # YAML clearly wins over default for backend (top-level key from YAML survives).
-expect(
+expect_true(
   identical(opt$backend, "brms"),
-  "YAML backend overrides default (non-default value)"
+  info = "YAML backend overrides default (non-default value)"
 )
 
 # Sanity: CLI-only key absent from YAML DOES get promoted.
@@ -238,9 +248,9 @@ opt <- make_options_from_config(
   model = "size"
 )
 unlink(tmp2)
-expect(
+expect_true(
   identical(opt$country, "BEN"),
-  "CLI --country promoted when YAML doesn't set country"
+  info = "CLI --country promoted when YAML doesn't set country"
 )
 
 # --- 8. Granular slopes: map merges and survives ---------------------------
@@ -257,10 +267,13 @@ opt <- resolve_yaml(paste(
   sep = "\n"
 ))
 sl <- opt$size$random_effects$slopes
-expect(is.list(sl) && !is.null(sl$mean_precip_lag1), "slopes map preserved")
-expect(
+expect_true(
+  is.list(sl) && !is.null(sl$mean_precip_lag1),
+  info = "slopes map preserved"
+)
+expect_true(
   isTRUE(sl$mean_precip_lag1$adm1),
-  "slopes$mean_precip_lag1$adm1 == TRUE survives the merge"
+  info = "slopes$mean_precip_lag1$adm1 == TRUE survives the merge"
 )
 
 # --- 9. phi_re key survives deep merge ------------------------------------
@@ -271,9 +284,9 @@ opt <- resolve_yaml(paste(
   "  phi_re: region_country_adm1",
   sep = "\n"
 ))
-expect(
+expect_true(
   identical(opt$size$phi_re, "region_country_adm1"),
-  "size$phi_re user value preserved through deep merge"
+  info = "size$phi_re user value preserved through deep merge"
 )
 
 # --- 10. .fill_model_block() sibling-inheritance precedence for brms_cb ----
@@ -292,9 +305,9 @@ opt10a <- resolve_yaml(paste(
   "    re_uncorrelated: true",
   sep = "\n"
 ))
-expect(
+expect_true(
   isTRUE(opt10a$size$brms_cb$re_uncorrelated),
-  "value set only on the plain brms sibling reaches size$brms_cb$re_uncorrelated"
+  info = "value set only on the plain brms sibling reaches size$brms_cb$re_uncorrelated"
 )
 
 opt10b <- resolve_yaml(paste(
@@ -306,13 +319,9 @@ opt10b <- resolve_yaml(paste(
   "    re_uncorrelated: false",
   sep = "\n"
 ))
-expect(
+expect_true(
   identical(opt10b$size$brms_cb$re_uncorrelated, FALSE),
-  "explicit brms_cb$re_uncorrelated wins over a conflicting plain-sibling value"
+  info = "explicit brms_cb$re_uncorrelated wins over a conflicting plain-sibling value"
 )
 
-cat(sprintf("\n=== %d passed, %d failed ===\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(save = "no", status = 1)
-}
-message("PASS  test_size_config_deep_merge")
+test_done()

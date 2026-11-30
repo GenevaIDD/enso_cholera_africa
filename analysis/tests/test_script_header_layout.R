@@ -14,8 +14,6 @@
 #   gate class (HARD: / SOFT:); numbered scripts use numbered sections
 #   starting with "1. Preamble". scratchpads/: the first line only.
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 show_all <- "--all" %in% commandArgs(TRUE)
 
@@ -201,9 +199,9 @@ grp <- function(p) {
 for (g in c("numbered", "utils", "tests", "scratchpads")) {
   inr <- files[grp(files) == g]
   o <- intersect(names(off), inr)
-  expect(
+  expect_true(
     length(o) == 0L,
-    sprintf(
+    info = sprintf(
       "%s: %d / %d files follow the template",
       g,
       length(inr) - length(o),
@@ -215,9 +213,12 @@ rest <- setdiff(
   names(off),
   files[grp(files) %in% c("numbered", "utils", "tests", "scratchpads")]
 )
-expect(
+expect_true(
   length(rest) == 0L,
-  sprintf("other R files follow the template (%d offenders)", length(rest))
+  info = sprintf(
+    "other R files follow the template (%d offenders)",
+    length(rest)
+  )
 )
 
 if (length(off)) {
@@ -232,5 +233,4 @@ if (length(off)) {
     cat(sprintf("  %s: %s\n", p, paste(off[[p]], collapse = "; ")))
   }
 }
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-quit(status = as.integer(FAIL > 0L))
+test_done()

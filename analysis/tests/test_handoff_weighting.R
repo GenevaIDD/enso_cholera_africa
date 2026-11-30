@@ -10,8 +10,6 @@
 #   idx attribute 07b writes to handoff_map.csv, the ESS helper and the
 #   "uniform" default in both default sources.
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/base.R")
 source("analysis/utils/config.R")
@@ -28,15 +26,18 @@ cat("\n[1] uniform\n")
 set.seed(1)
 before <- .Random.seed
 u <- select_handoff_warmup(wl, ll, n = 21L)
-expect(identical(.Random.seed, before), "uniform consumes no RNG")
-expect(
+expect_true(identical(.Random.seed, before), info = "uniform consumes no RNG")
+expect_true(
   identical(ids(u), rep(seq_len(m), 3L)),
-  "balanced: replicate r -> ((r - 1) mod m) + 1"
+  info = "balanced: replicate r -> ((r - 1) mod m) + 1"
 )
-expect(all(table(ids(u)) == 3L), "each smoothing replicate used n / m times")
-expect(
+expect_true(
+  all(table(ids(u)) == 3L),
+  info = "each smoothing replicate used n / m times"
+)
+expect_true(
   identical(ids(select_handoff_warmup(wl, ll, n = 5L)), 1:5),
-  "n < m: the first n replicates"
+  info = "n < m: the first n replicates"
 )
 
 # [2] chunk safety: chunks (offset, n) concatenate to the unchunked selection.
@@ -45,7 +46,10 @@ full <- ids(select_handoff_warmup(wl, ll, n = 30L))
 chunks <- unlist(lapply(c(0L, 10L, 20L), function(o) {
   ids(select_handoff_warmup(wl, ll, n = 10L, offset = o))
 }))
-expect(identical(chunks, full), "three chunks of 10 == one run of 30")
+expect_true(
+  identical(chunks, full),
+  info = "three chunks of 10 == one run of 30"
+)
 
 # [3] loglik: identical to resample_by_loglik() under the same seed.
 cat("\n[3] loglik\n")
@@ -55,58 +59,64 @@ set.seed(7)
 b <- resample_by_loglik(wl, ll, n = 50L)
 a0 <- a
 attr(a0, "idx") <- NULL
-expect(identical(a0, b), "loglik == resample_by_loglik() under the same seed")
-expect(
-  all(ids(a) %in% c(2L, 5L, 7L, 4L, 1L)),
-  "loglik never picks the -5000 / -300 replicates"
+expect_true(
+  identical(a0, b),
+  info = "loglik == resample_by_loglik() under the same seed"
 )
-expect(
+expect_true(
+  all(ids(a) %in% c(2L, 5L, 7L, 4L, 1L)),
+  info = "loglik never picks the -5000 / -300 replicates"
+)
+expect_true(
   !is.null(tryCatch(
     select_handoff_warmup(wl, ll, 3L, weighting = "nope"),
     error = function(e) conditionMessage(e)
   )),
-  "unknown weighting refused"
+  info = "unknown weighting refused"
 )
 
 # [3b] attr(, "idx"): the position each forecast replicate took (07b's
 #      handoff_map.csv), under both weightings and with an offset.
 cat("\n[3b] idx attribute\n")
-expect(
+expect_true(
   identical(attr(a, "idx"), ids(a)),
-  "loglik: idx names the replicate each forecast replicate took"
+  info = "loglik: idx names the replicate each forecast replicate took"
 )
 uo <- select_handoff_warmup(wl, ll, n = 10L, offset = 12L)
-expect(
+expect_true(
   identical(attr(uo, "idx"), ((12L + seq_len(10L) - 1L) %% m) + 1L) &&
     identical(attr(uo, "idx"), ids(uo)),
-  "uniform + offset: idx = ((offset + r - 1) mod m) + 1, matching the panels"
+  info = "uniform + offset: idx = ((offset + r - 1) mod m) + 1, matching the panels"
 )
 
 # [4] handoff_loglik_ess(): 1 for a dominant replicate, m for equal logLiks.
 cat("\n[4] ESS\n")
-expect(
+expect_true(
   abs(handoff_loglik_ess(c(0, -200, -500)) - 1) < 1e-9,
-  "dominant replicate: ESS 1"
+  info = "dominant replicate: ESS 1"
 )
-expect(abs(handoff_loglik_ess(rep(-3, 4)) - 4) < 1e-9, "equal logLiks: ESS m")
+expect_true(
+  abs(handoff_loglik_ess(rep(-3, 4)) - 4) < 1e-9,
+  info = "equal logLiks: ESS m"
+)
 
 # [5] defaults: config_defaults.yml and get_default_options() say "uniform".
 cat("\n[5] defaults\n")
-expect(
+expect_true(
   identical(
     get_default_options()$simulator$forecast$handoff_weighting,
     "uniform"
   ),
-  "get_default_options(): uniform"
+  info = "get_default_options(): uniform"
 )
-expect(
+expect_true(
   identical(
     yaml::read_yaml(
       "analysis/config_defaults.yml"
     )$simulator$forecast$handoff_weighting,
     "uniform"
   ),
-  "config_defaults.yml: uniform"
+  info = "config_defaults.yml: uniform"
 )
 
 # [6] shuffled: a seeded permutation of 1..m per block of m global ids --
@@ -134,51 +144,57 @@ sh <- function(n, offset = 0L, seed = 20261002L) {
 set.seed(3)
 before <- .Random.seed
 full <- sh(250L)
-expect(
+expect_true(
   identical(.Random.seed, before),
-  "shuffled leaves the global RNG stream untouched"
+  info = "shuffled leaves the global RNG stream untouched"
 )
 rm(.Random.seed, envir = .GlobalEnv)
 invisible(sh(5L))
-expect(
+expect_true(
   !exists(".Random.seed", envir = .GlobalEnv),
-  "shuffled creates no .Random.seed when none existed"
+  info = "shuffled creates no .Random.seed when none existed"
 )
-expect(
+expect_true(
   all(vapply(
     0:1,
     function(j) setequal(full[j * M + seq_len(M)], seq_len(M)),
     logical(1)
   )),
-  "balance: each full block of m ids uses every smoothing replicate exactly once"
+  info = "balance: each full block of m ids uses every smoothing replicate exactly once"
 )
-expect(!anyDuplicated(full[201:250]), "partial block: no state used twice")
-expect(
+expect_true(
+  !anyDuplicated(full[201:250]),
+  info = "partial block: no state used twice"
+)
+expect_true(
   all(tabulate(full, M) %in% 2:3),
-  "balance over 2.5 blocks: counts differ by at most one"
+  info = "balance over 2.5 blocks: counts differ by at most one"
 )
-expect(
+expect_true(
   !identical(full[1:100], full[101:200]),
-  "blocks draw different permutations"
+  info = "blocks draw different permutations"
 )
-expect(!identical(full[1:100], seq_len(M)), "a block is not the uniform order")
+expect_true(
+  !identical(full[1:100], seq_len(M)),
+  info = "a block is not the uniform order"
+)
 sizes <- c(37L, 143L, 21L, 49L)
 offs <- c(0L, cumsum(sizes)[-length(sizes)])
 chunks <- unlist(Map(sh, sizes, offs))
-expect(
+expect_true(
   identical(chunks, full),
-  "chunk invariance: uneven slices across block edges concatenate to the full run"
+  info = "chunk invariance: uneven slices across block edges concatenate to the full run"
 )
-expect(
+expect_true(
   identical(sh(1L, offset = 149L), full[150L]),
-  "a single replicate mid-block matches the full run"
+  info = "a single replicate mid-block matches the full run"
 )
-expect(identical(sh(250L), full), "deterministic given the seed")
-expect(
+expect_true(identical(sh(250L), full), info = "deterministic given the seed")
+expect_true(
   !identical(sh(250L, seed = 20261003L), full),
-  "another seed, another pairing"
+  info = "another seed, another pairing"
 )
-expect(
+expect_true(
   identical(
     ids(select_handoff_warmup(
       wm,
@@ -189,9 +205,9 @@ expect(
     )),
     full
   ),
-  "the panels follow idx"
+  info = "the panels follow idx"
 )
-expect(
+expect_true(
   inherits(
     try(
       select_handoff_warmup(wm, ll_m, n = 3L, weighting = "shuffled"),
@@ -199,7 +215,7 @@ expect(
     ),
     "try-error"
   ),
-  "shuffled without a seed is refused"
+  info = "shuffled without a seed is refused"
 )
 S <- 200L
 R <- S * 50L
@@ -210,13 +226,13 @@ k_un <- tapply(
   draw,
   function(x) length(unique(x))
 )
-expect(
+expect_true(
   all(k_un == 1L),
-  "uniform, S = 200 vs m = 100: each draw meets one state (the confounding)"
+  info = "uniform, S = 200 vs m = 100: each draw meets one state (the confounding)"
 )
-expect(
+expect_true(
   min(k_sh) >= 25L && abs(mean(k_sh) - M * (1 - (1 - 1 / M)^50)) < 3,
-  sprintf(
+  info = sprintf(
     "shuffled, S = 200 vs m = 100: each draw meets %d-%d distinct states (mean %.1f, ~39.5 expected)",
     min(k_sh),
     max(k_sh),
@@ -224,9 +240,9 @@ expect(
   )
 )
 d_per_state <- tapply(draw, sh(R), function(x) length(unique(x)))
-expect(
+expect_true(
   all(tabulate(sh(R), M) == 100L) && min(d_per_state) >= 50L,
-  "shuffled: every state used 100 times, by many draws (no state tied to a few draws)"
+  info = "shuffled: every state used 100 times, by many draws (no state tied to a few draws)"
 )
 recs <- lapply(seq_len(M), function(i) list(rep_id = 1000L + i))
 hm <- handoff_map_table(
@@ -244,11 +260,11 @@ hm <- handoff_map_table(
   "2026-09-01",
   "shuffled"
 )
-expect(
+expect_true(
   identical(hm$replicate_id, 91:120) &&
     identical(hm$smoothing_rep_id, 1000L + full[91:120]) &&
     all(hm$handoff_weighting == "shuffled"),
-  "handoff_map_table: smoothing_rep_id = the shuffled state's rep_id, by global replicate id"
+  info = "handoff_map_table: smoothing_rep_id = the shuffled state's rep_id, by global replicate id"
 )
 
 # [7] uniform unchanged: idx byte-identical to the pre-shuffled formula.
@@ -267,12 +283,9 @@ same <- vapply(
   },
   logical(1)
 )
-expect(
+expect_true(
   all(same),
-  "uniform: panels and idx byte-identical to ((offset + r - 1) mod m) + 1"
+  info = "uniform: panels and idx byte-identical to ((offset + r - 1) mod m) + 1"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

@@ -13,8 +13,6 @@
 suppressPackageStartupMessages({
   library(dplyr)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/base.R")
 source("analysis/utils/config.R")
@@ -57,7 +55,7 @@ old_fn <- function(S, tu, tus, m) {
   set.seed(S$SEED_ROOT + match(tu, sort(tus)))
   sample.int(m, S$N_REPS, replace = TRUE)
 }
-expect(
+expect_true(
   all(vapply(
     tus,
     function(tu) {
@@ -68,33 +66,36 @@ expect(
     },
     logical(1)
   )),
-  "per_tu_random (and an S without DRAW_DESIGN): the old seeded per-unit sample"
+  info = "per_tu_random (and an S without DRAW_DESIGN): the old seeded per-unit sample"
 )
 S_sc <- c(S_old, list(DRAW_DESIGN = "shared_cycle"))
 set.seed(3)
 before <- .Random.seed
 sc <- lapply(tus, function(tu) smoothing_draw_idx_for_tu(S_sc, tu, tus, 9L))
-expect(identical(.Random.seed, before), "shared_cycle consumes no RNG")
-expect(
+expect_true(
+  identical(.Random.seed, before),
+  info = "shared_cycle consumes no RNG"
+)
+expect_true(
   all(vapply(sc, identical, logical(1), 1:9)),
-  "shared_cycle: replicate j runs draw j in every unit"
+  info = "shared_cycle: replicate j runs draw j in every unit"
 )
-expect(
+expect_true(
   !is.null(err(smoothing_draw_idx_for_tu(S_sc, "TU_A", tus, 200L))),
-  "shared_cycle refuses n_replicates != max_draws"
+  info = "shared_cycle refuses n_replicates != max_draws"
 )
-expect(
+expect_true(
   !is.null(err(smoothing_draw_design_of(list(draw_design = "cycle")))),
-  "an unknown draw_design is refused"
+  info = "an unknown draw_design is refused"
 )
-expect(
+expect_true(
   identical(smoothing_draw_design_of(NULL), "per_tu_random"),
-  "unset draw_design = per_tu_random"
+  info = "unset draw_design = per_tu_random"
 )
 
 ww <- list(start = "2009-01-01", end = "2011-01-01")
 p0 <- .make_filter_cache_path("TUA", "c", "occ", 100L, 4L, ww, 0.15, "inactive")
-expect(
+expect_true(
   identical(
     .make_filter_cache_path(
       "TUA",
@@ -123,7 +124,7 @@ expect(
         draw_design = "shared_cycle"
       )
     ),
-  "07b filter cache name: unchanged under per_tu_random, `_draws-shared_cycle` token otherwise"
+  info = "07b filter cache name: unchanged under per_tu_random, `_draws-shared_cycle` token otherwise"
 )
 
 # --- [2] meta.yml identity ----------------------------------------------------
@@ -145,9 +146,9 @@ m_def <- smoothing_cache_identity(
   tus = tus,
   optional = smoothing_cache_optional_fields(S_meta)
 )
-expect(
+expect_true(
   is.null(m_def$draw_design) && is.null(m_def$max_draws),
-  "a default smoothing writes neither field"
+  info = "a default smoothing writes neither field"
 )
 S_meta2 <- modifyList(
   S_meta,
@@ -158,9 +159,9 @@ m_sc <- smoothing_cache_identity(
   tus = tus,
   optional = smoothing_cache_optional_fields(S_meta2)
 )
-expect(
+expect_true(
   identical(m_sc$draw_design, "shared_cycle") && identical(m_sc$max_draws, 9L),
-  "shared_cycle writes draw_design and max_draws"
+  info = "shared_cycle writes draw_design and max_draws"
 )
 wd <- function(meta) {
   d <- tempfile("smc_")
@@ -174,22 +175,22 @@ exp_base <- smoothing_cache_meta("transmission_unit")
 exp_joint <- function(S) {
   c(exp_base, list(draw_design = "shared_cycle", max_draws = S))
 }
-expect(
+expect_true(
   !is.null(err(check_smoothing_cache_meta(d_def, exp_joint(200L)))),
-  "joint refuses a per_tu_random cache"
+  info = "joint refuses a per_tu_random cache"
 )
-expect(
+expect_true(
   !is.null(err(check_smoothing_cache_meta(d_sc, exp_joint(100L)))),
-  "joint refuses a cache thinned to another max_draws"
+  info = "joint refuses a cache thinned to another max_draws"
 )
-expect(
+expect_true(
   is.null(err(check_smoothing_cache_meta(d_sc, exp_joint(9L)))),
-  "joint accepts the matching shared_cycle cache"
+  info = "joint accepts the matching shared_cycle cache"
 )
-expect(
+expect_true(
   is.null(err(check_smoothing_cache_meta(d_sc, exp_base))) &&
     is.null(err(check_smoothing_cache_meta(d_def, exp_base))),
-  "a forecast that does not ask accepts either cache"
+  info = "a forecast that does not ask accepts either cache"
 )
 
 # --- [3] joint forward draws --------------------------------------------------
@@ -268,9 +269,9 @@ ok_pair <- vapply(
   },
   logical(1)
 )
-expect(
+expect_true(
   all(ok_pair),
-  "every unit, arm and chunk: replicate r starts from smoothing replicate ((r - 1) mod S_s) + 1 and runs its draw"
+  info = "every unit, arm and chunk: replicate r starts from smoothing replicate ((r - 1) mod S_s) + 1 and runs its draw"
 )
 ok_rec <- vapply(
   names(res),
@@ -288,28 +289,28 @@ ok_rec <- vapply(
   },
   logical(1)
 )
-expect(
+expect_true(
   all(ok_rec),
-  "the forward draw is the smoothing record's draw_d of the handoff replicate"
+  info = "the forward draw is the smoothing record's draw_d of the handoff replicate"
 )
-expect(
+expect_true(
   length(unique(lapply(res, `[[`, "occ"))) == 1L,
-  "the same replicate runs the same draw in every unit and arm"
+  info = "the same replicate runs the same draw in every unit and arm"
 )
-expect(
+expect_true(
   identical(res[[1]]$occ, j_of),
-  "shared_cycle: the joint draw of replicate r is ((r - 1) mod S_s) + 1"
+  info = "shared_cycle: the joint draw of replicate r is ((r - 1) mod S_s) + 1"
 )
-expect(
+expect_true(
   identical(res[[1]]$dur, ((res[[1]]$occ - 1L) %% 7L) + 1L),
-  "dur / mon stay paired to the occurrence draw"
+  info = "dur / mon stay paired to the occurrence draw"
 )
 recs_c <- recs_of("TU_C")[-4]
-expect(
+expect_true(
   !is.null(err(forward(recs_c, 12L, 0L, 1L))),
-  "a missing smoothing replicate is refused under joint"
+  info = "a missing smoothing replicate is refused under joint"
 )
-expect(
+expect_true(
   !is.null(err(.forecast_param_indices(
     list(1, 2),
     1:2,
@@ -317,16 +318,16 @@ expect(
     param_draw_mode = "joint",
     handoff_draw_d = c(3L, 7L)
   ))),
-  "a draw outside the bundle is refused"
+  info = "a draw outside the bundle is refused"
 )
-expect(
+expect_true(
   !is.null(err(.forecast_param_indices(
     list(1, 2),
     1:2,
     S_occ = 5L,
     param_draw_mode = "joint"
   ))),
-  "joint without the handoff draws is refused"
+  info = "joint without the handoff draws is refused"
 )
 hm_def <- handoff_map_table(
   "TUX",
@@ -336,7 +337,7 @@ hm_def <- handoff_map_table(
   "2026-09-01",
   "uniform"
 )
-expect(
+expect_true(
   identical(
     names(hm_def),
     c(
@@ -347,7 +348,7 @@ expect(
       "handoff_weighting"
     )
   ),
-  "handoff_map.csv without draws keeps its columns (non-joint runs)"
+  info = "handoff_map.csv without draws keeps its columns (non-joint runs)"
 )
 
 # --- [4] 09 design check ------------------------------------------------------
@@ -374,40 +375,40 @@ w <- warns(
     n_smoothing = 100L
   )
 )
-expect(
+expect_true(
   identical(attr(chk, "max_draws"), 100L) && nrow(chk) == 10000L,
-  "joint arms pass with S = S_s = 100"
+  info = "joint arms pass with S = S_s = 100"
 )
-expect(
+expect_true(
   is.null(w),
-  "joint: no shared-factor warning (draw and state paired by design)"
+  info = "joint: no shared-factor warning (draw and state paired by design)"
 )
-expect(
+expect_true(
   !is.null(err(af_posterior_check_design(
     "u1",
     list(factual = cfg(), neutral = cfg("cycle")),
     list(factual = d_j, neutral = d_j)
   ))),
-  "mixed cycle / joint arms are refused"
+  info = "mixed cycle / joint arms are refused"
 )
-expect(
+expect_true(
   !is.null(err(af_posterior_check_design(
     "u1",
     list(factual = cfg(S = 200L)),
     list(factual = d_j),
     n_smoothing = 100L
   ))),
-  "joint with max_draws != S_s is refused"
+  info = "joint with max_draws != S_s is refused"
 )
-expect(
+expect_true(
   identical(.sim_param_draw_mode(cfg()$simulator), "joint"),
-  ".sim_param_draw_mode() returns joint"
+  info = ".sim_param_draw_mode() returns joint"
 )
 cfg_n <- cfg()
 cfg_n$simulator$n_replicates <- 10000L
-expect(
+expect_true(
   identical(run_design_row("forecast", cfg_n)$reps_per_draw, 100),
-  "run_design_row(): reps_per_draw = n / S under joint"
+  info = "run_design_row(): reps_per_draw = n / S under joint"
 )
 
 # --- [5] event generator ------------------------------------------------------
@@ -422,7 +423,7 @@ ecfg <- function(S = 100L, h = "uniform") {
     )
   )
 }
-expect(
+expect_true(
   identical(
     ev$event_param_draw_mode(
       ecfg(),
@@ -431,19 +432,19 @@ expect(
     )$simulator$forecast$param_draw_mode,
     "joint"
   ),
-  "joint with uniform handoff and max_draws = nrep is set"
+  info = "joint with uniform handoff and max_draws = nrep is set"
 )
-expect(
+expect_true(
   !is.null(err(ev$event_param_draw_mode(ecfg(h = "shuffled"), "joint", 100L))),
-  "joint refuses a shuffled handoff"
+  info = "joint refuses a shuffled handoff"
 )
-expect(
+expect_true(
   !is.null(err(ev$event_param_draw_mode(ecfg(S = 200L), "joint", 100L))),
-  "joint refuses max_draws != nrep"
+  info = "joint refuses max_draws != nrep"
 )
-expect(
+expect_true(
   !is.null(err(ev$event_param_draw_mode(ecfg(), "joint", NA))),
-  "joint needs the smoothing's nrep"
+  info = "joint needs the smoothing's nrep"
 )
 
 # --- [6] defaults ---------------------------------------------------------------
@@ -452,18 +453,15 @@ expect(
 cat("\n[6] defaults\n")
 dflt <- get_default_options()$simulator
 yml <- yaml::read_yaml("analysis/config_defaults.yml")$simulator
-expect(
+expect_true(
   identical(dflt$filter$draw_design, "per_tu_random") &&
     identical(yml$filter$draw_design, "per_tu_random"),
-  "filter.draw_design defaults to per_tu_random in both"
+  info = "filter.draw_design defaults to per_tu_random in both"
 )
-expect(
+expect_true(
   identical(dflt$forecast$param_draw_mode, "random") &&
     identical(yml$forecast$param_draw_mode, "random"),
-  "param_draw_mode default unchanged (random)"
+  info = "param_draw_mode default unchanged (random)"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

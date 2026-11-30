@@ -20,8 +20,6 @@ source("analysis/utils/gid.R")
 source("analysis/utils/population.R")
 source("analysis/utils/results_derive.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 near <- function(a, b, tol = 1e-9) {
   isTRUE(all.equal(unname(a), unname(b), tolerance = tol))
@@ -114,33 +112,33 @@ cell <- function(rid, ctry, m, col) {
     cm$replicate_id == rid & cm$country == ctry & cm$month == as.Date(m)
   ]
 }
-expect(
+expect_true(
   identical(cell(1L, "KEN", "2015-01-01", "n_cases"), 40) &&
     identical(cell(1L, "KEN", "2015-02-01", "n_cases"), 25) &&
     identical(cell(3L, "KEN", "2015-01-01", "n_cases"), 40) &&
     identical(cell(2L, "ETH", "2015-02-01", "n_cases"), 7) &&
     identical(cell(1L, "KEN", "2015-01-01", "n_outbreaks"), 1L) &&
     identical(cell(2L, "ETH", "2015-02-01", "n_outbreaks"), 1L),
-  "every factual month = the paired smoothing replicate (one smoothing replicate may feed two)"
+  info = "every factual month = the paired smoothing replicate (one smoothing replicate may feed two)"
 )
-expect(
+expect_true(
   sum(cm$n_cases) == 40 + 25 + 40 + 25 + 7,
-  "no simulated forecast month survives; out-of-window smoothing events excluded"
+  info = "no simulated forecast month survives; out-of-window smoothing events excluded"
 )
-expect(
+expect_true(
   nrow(cm) == 3L * 2L * 3L && identical(sort(unique(cm$month)), months),
-  "full replicate x country x month grid on the run's own months"
+  info = "full replicate x country x month grid on the run's own months"
 )
-expect(
+expect_true(
   identical(names(cm), names(plain$country_month)) &&
     identical(names(sm$adm1_month), names(plain$adm1_month)),
-  "same columns as the plain read"
+  info = "same columns as the plain read"
 )
-expect(
+expect_true(
   isTRUE(sm$stitch$replace) && identical(sm$stitch$months, months),
-  "stitch element marks the replacement"
+  info = "stitch element marks the replacement"
 )
-expect(
+expect_true(
   identical(
     load_arm_run(
       SIM,
@@ -154,11 +152,11 @@ expect(
     ),
     load_sim_run_monthly(SIM, "cf", months[1], months[3])
   ),
-  "the counterfactual arm is read plainly whatever the factual source"
+  info = "the counterfactual arm is read plainly whatever the factual source"
 )
-expect(
+expect_true(
   sum(plain$country_month$n_cases) == 3 * 2 * 3,
-  "default factual_source: the simulated run"
+  info = "default factual_source: the simulated run"
 )
 e <- tryCatch(
   {
@@ -174,9 +172,9 @@ e <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   !is.null(e) && grepl("smoothing events", e),
-  "smoothing source without events is refused"
+  info = "smoothing source without events is refused"
 )
 
 # --- [2] manifest view ------------------------------------------------------
@@ -230,38 +228,38 @@ em <- list(
 )
 v <- event_manifest_view(em, "elnino_2015")
 st <- manifest_arm_starts(v, c("enso_east", "enso_horn"), "neutral")
-expect(
+expect_true(
   st$factual == as.Date("2014-09-01") &&
     st$counterfactual == as.Date("2014-09-01"),
-  "both arms launch at the event launch"
+  info = "both arms launch at the event launch"
 )
-expect(
+expect_true(
   manifest_attrib_start(v, NULL, "neutral", "stitch") == as.Date("2014-09-01"),
-  "attribution window starts at the launch"
+  info = "attribution window starts at the launch"
 )
-expect(
+expect_true(
   identical(
     unname(manifest_country_horizons(v, "firm")[c("KEN", "ETH")]),
     c("2016-09-01", "2017-07-01")
   ),
-  "firm horizons = each group's event window end"
+  info = "firm horizons = each group's event window end"
 )
-expect(
+expect_true(
   identical(v$africa_min_horizon, "2016-09-01"),
-  "africa_min_horizon = earliest group window end"
+  info = "africa_min_horizon = earliest group window end"
 )
 mp <- file.path(td, "not_event.yml")
 yaml::write_yaml(list(schema = 2L, groups = list()), mp)
-expect(
+expect_true(
   inherits(try(read_event_manifest(mp), silent = TRUE), "try-error"),
-  "a forecast manifest is refused"
+  info = "a forecast manifest is refused"
 )
-expect(
+expect_true(
   inherits(
     try(event_manifest_view(em, "lanina_2020"), silent = TRUE),
     "try-error"
   ),
-  "an unknown event is refused"
+  info = "an unknown event is refused"
 )
 
 # --- [3] per-event cells ----------------------------------------------------
@@ -332,12 +330,15 @@ ctx$EXPLOSIVE_CAP <- 2e5
 ctx$EXPLOSIVE_MODES <- c("drop", "none")
 cl <- suppressMessages(event_attrib_cells(inp, ctx, "neutral"))
 af <- filter(cl$af_adm1, metric == "cases", adm1_unit == "KEN_1")
-expect(setequal(af$explosive_guard, c(TRUE, FALSE)), "both explosive guards")
-expect(
+expect_true(
+  setequal(af$explosive_guard, c(TRUE, FALSE)),
+  info = "both explosive guards"
+)
+expect_true(
   near(af$af_of_means[af$explosive_guard], 2 / 3) &&
     af$n_pairs[af$explosive_guard] == 3L &&
     af$n_pairs[!af$explosive_guard] == 4L,
-  "guarded: replicate 4 dropped, AF 2/3; unguarded keeps it"
+  info = "guarded: replicate 4 dropped, AF 2/3; unguarded keeps it"
 )
 ref <- suppressMessages(attrib_metrics_tables(
   am,
@@ -351,21 +352,21 @@ ref <- suppressMessages(attrib_metrics_tables(
   c(1, 2),
   cap = 2e5
 ))
-expect(
+expect_true(
   identical(
     select(filter(cl$af_scope, explosive_guard), -explosive_guard),
     ref$af_scope
   ),
-  "guarded cell == attrib_metrics_tables() at the cap"
+  info = "guarded cell == attrib_metrics_tables() at the cap"
 )
-expect(
+expect_true(
   nrow(cl$exposure) > 0 &&
     all(c("explosive_guard") %in% names(cl$exposure_adm1)),
-  "Childs / IPCC exposure tables carried per guard"
+  info = "Childs / IPCC exposure tables carried per guard"
 )
-expect(
+expect_true(
   all(cl$explosive$explosive_guard),
-  "explosive rows only from the guarded cell"
+  info = "explosive rows only from the guarded cell"
 )
 
 # --- [4] observed totals ----------------------------------------------------
@@ -393,17 +394,17 @@ last <- c(KEN = as.Date("2016-09-01"), UGA = as.Date("2015-03-01"))
 oa <- event_observed_adm1(obs, gids, last, "2014-09-01")
 ken <- filter(oa, adm1_unit == "KEN_1")
 uga <- filter(oa, adm1_unit == "UGA_1")
-expect(
+expect_true(
   ken$obs_onsets == 1 && ken$obs_cases == 60,
-  "KEN: before-launch and after-last months excluded"
+  info = "KEN: before-launch and after-last months excluded"
 )
-expect(
+expect_true(
   ken$n_cells == 2 * 25 && ken$n_cells_onset == 2 && ken$n_cells_cases == 1,
-  "cells: 2 gids x 25 months; panel and case cells counted"
+  info = "cells: 2 gids x 25 months; panel and case cells counted"
 )
-expect(
+expect_true(
   uga$obs_onsets == 1 && uga$obs_cases == 80 && uga$n_cells == 7,
-  "UGA: own last month (2015-03)"
+  info = "UGA: own last month (2015-03)"
 )
 univ <- tibble(
   adm1_gid = c("KEN_1", "UGA_1"),
@@ -415,9 +416,9 @@ univ <- tibble(
 )
 os <- event_observed_scopes(oa, univ)
 afr <- filter(os, level == "continent")
-expect(
+expect_true(
   afr$obs_onsets == 2 && afr$obs_cases == 140 && near(afr$cover_onsets, 3 / 57),
-  "Africa sums its ADM1s"
+  info = "Africa sums its ADM1s"
 )
 afs <- tibble(
   level = c("continent", "continent"),
@@ -432,20 +433,20 @@ afs <- tibble(
 an <- event_an_observed(afs, os)
 ac <- filter(an, metric == "cases")
 ao <- filter(an, metric == "onsets")
-expect(
+expect_true(
   near(ac$an_obs, 70) &&
     near(ac$an_obs_lo, 56) &&
     near(ac$an_obs_hi, 84) &&
     near(ac$obs_over_f, 0.7),
-  "cases: AN_obs = 0.5 x 140, interval 0.4 / 0.6 x 140, observed / factual mean 0.7"
+  info = "cases: AN_obs = 0.5 x 140, interval 0.4 / 0.6 x 140, observed / factual mean 0.7"
 )
-expect(
+expect_true(
   near(ac$cover, 3 / 57),
-  "cases: coverage = the survival panel's (case rows exist only in episodes)"
+  info = "cases: coverage = the survival panel's (case rows exist only in episodes)"
 )
-expect(
+expect_true(
   near(ao$an_obs, 0.5) && near(ao$cover, 3 / 57),
-  "onsets: AN_obs = 0.25 x 2, coverage carried"
+  info = "onsets: AN_obs = 0.25 x 2, coverage carried"
 )
 
 cat("\n[4b] event_observed_panel()\n")
@@ -468,23 +469,23 @@ mon_t <- tibble(
   cases_gap = c(FALSE, FALSE, FALSE, TRUE, FALSE)
 )
 op <- event_observed_panel(surv_t, mon_t)
-expect(
+expect_true(
   op$cases_month[op$gid == "KEN_1_1" & op$t_start == as.Date("2015-01-01")] ==
     50,
-  "footprint total = the largest per-level sum (ADM2 30 + 20 over ADM1 40)"
+  info = "footprint total = the largest per-level sum (ADM2 30 + 20 over ADM1 40)"
 )
-expect(
+expect_true(
   is.na(op$cases_month[
     op$gid == "KEN_1_1" & op$t_start == as.Date("2015-02-01")
   ]) &&
     op$obs_Y[op$gid == "KEN_1_1" & op$t_start == as.Date("2015-02-01")] == 0L,
-  "a cases_gap month stays NA; the onset panel row is kept"
+  info = "a cases_gap month stays NA; the onset panel row is kept"
 )
-expect(
+expect_true(
   op$cases_month[op$gid == "UGA_1_1" & op$t_start == as.Date("2015-03-01")] ==
     7 &&
     is.na(op$obs_Y[op$gid == "UGA_1_1" & op$t_start == as.Date("2015-03-01")]),
-  "a case month without a survival row is kept (obs_Y NA)"
+  info = "a case month without a survival row is kept (obs_Y NA)"
 )
 
 # --- [5] analytic crossbasis AF --------------------------------------------
@@ -507,11 +508,11 @@ rows <- tibble(
 cfm <- rbind(c(0, 0, 0), c(1, 1, 1)) # D = 2, columns from 2015-02
 coef_of <- function(u) matrix(0.5, 2, 1)
 r <- event_model_af_rows(rows, coef_of, vm, 1L, oni, cfm, as.Date("2015-02-01"))
-expect(
+expect_true(
   near(r$an["KEN_1", 1], 5 * (1 - exp(-1))) &&
     near(r$an["KEN_1", 2], 5 * (1 - exp(-0.5))) &&
     r$observed[["KEN_1"]] == 15,
-  "lin basis: pre-launch exposure contributes 0; AN_d = y (1 - exp(-b (x_obs - x_cf,d)))"
+  info = "lin basis: pre-launch exposure contributes 0; AN_d = y (1 - exp(-b (x_obs - x_cf,d)))"
 )
 rc <- event_model_af_rows(
   rows,
@@ -523,9 +524,9 @@ rc <- event_model_af_rows(
   as.Date("2015-02-01"),
   clamp_margin = 0
 )
-expect(
+expect_true(
   near(rc$an["KEN_1", 1], 5 * (1 - exp(-0.5))) && near(rc$an["KEN_1", 2], 0),
-  "clamp at the knots: observed 2.0 held at 1.0"
+  info = "clamp at the knots: observed 2.0 held at 1.0"
 )
 rl <- event_model_af_rows(
   mutate(rows, month = as.Date(c("2014-11-01", "2015-01-01"))),
@@ -536,12 +537,12 @@ rl <- event_model_af_rows(
   cfm,
   as.Date("2015-02-01")
 )
-expect(
+expect_true(
   near(rl$an["KEN_1", 1], 5 * (1 - exp(-1))) &&
     near(rl$an["KEN_1", 2], 5 * (1 - exp(-0.5))),
-  "a lead (lag -1): 2015-01 cases read the 2015-02 ONI"
+  info = "a lead (lag -1): 2015-01 cases read the 2015-02 ONI"
 )
-expect(
+expect_true(
   inherits(
     try(
       event_model_af_rows(
@@ -557,7 +558,7 @@ expect(
     ),
     "try-error"
   ),
-  "a missing observed ONI month is refused"
+  info = "a missing observed ONI month is refused"
 )
 univ <- tibble(
   adm1_gid = c("KEN_1", "UGA_1"),
@@ -570,17 +571,17 @@ obs_v <- c(KEN_1 = 15, UGA_1 = 0)
 ts <- event_model_af_scopes(univ, obs_v, an)
 afr <- filter(ts, level == "continent")
 horn <- filter(ts, level == "region", enso_group == "enso_horn")
-expect(
+expect_true(
   near(afr$an_mean, mean(r$an["KEN_1", ])) &&
     near(afr$af_mean, mean(r$an["KEN_1", ] / 15)) &&
     afr$observed == 15,
-  "Africa: AN mean over draws, AF = AN / observed per draw"
+  info = "Africa: AN mean over draws, AF = AN / observed per draw"
 )
-expect(
+expect_true(
   is.na(horn$af_mean) && horn$an_mean == 0,
-  "a scope with nothing observed has no AF"
+  info = "a scope with nothing observed has no AF"
 )
-expect(sum(ts$level == "adm1") == 2L, "per-ADM1 rows kept")
+expect_true(sum(ts$level == "adm1") == 2L, info = "per-ADM1 rows kept")
 lv <- c("KEN_KEN_1", "KEN_KEN_2")
 fake_sc <- list(
   grp = list(region = NA, country = "country", adm1 = "country:ADM1"),
@@ -615,9 +616,9 @@ fake_sc <- list(
   }
 )
 co <- event_model_coef_lookup(fake_sc)
-expect(
+expect_true(
   all(co("KEN_1") == 111) && all(co("KEN_2") == 11) && all(co("UGA_1") == 1),
-  "coefficients: ADM1 RE when fitted, else country level, else population"
+  info = "coefficients: ADM1 RE when fitted, else country level, else population"
 )
 
 # [6] .event_attrib_stamp() (report_event_attrib v4): a probability-ratio
@@ -630,12 +631,12 @@ st <- .event_attrib_stamp(
   event = "elnino_2015",
   factual_source = "simulation"
 )
-expect(
+expect_true(
   identical(names(st)[1:3], c("event", "factual_source", "pr_event")) &&
     identical(st$pr_event, c("onset_any", "cases_ge")) &&
     all(st$event == "elnino_2015") &&
     !anyDuplicated(st[c("event", "factual_source", "pr_event")]),
-  "pr tables: pr_event kept, event = the past event, one row per (event, pr_event)"
+  info = "pr tables: pr_event kept, event = the past event, one row per (event, pr_event)"
 )
 st2 <- .event_attrib_stamp(
   tibble(metric = "cases", af = 0.1),
@@ -643,15 +644,12 @@ st2 <- .event_attrib_stamp(
   sub_window = "w1",
   factual_source = "s"
 )
-expect(
+expect_true(
   identical(
     names(st2),
     c("event", "sub_window", "factual_source", "metric", "af")
   ),
-  "tables without event: stamped in front, unchanged otherwise"
+  info = "tables without event: stamped in front, unchanged otherwise"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

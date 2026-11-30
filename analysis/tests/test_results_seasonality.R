@@ -13,8 +13,6 @@
 suppressPackageStartupMessages({
   library(dplyr)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 # The helpers are 09's (results_derive.R); sourced into a throwaway env with
 # their call-time deps (gid.R: apply_admin_level_filter; clim_compile.R:
@@ -131,42 +129,45 @@ rt <- .md$seasonality_track_rates(
 g <- function(grp, tr, m) {
   rt[rt$enso_group == grp & rt$track == tr & rt$month == m, , drop = FALSE]
 }
-expect(
+expect_true(
   nrow(rt) == 2 * 3 * 12 && !any(rt$enso_group == "other"),
-  "every group x track x month present, countries outside the groups dropped"
+  info = "every group x track x month present, countries outside the groups dropped"
 )
 o1 <- g("g1", "occurrence", 1)
-expect(
+expect_true(
   o1$n == 2 &&
     near(o1$exposure, (10 + 31 + 15) / DPM) &&
     near(o1$rate, 1000 * 2 / ((10 + 31 + 15) / DPM)),
-  "g1 January onsets: the ADM1 parent AAA_1 dropped, rate per 1,000 unit-months at risk"
+  info = "g1 January onsets: the ADM1 parent AAA_1 dropped, rate per 1,000 unit-months at risk"
 )
 o2 <- g("g1", "occurrence", 2)
-expect(
+expect_true(
   o2$n == 0 &&
     o2$lo == 0 &&
     near(o2$hi, 1000 * stats::qgamma(0.975, 1) / ((28 + 28 + 28) / DPM)),
-  "no onset: exact Poisson interval with lower bound 0"
+  info = "no onset: exact Poisson interval with lower bound 0"
 )
-expect(o1$sparse == FALSE && o2$sparse == TRUE, "sparse = n < min_n")
-expect(
+expect_true(
+  o1$sparse == FALSE && o2$sparse == TRUE,
+  info = "sparse = n < min_n"
+)
+expect_true(
   g("g1", "occurrence", 3)$n == 0 && is.na(g("g1", "occurrence", 3)$rate),
-  "a month without rows: n 0, rate NA"
+  info = "a month without rows: n 0, rate NA"
 )
 c2 <- g("g1", "cessation", 2)
-expect(
+expect_true(
   c2$n == 1 && near(c2$rate, 100 / (14 / DPM)),
-  "g1 February cessation per 100 episode-months"
+  info = "g1 February cessation per 100 episode-months"
 )
 k1 <- g("g1", "cases", 1)
-expect(
+expect_true(
   k1$n == 3 && k1$rate == 30 && near(k1$lo, 20) && near(k1$hi, 40),
-  "cases: the cases_gap month left out of the median and quartiles"
+  info = "cases: the cases_gap month left out of the median and quartiles"
 )
-expect(
+expect_true(
   g("g2", "cases", 1)$rate == 7 && g("g2", "cessation", 3)$n == 0,
-  "g2 kept apart from g1"
+  info = "g2 kept apart from g1"
 )
 
 # [2] seasonality_mon_harmonic(): zero draws give a flat curve at 1; a cosine
@@ -176,19 +177,19 @@ cat("# [2] seasonality_mon_harmonic\n")
 v <- c("b_sin_month", "b_cos_month", "b_sin2_month", "b_cos2_month")
 z <- matrix(0, 4, 4, dimnames = list(NULL, v))
 h0 <- .md$seasonality_mon_harmonic(z)
-expect(
+expect_true(
   nrow(h0) == 12 &&
     near(h0$rel, rep(1, 12)) &&
     near(h0$lo, rep(1, 12)) &&
     near(h0$hi, rep(1, 12)),
-  "zero draws: flat at 1"
+  info = "zero draws: flat at 1"
 )
 cc <- matrix(c(0, 0.5, 0, 0), 1, 4, dimnames = list(NULL, v))
 h1 <- .md$seasonality_mon_harmonic(cc)
-expect(
+expect_true(
   near(h1$rel, exp(0.5 * cos(2 * pi * (1:12) / 12))) &&
     which.max(h1$rel) == 12L,
-  "cosine coefficient: exp(c cos(2 pi m / 12)), peak in December"
+  info = "cosine coefficient: exp(c cos(2 pi m / 12)), peak in December"
 )
 set.seed(3)
 dr <- matrix(
@@ -199,9 +200,9 @@ dr <- matrix(
   dimnames = list(NULL, v)
 )
 h2 <- .md$seasonality_mon_harmonic(dr)
-expect(
+expect_true(
   all(h2$lo <= h2$rel & h2$rel <= h2$hi),
-  "the interval brackets the posterior mean"
+  info = "the interval brackets the posterior mean"
 )
 
 # [3] seasonality_peaks(): sparse months take no part in the observed peak;
@@ -258,30 +259,30 @@ pk <- .md$seasonality_peaks(rates, fitted, rain)
 p <- function(grp, src) {
   pk[pk$enso_group == grp & pk$source == src, , drop = FALSE]
 }
-expect(
+expect_true(
   p("s", "observed")$peak_month == 2 &&
     p("s", "observed")$in_rainy &&
     near(p("s", "observed")$lag_from_rain, 1),
-  "a sparse month takes no part in the peak; Feb is +1 month from a Nov-Mar season's centre"
+  info = "a sparse month takes no part in the peak; Feb is +1 month from a Nov-Mar season's centre"
 )
-expect(
+expect_true(
   p("s", "fitted")$peak_month == 7 &&
     !p("s", "fitted")$in_rainy &&
     near(abs(p("s", "fitted")$lag_from_rain), 6),
-  "July is 6 months from January, outside the season"
+  info = "July is 6 months from January, outside the season"
 )
-expect(
+expect_true(
   p("b", "observed")$peak_month == 8 &&
     near(p("b", "observed")$lag_from_rain, -2.5) &&
     !p("b", "observed")$in_rainy,
-  "bimodal group: the lag is from the nearest season's centre (Aug is 2.5 months before 10.5)"
+  info = "bimodal group: the lag is from the nearest season's centre (Aug is 2.5 months before 10.5)"
 )
-expect(
+expect_true(
   p("b", "fitted")$in_rainy &&
     near(p("b", "fitted")$lag_from_rain, 0.5) &&
     p("b", "fitted")$rainy_months == "Mar-May, Oct-Nov" &&
     p("s", "observed")$rainy_months == "Nov-Mar",
-  "a peak inside the second season, and the rainy months listed"
+  info = "a peak inside the second season, and the rainy months listed"
 )
 
 # [4] seasonality_frames() / build_figS_seasonality() build a 4-row patchwork
@@ -324,9 +325,9 @@ art <- list(
   )
 )
 fr <- seasonality_frames(art, c("g2", "g1", "zz"))
-expect(
+expect_true(
   identical(levels(fr$rain$enso_group), c("g2", "g1")) && nrow(fr$shade) == 10,
-  "frames in display order, the rainy months as the band"
+  info = "frames in display order, the rainy months as the band"
 )
 pw <- tryCatch(
   build_figS_seasonality(
@@ -338,9 +339,9 @@ pw <- tryCatch(
   ),
   error = function(e) e
 )
-expect(
+expect_true(
   inherits(pw, "patchwork") && length(pw$patches$plots) + 1L == 4L,
-  "a 4-row patchwork"
+  info = "a 4-row patchwork"
 )
 ok <- tryCatch(
   {
@@ -351,7 +352,7 @@ ok <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(isTRUE(ok), paste("the figure draws:", ok))
+expect_true(isTRUE(ok), info = paste("the figure draws:", ok))
 
 # [5] a fitted cessation curve is drawn in row c.
 cat(
@@ -382,10 +383,10 @@ pw_c <- build_figS_seasonality(
 geoms <- function(p) vapply(p$layers, function(l) class(l$geom)[1], "")
 row_c0 <- geoms(pw[[3]])
 row_c1 <- geoms(pw_c[[3]])
-expect(
+expect_true(
   !any(c("GeomLine", "GeomRibbon") %in% row_c0) &&
     all(c("GeomLine", "GeomRibbon") %in% row_c1),
-  "row c: no fitted curve without cessation rows, line + 95% band with them"
+  info = "row c: no fitted curve without cessation rows, line + 95% band with them"
 )
 ok_c <- tryCatch(
   {
@@ -396,7 +397,10 @@ ok_c <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(isTRUE(ok_c), paste("the figure with a cessation curve draws:", ok_c))
+expect_true(
+  isTRUE(ok_c),
+  info = paste("the figure with a cessation curve draws:", ok_c)
+)
 
 # [6] occ_seas_calendar_draws() (occ_seasonality v2): each gid's rotation by
 #     min_seas, the gid mean per draw; its column means equal the v1 rule
@@ -411,18 +415,18 @@ rot <- function(v, s) {
   o[((s - 1L) + 0:11) %% 12L + 1L] <- v
   o
 }
-expect(
+expect_true(
   near(m6[1, ], rowMeans(sapply(ms, function(s) rot(r[1, ], s)))),
-  "draw 1: the mean of the gids' rotations"
+  info = "draw 1: the mean of the gids' rotations"
 )
 v1 <- rowMeans(sapply(ms, function(s) rot(colMeans(r), s)))
-expect(
+expect_true(
   near(colMeans(m6), v1),
-  "column means = v1's mean over gids of the rotated posterior mean"
+  info = "column means = v1's mean over gids of the rotated posterior mean"
 )
-expect(
+expect_true(
   near(.md$occ_seas_calendar_draws(r, 1L), r),
-  "min_seas 1: season month = calendar month"
+  info = "min_seas 1: season month = calendar month"
 )
 
 # [7] oni_composite_cycle() (Figure 1c's composite ONI): peak alignment
@@ -442,19 +446,16 @@ ph <- tibble(
 cyc <- .md$oni_composite_cycle(obs, ph)
 en <- dplyr::filter(cyc, kind == "elnino")
 ln <- dplyr::filter(cyc, kind == "nina")
-expect(
+expect_true(
   nrow(en) == 24 &&
     all(en$n == 1) &&
     en$mean[en$x == 12] == 2 &&
     sum(en$mean != 0) == 1,
-  "El Nino: one cycle (Dec peak at x = 12; the 2004 cycle incomplete, the duplicate counted once)"
+  info = "El Nino: one cycle (Dec peak at x = 12; the 2004 cycle incomplete, the duplicate counted once)"
 )
-expect(
+expect_true(
   nrow(ln) == 24 && ln$mean[ln$x == 14] == -1.5,
-  "La Nina: Feb peak of Y+1 at x = 14 (Y = the year before)"
+  info = "La Nina: Feb peak of Y+1 at x = 14 (Y = the year before)"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

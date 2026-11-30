@@ -12,8 +12,6 @@
 suppressPackageStartupMessages({
   library(yaml)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/make_forecast_attrib_configs.R")
 source("analysis/utils/results_core.R")
@@ -130,12 +128,12 @@ res <- quiet(generate_forecast_attrib_configs(list(
   manifest = mp,
   attrib_manifest = am_path
 )))
-expect(
+expect_true(
   identical(
     sort(basename(res$written)),
     c("forecast_u1_attrib.yml", "forecast_u2_attrib.yml")
   ),
-  "one forecast_<unit>_attrib.yml per unit, next to the factual configs"
+  info = "one forecast_<unit>_attrib.yml per unit, next to the factual configs"
 )
 fac <- yaml::read_yaml(file.path(cdir, "forecast_u1.yml"))
 att <- yaml::read_yaml(file.path(cdir, "forecast_u1_attrib.yml"))
@@ -144,7 +142,7 @@ fb <- config_flatten_leaves(att)
 diff_leaves <- names(fa)[
   !vapply(names(fa), function(l) identical(fa[[l]], fb[[l]]), logical(1))
 ]
-expect(
+expect_true(
   setequal(
     diff_leaves,
     c(
@@ -156,22 +154,22 @@ expect(
     )
   ) &&
     setequal(names(fa), names(fb)),
-  "only run_tag, run_id and the three launch dates differ from the factual config"
+  info = "only run_tag, run_id and the three launch dates differ from the factual config"
 )
-expect(
+expect_true(
   identical(att$simulator$run_tag, "fc_u1_attrib") &&
     identical(att$simulator$run_id, "20261026_fc_u1_attrib"),
-  "run_tag and run_id carry the _attrib suffix"
+  info = "run_tag and run_id carry the _attrib suffix"
 )
-expect(
+expect_true(
   identical(att$simulator$horizon$start, "2026-05-01") &&
     identical(att$simulator$filter$handoff_month, "2026-05-01") &&
     identical(att$simulator$filter$forecast_window$start, "2026-05-01"),
-  "the attribution config launches at the counterfactual handoff"
+  info = "the attribution config launches at the counterfactual handoff"
 )
-expect(
+expect_true(
   identical(att$simulator$horizon$end, fac$simulator$horizon$end),
-  "horizon end unchanged"
+  info = "horizon end unchanged"
 )
 
 # ---------------------------------------------------------------- [2]
@@ -181,45 +179,45 @@ expect(
 cat("[2] attribution manifest\n")
 am <- yaml::read_yaml(am_path)
 man <- yaml::read_yaml(mp)
-expect(
+expect_true(
   identical(
     am$units$u1$factual_config,
     file.path(cdir, "forecast_u1_attrib.yml")
   ) &&
     identical(am$units$u2$factual_launch, "2026-05-01"),
-  "the units' factual fields point at the attribution configs"
+  info = "the units' factual fields point at the attribution configs"
 )
-expect(
+expect_true(
   grepl(
     "sim_spatpomp/fc_u1_attrib/merged",
     am$units$u1$factual_merged_dir,
     fixed = TRUE
   ),
-  "the attribution run's merged dir follows its run tag"
+  info = "the attribution run's merged dir follows its run tag"
 )
-expect(
+expect_true(
   identical(
     am$combined$factual,
     file.path(td, "sim", "fc_combined_attrib", "merged")
   ),
-  "combined.factual: the _attrib combined dir"
+  info = "combined.factual: the _attrib combined dir"
 )
-expect(
+expect_true(
   identical(am$kind, "forecast_attribution") &&
     identical(am$source_manifest, mp) &&
     identical(am$display_factual_launch, "2026-09-01") &&
     identical(am$attribution_factual, "attrib") &&
     identical(am$attribution_start, "2026-05-01"),
-  "provenance keys: kind, source manifest, displayed factual launch"
+  info = "provenance keys: kind, source manifest, displayed factual launch"
 )
 al <- attrib_arm_launches(am)
-expect(
+expect_true(
   al$factual == al$counterfactual && al$factual == as.Date("2026-05-01"),
-  "manifest readers: factual and counterfactual launch together"
+  info = "manifest readers: factual and counterfactual launch together"
 )
-expect(
+expect_true(
   identical(am$units$u1$counterfactual_sets, man$units$u1$counterfactual_sets),
-  "the counterfactual runs are the forecast manifest's"
+  info = "the counterfactual runs are the forecast manifest's"
 )
 
 # ---------------------------------------------------------------- [3]
@@ -232,11 +230,11 @@ res2 <- quiet(generate_forecast_attrib_configs(list(
   manifest = mp,
   attrib_manifest = am_path
 )))
-expect(
+expect_true(
   length(res2$written) == 0L &&
     length(res2$unchanged) == 2L &&
     file.mtime(file.path(cdir, "forecast_u1_attrib.yml")) == mt,
-  "equal configs are left as they are"
+  info = "equal configs are left as they are"
 )
 x <- yaml::read_yaml(file.path(cdir, "forecast_u1_attrib.yml"))
 x$simulator$filter$Np <- 500L
@@ -245,30 +243,30 @@ e <- err_of(quiet(generate_forecast_attrib_configs(list(
   manifest = mp,
   attrib_manifest = am_path
 ))))
-expect(
+expect_true(
   !is.null(e) && grepl("--force", e, fixed = TRUE),
-  "a differing existing config is refused without --force"
+  info = "a differing existing config is refused without --force"
 )
-expect(
+expect_true(
   yaml::read_yaml(file.path(
     cdir,
     "forecast_u1_attrib.yml"
   ))$simulator$filter$Np ==
     500L,
-  "the refusal writes nothing"
+  info = "the refusal writes nothing"
 )
 quiet(generate_forecast_attrib_configs(list(
   manifest = mp,
   attrib_manifest = am_path,
   force = TRUE
 )))
-expect(
+expect_true(
   yaml::read_yaml(file.path(
     cdir,
     "forecast_u1_attrib.yml"
   ))$simulator$filter$Np ==
     10000L,
-  "--force overwrites it"
+  info = "--force overwrites it"
 )
 invisible(file.remove(file.path(cdir, "forecast_u2_attrib.yml")))
 quiet(generate_forecast_attrib_configs(list(
@@ -276,9 +274,9 @@ quiet(generate_forecast_attrib_configs(list(
   attrib_manifest = am_path,
   dry_run = TRUE
 )))
-expect(
+expect_true(
   !file.exists(file.path(cdir, "forecast_u2_attrib.yml")),
-  "dry-run writes nothing"
+  info = "dry-run writes nothing"
 )
 
 # ---------------------------------------------------------------- [4]
@@ -289,9 +287,9 @@ e <- err_of(quiet(generate_forecast_attrib_configs(list(
   manifest = mp4,
   attrib_manifest = am_path
 ))))
-expect(
+expect_true(
   !is.null(e) && grepl("counterfactual arm", e, fixed = TRUE),
-  "counterfactual sets at different months are refused"
+  info = "counterfactual sets at different months are refused"
 )
 
 # ---------------------------------------------------------------- [5]
@@ -300,9 +298,9 @@ expect(
 cat("[5] aligned launches\n")
 mp5 <- make_manifest(fac_launch = "2026-05-01")
 stale <- file.path(cdir, "forecast_u1_attrib.yml")
-expect(
+expect_true(
   file.exists(stale),
-  "(setup) an _attrib config from the earlier run exists"
+  info = "(setup) an _attrib config from the earlier run exists"
 )
 res5 <- quiet(generate_forecast_attrib_configs(list(
   manifest = mp5,
@@ -310,16 +308,16 @@ res5 <- quiet(generate_forecast_attrib_configs(list(
 )))
 am5 <- yaml::read_yaml(am_path)
 man5 <- yaml::read_yaml(mp5)
-expect(
+expect_true(
   isTRUE(res5$aligned) && length(res5$written) == 0L,
-  "aligned: no attribution config"
+  info = "aligned: no attribution config"
 )
-expect(
+expect_true(
   identical(am5$units$u1$factual_config, man5$units$u1$factual_config) &&
     identical(am5$attribution_factual, "forecast"),
-  "aligned: the manifest names the forecast manifest's own factual runs"
+  info = "aligned: the manifest names the forecast manifest's own factual runs"
 )
-expect(!file.exists(stale), "aligned: stale _attrib configs pruned")
+expect_true(!file.exists(stale), info = "aligned: stale _attrib configs pruned")
 
 # ---------------------------------------------------------------- [6]
 # results_attrib_factual_differs() / results_attrib_manifest_check(): a
@@ -333,32 +331,29 @@ quiet(generate_forecast_attrib_configs(list(
 )))
 man6 <- yaml::read_yaml(mp6)
 am6 <- yaml::read_yaml(am_path)
-expect(
+expect_true(
   isTRUE(results_attrib_factual_differs(man6, am6)) &&
     !isTRUE(results_attrib_factual_differs(man6, man6)),
-  "results_attrib_factual_differs(): TRUE for the attribution manifest, FALSE for the forecast one"
+  info = "results_attrib_factual_differs(): TRUE for the attribution manifest, FALSE for the forecast one"
 )
-expect(
+expect_true(
   is.null(err_of(results_attrib_manifest_check(man6, am6, mp6, am_path))),
-  "a matching attribution manifest passes"
+  info = "a matching attribution manifest passes"
 )
 bad <- am6
 bad$source_manifest <- "analysis/configs/other.yml"
 e <- err_of(results_attrib_manifest_check(man6, bad, mp6, am_path))
-expect(
+expect_true(
   !is.null(e) && grepl("generated from", e, fixed = TRUE),
-  "a manifest from another forecast manifest is refused"
+  info = "a manifest from another forecast manifest is refused"
 )
 bad <- am6
 bad$units$u2$counterfactual_sets$neutral$config <- "other_cf.yml"
 bad$units$u2$counterfactual_config <- "other_cf.yml"
 e <- err_of(results_attrib_manifest_check(man6, bad, mp6, am_path))
-expect(
+expect_true(
   !is.null(e) && grepl("other counterfactual runs", e, fixed = TRUE),
-  "other counterfactual runs are refused"
+  info = "other counterfactual runs are refused"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

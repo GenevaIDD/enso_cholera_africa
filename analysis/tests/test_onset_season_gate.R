@@ -17,8 +17,6 @@ suppressPackageStartupMessages({
   library(tidyr)
 })
 source("analysis/utils/smoothing_core.R") # base, simulator_core, spatpomp_core{,_c}
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 err_of <- function(expr) {
   tryCatch(
@@ -38,16 +36,16 @@ cat("# test_onset_season_gate\n\n")
 #    an onset in the previous season's last month does not block month 0;
 #    sentinel and NA eligible).
 cat("## H: helpers\n")
-expect(
+expect_true(
   identical(onset_eligibility_of(NULL), "inactive") &&
     identical(onset_eligibility_of(list()), "inactive") &&
     identical(
       onset_eligibility_of(list(onset_eligibility = "season")),
       "season"
     ),
-  "H1 onset_eligibility_of: default inactive, season accepted"
+  info = "H1 onset_eligibility_of: default inactive, season accepted"
 )
-expect(
+expect_true(
   all(vapply(
     list("Season", "", NA_character_, c("season", "inactive"), TRUE, 1),
     function(v) {
@@ -55,52 +53,52 @@ expect(
     },
     logical(1)
   )),
-  "H2 onset_eligibility_of refuses anything else"
+  info = "H2 onset_eligibility_of refuses anything else"
 )
 mo <- as.Date("2024-01-01") %m+% months(0:13)
 sk <- season_month_index(c(1L, 4L, 12L), mo)
-expect(
+expect_true(
   identical(sk[1, 1:13], c(0:11, 0L)) &&
     identical(sk[2, 1:5], c(9L, 10L, 11L, 0L, 1L)) &&
     identical(sk[3, 1:2], c(1L, 2L)) &&
     identical(dim(sk), c(3L, 14L)),
-  "H3 season_month_index = (month - min_seas) mod 12"
+  info = "H3 season_month_index = (month - min_seas) mod 12"
 )
 step <- 365.25 / 12
 # onset at season month k0 leaves u_days = 0 going into k0 + 1, then + step per month
-expect(
+expect_true(
   identical(
     season_onset_open(c(0, step, 10 * step), c(1L, 2L, 11L)),
     c(FALSE, FALSE, FALSE)
   ),
-  "H4 onset earlier in this season blocks the rest of the season"
+  info = "H4 onset earlier in this season blocks the rest of the season"
 )
-expect(
+expect_true(
   identical(season_onset_open(0, 0L), TRUE),
-  "H5 onset in the previous season's last month does not block month 0"
+  info = "H5 onset in the previous season's last month does not block month 0"
 )
-expect(
+expect_true(
   identical(
     season_onset_open(c(11 * step, 3 * step), c(11L, 3L)),
     c(TRUE, TRUE)
   ),
-  "H6 onset in the previous season (n = k) is eligible"
+  info = "H6 onset in the previous season (n = k) is eligible"
 )
-expect(
+expect_true(
   identical(
     season_onset_open(c(.TTLO_NONE_DAYS, NA, 6 * 365.25), c(11L, 5L, 11L)),
     c(TRUE, TRUE, TRUE)
   ),
-  "H7 no-prior sentinel, NA and the [6,Inf] warm start are eligible"
+  info = "H7 no-prior sentinel, NA and the [6,Inf] warm start are eligible"
 )
 # exact sums: 12 advance_ttlo steps from 0 land on 12 * step exactly
 u <- 0
 for (i in 1:12) {
   u <- advance_ttlo(u, 0L)
 }
-expect(
+expect_true(
   identical(u, 12 * step) && identical(floor(u / 30.4375 + 0.5), 12),
-  "H8 u_days is an exact multiple of 30.4375 (no rounding drift)"
+  info = "H8 u_days is an exact multiple of 30.4375 (no rounding drift)"
 )
 
 # ===========================================================================
@@ -124,26 +122,26 @@ mk_frame <- function(ms) {
 f_ok <- mk_frame(c(1L, 4L))
 f_df <- f_ok
 attr(f_df, "min_seas_defaulted") <- "AAA_1_1"
-expect(
+expect_true(
   is.null(err_of(check_onset_eligibility_frame(f_df, "inactive"))),
-  "F1 inactive: no check"
+  info = "F1 inactive: no check"
 )
-expect(
+expect_true(
   is.null(err_of(check_onset_eligibility_frame(f_ok, "season"))),
-  "F2 season: own min_seas passes"
+  info = "F2 season: own min_seas passes"
 )
-expect(
+expect_true(
   !is.null(err_of(check_onset_eligibility_frame(f_df, "season"))),
-  "F3 season: defaulted min_seas refused"
+  info = "F3 season: defaulted min_seas refused"
 )
-expect(
+expect_true(
   !is.null(err_of(check_onset_eligibility_frame(
     mk_frame(c(1L, NA)),
     "season"
   ))),
-  "F4 season: NA min_seas refused"
+  info = "F4 season: NA min_seas refused"
 )
-expect(
+expect_true(
   is.null(err_of(check_onset_eligibility_frame(
     f_ok,
     "season",
@@ -154,7 +152,7 @@ expect(
       "season",
       defaulted = "AAA_1_2"
     ))),
-  "F4b season: only defaulted gids still in the (final) frame count"
+  info = "F4b season: only defaulted gids still in the (final) frame count"
 )
 pan <- tibble(
   gid = c("AAA_1_1", "AAA_1_2"),
@@ -168,10 +166,10 @@ fr_own <- suppressMessages(build_location_frame(mutate(
   pan,
   min_seas = c(3L, 5L)
 )))
-expect(
+expect_true(
   identical(attr(fr_def, "min_seas_defaulted"), c("AAA_1_1", "AAA_1_2")) &&
     is.null(attr(fr_own, "min_seas_defaulted")),
-  "F5 build_location_frame: min_seas_defaulted set only when a gid was defaulted"
+  info = "F5 build_location_frame: min_seas_defaulted set only when a gid was defaulted"
 )
 
 # ===========================================================================
@@ -245,15 +243,15 @@ d_dur_end <- make_draws_bundle_synthetic(
 cat("\n## K: covariate table and Csnippet\n")
 cv0 <- build_covar_for_tu(panel_tu, frame_tu, months)
 cv1 <- build_covar_for_tu(panel_tu, frame_tu, months, season_k = TRUE)
-expect(
+expect_true(
   !"seas_k" %in% names(cv0) && identical(cv0, select(cv1, -seas_k)),
-  "K1 season_k = FALSE: table unchanged; TRUE only appends seas_k"
+  info = "K1 season_k = FALSE: table unchanged; TRUE only appends seas_k"
 )
 # time t carries month t+1's covariates (one-month shift); time M duplicates month M
 want_k <- sk_fix[cbind(match(cv1$unit, frame_tu$gid), pmin(cv1$time + 1L, n_m))]
-expect(
+expect_true(
   identical(cv1$seas_k, as.numeric(want_k)),
-  "K2 seas_k = (month - min_seas) mod 12 on the shifted grid"
+  info = "K2 seas_k = (month - min_seas) mod 12 on the shifted grid"
 )
 o_inact <- build_spatpomp_tu_c(
   frame_tu,
@@ -274,17 +272,17 @@ o_seas <- build_spatpomp_tu_c(
 )
 src_of <- function(o) paste(vapply(o@solibs, `[[`, "", "src"), collapse = "\n")
 gate_c <- "if (av[u] < 0.5 && (ISNAN(ud[u]) || floor(ud[u] / 30.4375 + 0.5) >= sk[u]))"
-expect(
+expect_true(
   !grepl("sk[u]", src_of(o_inact), fixed = TRUE) &&
     grepl(gate_c, src_of(o_seas), fixed = TRUE),
-  "K3 the emitted onset line carries the gate only under season"
+  info = "K3 the emitted onset line carries the gate only under season"
 )
-expect(
+expect_true(
   is.null(attr(o_inact, "onset_eligibility")) &&
     identical(attr(o_seas, "onset_eligibility"), "season"),
-  "K4 object attribute only under season"
+  info = "K4 object attribute only under season"
 )
-expect(
+expect_true(
   !is.null(err_of(build_spatpomp_tu_c(
     frame_tu,
     panel_tu,
@@ -305,7 +303,7 @@ expect(
       dry_run = TRUE,
       onset_eligibility = "season"
     ))),
-  "K5 season without a duration fit is refused (C and v1)"
+  info = "K5 season without a duration fit is refused (C and v1)"
 )
 
 # ===========================================================================
@@ -384,10 +382,13 @@ for (k in c("v1", "C")) {
   run <- if (k == "v1") run_v1 else run_c
   a_in <- run(d_occ_hi, "inactive", 2L)
   a_se <- run(d_occ_hi, "season", 2L)
-  expect(all(a_in == 1L), sprintf("D1 %s inactive: re-onset every month", k))
-  expect(
+  expect_true(
+    all(a_in == 1L),
+    info = sprintf("D1 %s inactive: re-onset every month", k)
+  )
+  expect_true(
     identical(a_se[1, , ], want_season) && identical(a_se[2, , ], want_season),
-    sprintf(
+    info = sprintf(
       "D2 %s season: onsets in month 1 and each season-start month only",
       k
     )
@@ -409,13 +410,13 @@ for (k in c("v1", "C")) {
     m_in,
     m_se
   ))
-  expect(
+  expect_true(
     m_in >= 2L,
-    sprintf("M1 %s inactive: repeated onsets within a unit-season", k)
+    info = sprintf("M1 %s inactive: repeated onsets within a unit-season", k)
   )
-  expect(
+  expect_true(
     m_se <= 1L,
-    sprintf("M2 %s season: at most one onset per unit-season", k)
+    info = sprintf("M2 %s season: at most one onset per unit-season", k)
   )
 }
 
@@ -428,11 +429,11 @@ ww <- list(start = "2023-01-01", end = "2024-01-01")
 p0 <- .make_filter_cache_path("TUA", "c", "occ", 100L, 4L, ww, 0.15)
 p1 <- .make_filter_cache_path("TUA", "c", "occ", 100L, 4L, ww, 0.15, "inactive")
 p2 <- .make_filter_cache_path("TUA", "c", "occ", 100L, 4L, ww, 0.15, "season")
-expect(
+expect_true(
   identical(p0, p1) && identical(p2, sub("\\.qs$", "_onset-season.qs", p0)),
-  "P1 filter cache path: `_onset-season` only under season"
+  info = "P1 filter cache path: `_onset-season` only under season"
 )
-expect(
+expect_true(
   is.null(
     smoothing_cache_identity(
       list(NP = 10L, N_REPS = 2L),
@@ -448,7 +449,7 @@ expect(
       )$onset_eligibility,
       "season"
     ),
-  "P2 smoothing meta.yml: onset_eligibility written only when not inactive"
+  info = "P2 smoothing meta.yml: onset_eligibility written only when not inactive"
 )
 cd <- tempfile("osg_cache_")
 dir.create(cd)
@@ -464,13 +465,10 @@ exp_inact <- c(
   smoothing_cache_meta("transmission_unit"),
   list(onset_eligibility = "inactive")
 )
-expect(
+expect_true(
   !is.null(err_of(check_smoothing_cache_meta(cd, exp_season))) &&
     is.null(err_of(check_smoothing_cache_meta(cd, exp_inact))),
-  "P3 a legacy (inactive) cache is refused by a season run, accepted by an inactive one"
+  info = "P3 a legacy (inactive) cache is refused by a season run, accepted by an inactive one"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

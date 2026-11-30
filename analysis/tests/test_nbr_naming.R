@@ -21,48 +21,49 @@ source("analysis/utils/provenance.R")
 source("analysis/utils/paths.R")
 source("analysis/utils/simulator_core.R")
 source("analysis/tests/helpers.R")
-PASS <- 0L
-FAIL <- 0L
 
 cat("\n## Names (defaults byte-identical to the pre-helper sprintf)\n")
-expect(identical(nbr_covariate_name(500L), "nbr_lag1_r500"), "raw default")
-expect(
+expect_true(
+  identical(nbr_covariate_name(500L), "nbr_lag1_r500"),
+  info = "raw default"
+)
+expect_true(
   identical(nbr_covariate_name(500L, "raw", "none"), "nbr_lag1_r500"),
-  "raw explicit"
+  info = "raw explicit"
 )
-expect(
+expect_true(
   identical(nbr_covariate_name(200, "rownorm"), "nbr_lag1_r200_rn"),
-  "rownorm"
+  info = "rownorm"
 )
-expect(
+expect_true(
   identical(
     nbr_covariate_name(500L, "rownorm", "group"),
     "nbr_lag1_r500_rn_pg"
   ),
-  "rownorm + group"
+  info = "rownorm + group"
 )
-expect(
+expect_true(
   identical(nbr_covariate_name(500L, "raw", "group"), "nbr_lag1_r500_pg"),
-  "raw + group"
+  info = "raw + group"
 )
-expect(
+expect_true(
   identical(nbr_covariate_name(500L, NULL, NULL), "nbr_lag1_r500"),
-  "NULL scale/partition"
+  info = "NULL scale/partition"
 )
 
 cat("\n## Tokens\n")
-expect(identical(nbr_artefact_token(500L), "_nbr500"), "token raw")
-expect(
+expect_true(identical(nbr_artefact_token(500L), "_nbr500"), info = "token raw")
+expect_true(
   identical(nbr_artefact_token(500L, "rownorm"), "_nbr500n"),
-  "token rownorm"
+  info = "token rownorm"
 )
-expect(
+expect_true(
   identical(nbr_artefact_token(500L, "rownorm", "group"), "_nbr500ng"),
-  "token rownorm+group"
+  info = "token rownorm+group"
 )
-expect(
+expect_true(
   identical(nbr_artefact_token(500L, "raw", "group"), "_nbr500g"),
-  "token raw+group"
+  info = "token raw+group"
 )
 
 cat("\n## Pattern + parse round-trip\n")
@@ -71,17 +72,17 @@ for (sc in c("raw", "rownorm")) {
     for (rho in c(200L, 500L)) {
       nm <- nbr_covariate_name(rho, sc, pt)
       pr <- parse_nbr_covariate(nm)
-      expect(
+      expect_true(
         grepl(nbr_covariate_pattern(), nm),
-        sprintf("pattern matches %s", nm)
+        info = sprintf("pattern matches %s", nm)
       )
-      expect(
+      expect_true(
         identical(
           pr[c("rho_km", "scale", "partition")],
           list(rho_km = rho, scale = sc, partition = pt)
         ) &&
           is.null(pr$partition_token),
-        sprintf("parse round-trip %s", nm)
+        info = sprintf("parse round-trip %s", nm)
       )
     }
   }
@@ -92,20 +93,20 @@ for (bad in c(
   "ongoing_outbreak_lag1",
   "nbr_lag1_r500_pg_rn"
 )) {
-  expect(
+  expect_true(
     !grepl(nbr_covariate_pattern(), bad),
-    sprintf("pattern rejects %s", bad)
+    info = sprintf("pattern rejects %s", bad)
   )
-  expect(is.null(parse_nbr_covariate(bad)), sprintf("parse NULL for %s", bad))
+  expect_true(
+    is.null(parse_nbr_covariate(bad)),
+    info = sprintf("parse NULL for %s", bad)
+  )
 }
 
 cat("\n## simulator_core literal twin\n")
-expect(
+expect_true(
   nbr_covariate_pattern() %in% .LP_CONSUMED_PATTERNS,
-  ".LP_CONSUMED_PATTERNS carries nbr_covariate_pattern() verbatim"
+  info = ".LP_CONSUMED_PATTERNS carries nbr_covariate_pattern() verbatim"
 )
 
-cat(sprintf("\n%d passed, %d failed\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

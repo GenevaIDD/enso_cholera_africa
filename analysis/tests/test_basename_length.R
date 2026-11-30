@@ -22,8 +22,6 @@ source("analysis/utils/config.R")
 source("analysis/utils/paths.R")
 source("analysis/utils/provenance.R") # current_pop_digest_token(), fit_pop_stamp_path(), prep_policy_stamp_path()
 source("analysis/utils/enso.R") # ENSO_ANALOG_SETS
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 args <- commandArgs(trailingOnly = TRUE)
@@ -340,7 +338,7 @@ if (!is.null(dump)) {
     length(opt_errors),
     dump
   ))
-  quit(save = "no", status = 0L)
+  test_skip(sprintf("names dumped to %s", dump))
 }
 
 # --- [1] the guard ---------------------------------------------------------------
@@ -349,12 +347,12 @@ if (!is.null(dump)) {
 cat("\n[1] assert_basename_length()\n")
 at <- paste0(strrep("a", LIMIT - 4L), ".rds")
 over <- paste0("outbreaks_x_", strrep("b", LIMIT), "_ep-gs.rds")
-expect(
+expect_true(
   identical(
     assert_basename_length(file.path("generated_data", at), "makeTest"),
     file.path("generated_data", at)
   ),
-  sprintf("a %d-byte name passes and is returned unchanged", LIMIT)
+  info = sprintf("a %d-byte name passes and is returned unchanged", LIMIT)
 )
 e <- tryCatch(
   {
@@ -363,13 +361,13 @@ e <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   !is.null(e) &&
     grepl("makeTest", e) &&
     grepl(sprintf("%d bytes", nchar(over, type = "bytes")), e) &&
     grepl(sprintf("%d-byte limit", LIMIT), e) &&
     grepl(strrep("b", 20L), e),
-  "one over the limit stops, naming the builder, the length, the limit and the longest token"
+  info = "one over the limit stops, naming the builder, the length, the limit and the longest token"
 )
 e2 <- tryCatch(
   {
@@ -381,26 +379,26 @@ e2 <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   !is.null(e2) && grepl("makeDir", e2),
-  "a directory component over the limit stops too"
+  info = "a directory component over the limit stops too"
 )
-expect(
+expect_true(
   identical(
     assert_basename_length(c("a/b.rds", "c.qs"), "makeTest"),
     c("a/b.rds", "c.qs")
   ),
-  "vectorised: every element checked, input returned"
+  info = "vectorised: every element checked, input returned"
 )
 multi <- paste0(strrep("é", 128L), ".rds") # 260 bytes, 132 characters
-expect(
+expect_true(
   inherits(
     tryCatch(assert_basename_length(multi, "makeTest"), error = identity),
     "error"
   ),
-  "the limit is in bytes, not characters"
+  info = "the limit is in bytes, not characters"
 )
-expect(
+expect_true(
   identical(
     .cap_file_name(paste0(strrep("a", 300L), ".rds")),
     assert_basename_length(
@@ -408,7 +406,7 @@ expect(
       "makeTest"
     )
   ),
-  ".cap_file_name() output (occurrence) always passes the guard"
+  info = ".cap_file_name() output (occurrence) always passes the guard"
 )
 
 # --- [2] every enumerated name ------------------------------------------------
@@ -418,9 +416,9 @@ expect(
 # from them by sub / paste) fits the limit.
 cat("\n[2] every name the builders emit for analysis/configs/\n")
 errs <- names_df[startsWith(names_df$path, "<error>"), ]
-expect(
+expect_true(
   nrow(errs) == 0L,
-  sprintf(
+  info = sprintf(
     "no builder errors (%d)%s",
     nrow(errs),
     if (nrow(errs)) {
@@ -438,9 +436,9 @@ expect(
 )
 ok_df <- names_df[!startsWith(names_df$path, "<error>"), ]
 bad <- ok_df[ok_df$max_component > LIMIT, ]
-expect(
+expect_true(
   nrow(bad) == 0L,
-  sprintf(
+  info = sprintf(
     "%d names, every path component <= %d bytes%s",
     nrow(ok_df),
     LIMIT,
@@ -451,9 +449,9 @@ expect(
     }
   )
 )
-expect(
+expect_true(
   length(opt_errors) == 0L,
-  sprintf(
+  info = sprintf(
     "every fit / simulator config resolves%s",
     if (length(opt_errors)) {
       paste0(": ", names(opt_errors)[[1L]], " -- ", opt_errors[[1L]])
@@ -492,9 +490,9 @@ chk <- vapply(
   },
   ""
 )
-expect(
+expect_true(
   all(!nzchar(chk)),
-  sprintf(
+  info = sprintf(
     "passes on all %d fit configs%s",
     length(chk),
     if (any(nzchar(chk))) paste0(": ", chk[nzchar(chk)][[1L]]) else ""
@@ -515,16 +513,16 @@ e3 <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   !is.null(e3) && grepl("make_monthly_run_file", e3),
-  "stops on a monthly config whose names are over the limit, naming the builder"
+  info = "stops on a monthly config whose names are over the limit, naming the builder"
 )
-expect(
+expect_true(
   inherits(
     tryCatch(check_run_file_names(mon, "nope"), error = identity),
     "error"
   ),
-  "an unknown track stops"
+  info = "an unknown track stops"
 )
 
 # --- [4] the config tree itself -------------------------------------------------
@@ -533,9 +531,9 @@ cat("\n[4] file and directory names under analysis/configs/\n")
 tree <- list.files(CONFIG_ROOT, recursive = TRUE, include.dirs = TRUE)
 comp <- unique(unlist(strsplit(tree, "/", fixed = TRUE)))
 lc <- nchar(comp, type = "bytes")
-expect(
+expect_true(
   all(lc <= LIMIT),
-  sprintf(
+  info = sprintf(
     "%d names, longest %d bytes (%s)",
     length(comp),
     max(lc),
@@ -543,7 +541,4 @@ expect(
   )
 )
 
-cat(sprintf("\nPASS: %d   FAIL: %d\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(save = "no", status = 1L)
-}
+test_done()

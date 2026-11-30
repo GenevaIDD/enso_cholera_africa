@@ -30,8 +30,6 @@ for (m in c(
 }
 source("analysis/tests/helpers.R")
 source("analysis/tests/helpers_synth.R")
-PASS <- 0L
-FAIL <- 0L
 CAPTURE <- "--capture" %in% commandArgs(TRUE)
 GOLDEN <- "analysis/tests/golden/kl_latent_program.stan"
 
@@ -54,16 +52,16 @@ cfg <- list(
 )
 cbb <- suppressMessages(build_cb_block(d, cfg))
 mt <- cbb$cb_meta$enso
-expect(
+expect_true(
   identical(mt$lags, -2:2) && mt$df == 3L && length(mt$cb_col_names) == 15L,
-  "lags [-2, 2] -> 5 lags x 3 basis columns"
+  info = "lags [-2, 2] -> 5 lags x 3 basis columns"
 )
-expect(
+expect_true(
   identical(
     mt$cb_col_names[1:4],
     c("enso_cb1_lm2", "enso_cb2_lm2", "enso_cb3_lm2", "enso_cb1_lm1")
   ),
-  "columns lag-major, lead token m<k>"
+  info = "columns lag-major, lead token m<k>"
 )
 X <- sapply(mt$lags, function(l) {
   x <- d[[enso_lag_col_name(l)]]
@@ -72,7 +70,7 @@ X <- sapply(mt$lags, function(l) {
 })
 pooled <- unclass(dlnm::onebasis(as.vector(X), fun = "ns", df = 3L))
 B <- as.matrix(cbb$dat[, mt$cb_col_names])
-expect(
+expect_true(
   all(vapply(
     seq_along(mt$lags),
     function(i) {
@@ -84,17 +82,17 @@ expect(
     },
     logical(1)
   )),
-  "each lag's columns = the pooled basis rows (one shared basis)"
+  info = "each lag's columns = the pooled basis rows (one shared basis)"
 )
-expect(
+expect_true(
   isTRUE(all.equal(
     as.matrix(build_cb_design(d, cbb$cb_meta)),
     B,
     check.attributes = FALSE
   )),
-  "build_cb_design() replays the fit-time basis"
+  info = "build_cb_design() replays the fit-time basis"
 )
-expect(
+expect_true(
   inherits(
     try(
       suppressMessages(build_cb_block(
@@ -110,7 +108,7 @@ expect(
     ),
     "try-error"
   ),
-  "lags and single_lag together are refused"
+  info = "lags and single_lag together are refused"
 )
 
 # [2] stage-1 program ------------------------------------------------------------
@@ -144,7 +142,7 @@ m <- kl_sort_by_country(suppressMessages(assemble_kl_model(
 J <- m$meta$df
 NL <- length(m$meta$lags)
 ex <- build_kl_expr(m$meta)
-expect(
+expect_true(
   all(vapply(
     m$meta$cb_col_names,
     function(cn) {
@@ -156,15 +154,15 @@ expect(
     },
     logical(1)
   )),
-  "kernel expression mentions every basis column exactly once"
+  info = "kernel expression mentions every basis column exactly once"
 )
-expect(
+expect_true(
   all(c("drop_region") %in% names(kcfg)) && isTRUE(kcfg$drop_region),
-  "K >= 2 drops the region level by default"
+  info = "K >= 2 drops the region level by default"
 )
-expect(
+expect_true(
   !any(grepl("AFRO_region", m$terms$re_terms)),
-  "region level absent from lin REs"
+  info = "region level absent from lin REs"
 )
 sc <- suppressWarnings(brms::stancode(
   m$formula,
@@ -176,7 +174,10 @@ L <- strsplit(sc, "\n", fixed = TRUE)[[1]]
 lm <- kl_stan_landmarks(J)
 for (nm in names(lm)) {
   hits <- tryCatch(.kl_find1(L, lm[[nm]], nm), error = function(e) NA_integer_)
-  expect(!is.na(hits), sprintf("landmark '%s' found exactly once", nm))
+  expect_true(
+    !is.na(hits),
+    info = sprintf("landmark '%s' found exactly once", nm)
+  )
 }
 sd1 <- suppressWarnings(unclass(brms::standata(
   m$formula,
@@ -184,11 +185,11 @@ sd1 <- suppressWarnings(unclass(brms::standata(
   family = m$family,
   prior = m$priors
 )))
-expect(
+expect_true(
   sum(grepl("^C_[0-9]+$", names(sd1))) == J * NL,
-  "brms passes J x NL kernel covariates"
+  info = "brms passes J x NL kernel covariates"
 )
-expect(
+expect_true(
   all(vapply(
     seq_len(J * NL),
     function(i) {
@@ -199,7 +200,7 @@ expect(
     },
     logical(1)
   )),
-  "C_i == the i-th stored basis column (lag-major order)"
+  info = "C_i == the i-th stored basis column (lag-major order)"
 )
 
 # [3] patched program --------------------------------------------------------------
@@ -208,12 +209,12 @@ expect(
 #     regenerate with --capture and review the diff)
 cat("\n[3] patched latent-class program\n")
 code <- patch_kl_latent_class_stancode(sc, m$meta)
-expect(
+expect_true(
   identical(
     attr(code, "brms_version"),
     as.character(utils::packageVersion("brms"))
   ),
-  "header brms version == installed brms"
+  info = "header brms version == installed brms"
 )
 lv <- levels(droplevels(m$data$country))
 pg <- kl_prior_partition(kcfg, lv)
@@ -231,29 +232,29 @@ data_block <- Lp[
 ]
 decl <- data_block[!grepl("^\\s*//", data_block) & grepl(";", data_block)]
 ids <- sub(".*?([A-Za-z_][A-Za-z0-9_]*);.*$", "\\1", decl, perl = TRUE)
-expect(
+expect_true(
   all(ids %in% names(sdk)),
-  sprintf(
+  info = sprintf(
     "every declared data identifier is supplied (missing: %s)",
     paste(setdiff(ids, names(sdk)), collapse = ",")
   )
 )
-expect(
+expect_true(
   all(setdiff(names(sdk), ids) %in% names(sd1)),
-  sprintf(
+  info = sprintf(
     "undeclared entries are brms's own unused data only (%s)",
     paste(setdiff(names(sdk), ids), collapse = ",")
   )
 )
-expect(
+expect_true(
   sdk$kl_use_sp == 1L && sdk$kl_n_edges == 3L && sdk$kl_n_comp == 1L,
-  "ICAR data: 4 countries on a line -> 3 edges, 1 component"
+  info = "ICAR data: 4 countries on a line -> 3 edges, 1 component"
 )
 if (!inherits(try(cmdstanr::cmdstan_version(), silent = TRUE), "try-error")) {
   f <- tempfile(fileext = ".stan")
   writeLines(code, f)
   ok <- cmdstanr::cmdstan_model(f, compile = FALSE)$check_syntax(quiet = TRUE)
-  expect(isTRUE(ok), "patched program passes stanc")
+  expect_true(isTRUE(ok), info = "patched program passes stanc")
 } else {
   cat("  NOTE  CmdStan absent: stanc syntax check skipped\n")
 }
@@ -261,10 +262,10 @@ if (CAPTURE) {
   writeLines(code, GOLDEN)
   cat("  captured ", GOLDEN, "\n")
 } else {
-  expect(
+  expect_true(
     file.exists(GOLDEN) &&
       identical(readLines(GOLDEN), strsplit(code, "\n", fixed = TRUE)[[1]]),
-    "patched program == pinned golden (regenerate with --capture, review the diff)"
+    info = "patched program == pinned golden (regenerate with --capture, review the diff)"
   )
 }
 
@@ -283,20 +284,20 @@ toy <- data.frame(
   iso3_b = c("B", "C", "E", "A")
 )
 ad <- kl_adjacency_data(toy, c("A", "B", "C", "D", "E", "F"))
-expect(
+expect_true(
   ad$n_edges == 3L &&
     ad$n_comp == 3L &&
     identical(as.integer(ad$comp), c(1L, 1L, 1L, 2L, 2L, 3L)),
-  "edges to unfitted countries dropped; components A-B-C | D-E | F"
+  info = "edges to unfitted countries dropped; components A-B-C | D-E | F"
 )
-expect(
+expect_true(
   identical(ad$isolated, "F") && identical(as.numeric(ad$comp_n), c(3, 2, 1)),
-  "isolated country and component sizes"
+  info = "isolated country and component sizes"
 )
-expect(
+expect_true(
   identical(as.integer(ad$n_par), c(0L, 1L, 1L, 0L, 1L, 0L)) &&
     identical(as.integer(ad$par_nodes), c(1L, 2L, 4L)),
-  "DAGAR parents = lower-indexed neighbours (A<-, B<-A, C<-B, D<-, E<-D, F<-)"
+  info = "DAGAR parents = lower-indexed neighbours (A<-, B<-A, C<-B, D<-, E<-D, F<-)"
 )
 gdir <- file.path(tempdir(), "kl_grp")
 dir.create(gdir, showWarnings = FALSE)
@@ -312,18 +313,21 @@ pp <- kl_prior_partition(
   c("C01", "C02", "C03", "C04"),
   groupings_dir = gdir
 )
-expect(
+expect_true(
   pp$use &&
     pp$K == 3L &&
     identical(pp$class_labels, c("g_east", "g_south", "klc3")),
-  "prior partition: registry groups present in data, then unanchored extra class"
+  info = "prior partition: registry groups present in data, then unanchored extra class"
 )
-expect(
+expect_true(
   identical(unname(rowSums(pp$A)), c(1, 1, 1, 0)) &&
     pp$A["C03", "g_south"] == 1,
-  "one-hot rows; country absent from the registry unanchored"
+  info = "one-hot rows; country absent from the registry unanchored"
 )
-expect(!pp$mu_normal, "no deploy_config / prior_mu -> uniform kmu prior")
+expect_true(
+  !pp$mu_normal,
+  info = "no deploy_config / prior_mu -> uniform kmu prior"
+)
 # Contiguity mix: C01 borders C02 (east), C03 (south) and XXX (g_west, not a
 # class: no fitted member) -> shares east 1/2, south 1/2; C02 borders only C01
 # (interior); C04 is outside the registry.
@@ -334,7 +338,7 @@ writeLines(
 k3 <- k2
 k3$spatial$adjacency <- "kl_toy_adj"
 k3$prior_grouping$contiguity <- list(enable = TRUE, weight = 0)
-expect(
+expect_true(
   identical(
     suppressMessages(kl_prior_partition(
       k3,
@@ -343,7 +347,7 @@ expect(
     ))$A,
     pp$A
   ),
-  "contiguity mix, weight 0: A identical to the one-hot partition"
+  info = "contiguity mix, weight 0: A identical to the one-hot partition"
 )
 k3$prior_grouping$contiguity$weight <- 0.5
 pc <- suppressMessages(kl_prior_partition(
@@ -351,24 +355,24 @@ pc <- suppressMessages(kl_prior_partition(
   c("C01", "C02", "C03", "C04"),
   groupings_dir = gdir
 ))
-expect(
+expect_true(
   isTRUE(all.equal(unname(pc$A["C01", ]), c(0.75, 0.25, 0))) &&
     identical(pc$A["C02", ], pp$A["C02", ]) &&
     identical(pc$A["C04", ], pp$A["C04", ]),
-  "contiguity mix, weight 0.5: border row (0.75, 0.25, 0); interior and unregistered rows unchanged"
+  info = "contiguity mix, weight 0.5: border row (0.75, 0.25, 0); interior and unregistered rows unchanged"
 )
-expect(
+expect_true(
   isTRUE(all.equal(unname(pc$A["C03", ]), c(0.5, 0.5, 0))),
-  "contiguity mix: an unregistered neighbour (C04) is ignored (C03's only counted neighbour is C01, east)"
+  info = "contiguity mix: an unregistered neighbour (C04) is ignored (C03's only counted neighbour is C01, east)"
 )
-expect(
+expect_true(
   isTRUE(all.equal(unname(rowSums(pc$A)), c(1, 1, 1, 0))),
-  "contiguity mix rows stay on the simplex"
+  info = "contiguity mix rows stay on the simplex"
 )
 k4 <- k3
 k4$identify <- "seed"
 k4$prior_grouping$membership <- NULL
-expect(
+expect_true(
   inherits(
     tryCatch(
       kl_prior_partition(k4, c("C01", "C02"), groupings_dir = gdir),
@@ -376,9 +380,9 @@ expect(
     ),
     "error"
   ),
-  "contiguity under identify seed without membership: refused (A would be unused)"
+  info = "contiguity under identify seed without membership: refused (A would be unused)"
 )
-expect(
+expect_true(
   grepl(
     "-mem-cmix0p5",
     .kl_token(list(
@@ -400,36 +404,36 @@ expect(
         )
       ))
     ),
-  "artefact token -cmix<w> only when contiguity is enabled"
+  info = "artefact token -cmix<w> only when contiguity is enabled"
 )
 W <- kl_weights(c(-1, 4), c(0.5, 3), -3:3)
-expect(
+expect_true(
   isTRUE(all.equal(rowSums(W), c(1, 1))) && which.max(W[1, ]) == 3L,
-  "kernel weights normalised, peak at the centre"
+  info = "kernel weights normalised, peak at the centre"
 )
 writeLines(
   c("# test adjacency", "iso3_a,iso3_b", "B,A", "A,B", "C,C", "C,D"),
   file.path(gdir, "kl_adj.csv")
 )
 la <- load_adjacency("kl_adj", gdir)
-expect(
+expect_true(
   identical(la$iso3_a, c("A", "C")) && identical(la$iso3_b, c("B", "D")),
-  "load_adjacency: comment skipped, edges undirected + unique, self-loop dropped"
+  info = "load_adjacency: comment skipped, edges undirected + unique, self-loop dropped"
 )
 
 cat("\n[4b] identification (kernel.identify)\n")
 ev <- kl_erf_direction(m$meta, kcfg)
-expect(
+expect_true(
   isTRUE(all.equal(crossprod(ev$Q), diag(ncol(ev$Q)))) &&
     max(abs(crossprod(ev$Q, ev$v))) < 1e-10,
-  "erf: Q orthonormal and orthogonal to the contrast v"
+  info = "erf: Q orthonormal and orthogonal to the contrast v"
 )
 kc0 <- c(-0.4, 1.1)
 eta0 <- matrix(c(0.3, -0.2, 0.5, 0.1), J - 1, 2)
 kb0 <- sapply(1:2, function(k) kc0[k] * ev$v / sum(ev$v^2) + ev$Q %*% eta0[, k])
-expect(
+expect_true(
   isTRUE(all.equal(as.numeric(crossprod(ev$v, kb0)), kc0)),
-  "erf: v' kbeta reproduces the ordered contrast kc"
+  info = "erf: v' kbeta reproduces the ordered contrast kc"
 )
 idf <- function(id, pgsrc = NULL) {
   k <- kcfg
@@ -437,15 +441,15 @@ idf <- function(id, pgsrc = NULL) {
   k$prior_grouping$source <- pgsrc
   kl_identify(k)
 }
-expect(
+expect_true(
   idf("auto") == "kmu" &&
     idf("auto", "x") == "anchor" &&
     idf("erf", "x") == "erf",
-  "identify: auto -> kmu / anchor; erf kept"
+  info = "identify: auto -> kmu / anchor; erf kept"
 )
-expect(
+expect_true(
   inherits(try(idf("anchor"), silent = TRUE), "try-error"),
-  "identify anchor without a prior partition refused"
+  info = "identify anchor without a prior partition refused"
 )
 kerf <- kcfg
 kerf$identify <- "erf"
@@ -454,9 +458,9 @@ sde <- suppressWarnings(build_kl_latent_standata(
   pg,
   NULL
 ))
-expect(
+expect_true(
   sde$kl_erf_ordered == 1L && sde$kl_mu_ordered == 0L && sde$kl_use_pg == 0L,
-  "identify erf: ERF ordered, kmu free, no anchoring term"
+  info = "identify erf: ERF ordered, kmu free, no anchoring term"
 )
 # naming of rank-identified classes from a registry
 A3 <- matrix(
@@ -474,50 +478,53 @@ fake <- posterior::as_draws_df(matrix(
     sprintf("kl_log_resp[%d,%d]", rep(1:2, 3), rep(1:3, each = 2))
   )
 ))
-expect(
+expect_true(
   identical(kl_name_classes(fake, A3, c("g1", "g2"), 2L), c("g2", "g1")),
-  "naming: class whose members are g2's countries is called g2"
+  info = "naming: class whose members are g2's countries is called g2"
 )
 
 cat("\n[4c] class lag-basis form (kernel.form dlnm) and post-hoc relabelling\n")
 Lb <- kl_lag_basis(-11:11, 7L)
-expect(
+expect_true(
   identical(dim(Lb), c(23L, 7L)) &&
     isTRUE(all.equal(unname(rowSums(Lb)), rep(1, 23))),
-  "lag basis: 23 lags x 7 B-splines, rows sum to 1"
+  info = "lag basis: 23 lags x 7 B-splines, rows sum to 1"
 )
 kd <- kcfg
 kd$form <- "dlnm"
 kd$identify <- "auto"
-expect(kl_identify(kd) == "relabel", "form dlnm: identify auto -> relabel")
+expect_true(
+  kl_identify(kd) == "relabel",
+  info = "form dlnm: identify auto -> relabel"
+)
 sdd2 <- suppressWarnings(build_kl_latent_standata(
   modifyList(m, list(kcfg = kd)),
   pg,
   NULL
 ))
-expect(
+expect_true(
   sdd2$kl_dlnm == 1L &&
     sdd2$kl_hs == 1L &&
     sdd2$kl_field_cols == pg$K &&
     sdd2$kl_mu_ordered == 0L &&
     sdd2$kl_erf_ordered == 0L,
-  "form dlnm data: horseshoe on, symmetric field (K columns), no ordering"
+  info = "form dlnm data: horseshoe on, symmetric field (K columns), no ordering"
 )
-expect(
+expect_true(
   all(ids %in% names(sdd2)),
-  "form dlnm: every declared data identifier supplied"
+  info = "form dlnm: every declared data identifier supplied"
 )
 kb2 <- kd
 kb2$engine <- "brms"
-expect(
+expect_true(
   inherits(try(kl_engine(kb2), silent = TRUE), "try-error"),
-  "form dlnm with engine brms refused"
+  info = "form dlnm with engine brms refused"
 )
 kx <- kd
 kx$identify <- "erf"
-expect(
+expect_true(
   inherits(try(kl_identify(kx), silent = TRUE), "try-error"),
-  "form dlnm with identify erf refused"
+  info = "form dlnm with identify erf refused"
 )
 # relabelling: two classes stored in swapped order in half of the draws
 mk <- function(k1, k2) {
@@ -542,39 +549,39 @@ toy <- posterior::as_draws_df(as.data.frame(rbind(
 )))
 rl <- kl_relabel_draws(toy, 2L)
 rd <- as.data.frame(rl$draws)
-expect(
+expect_true(
   all(rd$`kcon[1]` < rd$`kcon[2]`),
-  "relabel: kcon increasing in every draw"
+  info = "relabel: kcon increasing in every draw"
 )
-expect(
+expect_true(
   identical(rd$`kbeta[1,1]`, rd$`kcon[1]`) &&
     identical(rd$`kpi[1]`, c(0.3, 0.7, 0.3, 0.7)),
-  "relabel: kbeta and kpi permuted with their class"
+  info = "relabel: kbeta and kpi permuted with their class"
 )
-expect(
+expect_true(
   isTRUE(all.equal(exp(rd$`kl_log_resp[1,1]`), c(0.9, 0.1, 0.9, 0.1))) &&
     identical(rd$`klogit[1,1]`, c(1, 2, 1, 2)),
-  "relabel: responsibilities (class first) and logits (class second) permuted"
+  info = "relabel: responsibilities (class first) and logits (class second) permuted"
 )
-expect(
+expect_true(
   nrow(rl$table) == 2L && all(rl$table$share == 0.5),
-  "relabel: permutation table"
+  info = "relabel: permutation table"
 )
 
 cat(
   "\n[4d] discrete centres (kernel.form discrete): ordered combinations, prior, relabel\n"
 )
 cb <- kl_disc_combos(7L, 2L)
-expect(
+expect_true(
   nrow(cb) == 28L &&
     all(cb[, 1] <= cb[, 2]) &&
     !anyDuplicated(apply(cb, 1, paste, collapse = ",")),
-  "7 centres, K = 2: 28 distinct non-decreasing pairs"
+  info = "7 centres, K = 2: 28 distinct non-decreasing pairs"
 )
-expect(
+expect_true(
   nrow(kl_disc_combos(23L, 4L)) == choose(26, 4) &&
     nrow(kl_disc_combos(23L, 1L)) == 23L,
-  "23 centres: K = 4 -> choose(26, 4) = 14950; K = 1 -> 23"
+  info = "23 centres: K = 4 -> choose(26, 4) = 14950; K = 1 -> 23"
 )
 lab <- as.matrix(expand.grid(1:7, 1:7, 1:7))
 mult <- table(apply(t(apply(lab, 1, sort)), 1, paste, collapse = ","))
@@ -583,27 +590,27 @@ kd3 <- kcfg
 kd3$form <- "discrete"
 kd3$discrete <- list(widths = c(0, 1.5))
 ds3 <- kl_disc_spec(kd3, -3:3, 3L)
-expect(
+expect_true(
   isTRUE(all.equal(
     exp(ds3$combo_lp),
     as.numeric(mult[apply(cb3, 1, paste, collapse = ",")]),
     check.attributes = FALSE
   )),
-  "exchangeable prior exp(lp) = number of labelled tuples sorting to each combination"
+  info = "exchangeable prior exp(lp) = number of labelled tuples sorting to each combination"
 )
-expect(
+expect_true(
   isTRUE(all.equal(unname(colSums(ds3$Wq)), rep(1, 14))) &&
     all(ds3$Wq[, 1:7] %in% c(0, 1)) &&
     identical(unname(apply(ds3$Wq[, 1:7], 2, which.max)), 1:7),
-  "width 0 = single lag at the centre; every kernel column sums to 1"
+  info = "width 0 = single lag at the centre; every kernel column sums to 1"
 )
 kd3s <- kd3
 kd3s$discrete$centre_step <- 2L
 kd3s$discrete$combo_prior <- "uniform"
 ds3s <- kl_disc_spec(kd3s, -3:3, 2L)
-expect(
+expect_true(
   identical(ds3s$centres, c(-3, -1, 1, 3)) && all(ds3s$combo_lp == 0),
-  "centre_step 2 -> every other lag; combo_prior uniform -> 0"
+  info = "centre_step 2 -> every other lag; combo_prior uniform -> 0"
 )
 dsn <- kl_disc_spec(
   kd3,
@@ -613,14 +620,14 @@ dsn <- kl_disc_spec(
   mu_mean = c(-2, 2),
   mu_sd = 0.5
 )
-expect(
+expect_true(
   identical(
     as.numeric(ds3$centres[dsn$combos[which.max(dsn$combo_lp), ]]),
     c(-2, 2)
   ),
-  "position priors: the most probable combination sits at the (sorted) prior means"
+  info = "position priors: the most probable combination sits at the (sorted) prior means"
 )
-expect(
+expect_true(
   inherits(
     try(
       kl_disc_spec(
@@ -632,40 +639,40 @@ expect(
     ),
     "try-error"
   ),
-  "oversized grid refused (S * M cap)"
+  info = "oversized grid refused (S * M cap)"
 )
-expect(
+expect_true(
   isTRUE(all.equal(kl_weights(1, 0, -3:3)[1, ], c(0, 0, 0, 0, 1, 0, 0))),
-  "kl_weights: width 0 -> single lag"
+  info = "kl_weights: width 0 -> single lag"
 )
-expect(
+expect_true(
   kl_identify(kd3) == "lagorder",
-  "form discrete: identify auto -> lagorder"
+  info = "form discrete: identify auto -> lagorder"
 )
 kx3 <- kd3
 kx3$identify <- "kmu"
-expect(
+expect_true(
   inherits(try(kl_identify(kx3), silent = TRUE), "try-error"),
-  "form discrete with identify kmu refused"
+  info = "form discrete with identify kmu refused"
 )
 kg <- kcfg
 kg$identify <- "lagorder"
-expect(
+expect_true(
   inherits(try(kl_identify(kg), silent = TRUE), "try-error"),
-  "identify lagorder without form discrete refused"
+  info = "identify lagorder without form discrete refused"
 )
 kb3 <- kd3
 kb3$engine <- "brms"
-expect(
+expect_true(
   inherits(try(kl_engine(kb3), silent = TRUE), "try-error"),
-  "form discrete with engine brms refused"
+  info = "form discrete with engine brms refused"
 )
 sdx <- suppressWarnings(build_kl_latent_standata(
   modifyList(m, list(kcfg = kd3)),
   pg,
   NULL
 ))
-expect(
+expect_true(
   sdx$kl_disc == 1L &&
     sdx$kl_mu_ordered == 0L &&
     sdx$kl_erf_ordered == 0L &&
@@ -674,15 +681,15 @@ expect(
     sdx$kl_M == 28L &&
     sdx$kl_S == 2L &&
     identical(dim(sdx$kl_Wq), c(NL, 14L)),
-  "form discrete data: no kmu/ERF ordering, no anchoring, symmetric field, 28 x 2 terms"
+  info = "form discrete data: no kmu/ERF ordering, no anchoring, symmetric field, 28 x 2 terms"
 )
-expect(
+expect_true(
   all(ids %in% names(sdx)),
-  "form discrete: every declared data identifier supplied"
+  info = "form discrete: every declared data identifier supplied"
 )
-expect(
+expect_true(
   sdk$kl_disc == 0L && sdk$kl_M == 1L,
-  "other forms: discrete switched off (dummy grid)"
+  info = "other forms: discrete switched off (dummy grid)"
 )
 # relabelling within ties only
 mkd <- function(l1, l2, c1, c2) {
@@ -706,18 +713,18 @@ toyd <- posterior::as_draws_df(as.data.frame(rbind(
   mkd(2, 2, -1, 1)
 )))
 rd2 <- as.data.frame(kl_relabel_draws(toyd, 2L, lag = "klag")$draws)
-expect(
+expect_true(
   identical(rd2$`kcon[1]`, c(-1, 1, -1)) &&
     identical(rd2$`kpi[1]`, c(0.7, 0.3, 0.3)) &&
     identical(rd2$`kl_lag_prob[1,1]`, c(0.1, 0.9, 0.9)),
-  "lagorder relabel: tied classes ordered by kcon, untied classes left in lag order"
+  info = "lagorder relabel: tied classes ordered by kcon, untied classes left in lag order"
 )
 rn <- as.data.frame(kl_disc_rename_draws(toyd, 2L))
-expect(
+expect_true(
   identical(rn$`kmu[2]`, c(2, 5, 2)) &&
     identical(rn$`ksd[1]`, c(2, 2, 2)) &&
     !"klag[1]" %in% names(rn),
-  "rename: klag -> kmu, kwidth -> ksd per class"
+  info = "rename: klag -> kmu, kwidth -> ksd per class"
 )
 
 cat(
@@ -732,24 +739,24 @@ regs <- data.frame(
   group = c("g1", "g1", "g2", "g2")
 )
 sd0 <- kl_pin_seeds(dseed, regs, c("g1", "g2"), n = 1L)
-expect(
+expect_true(
   identical(sd0, list(g1 = "B", g2 = "D")),
-  "seeds: each group's country with the most events"
+  info = "seeds: each group's country with the most events"
 )
-expect(
+expect_true(
   identical(
     kl_pin_seeds(dseed, regs, c("g1", "g2"), n = 2L, seeds = list(g2 = "C"))$g2,
     "C"
   ) &&
     identical(kl_pin_seeds(dseed, regs, c("g1", "g2"), n = 2L)$g1, c("B", "A")),
-  "seeds: explicit list overrides; n = 2 by events"
+  info = "seeds: explicit list overrides; n = 2 by events"
 )
-expect(
+expect_true(
   identical(
     kl_pin_fix(c("A", "B", "C", "D"), sd0, c("g2", "g1")),
     c(0L, 2L, 0L, 1L)
   ),
-  "fix: seeds of sigma[k] -> class k, others free"
+  info = "fix: seeds of sigma[k] -> class k, others free"
 )
 fake_pilot <- function(g, probs) list(group = g, lags = -3:3, lag_prob = probs)
 pa <- list(
@@ -758,42 +765,42 @@ pa <- list(
   fake_pilot("gc", c(0, 0, 0, 0, 0, 0.5, 0.5))
 )
 ar <- kl_pin_arrangements(pa, "pilot", cover = 0.95)
-expect(
+expect_true(
   nrow(ar) == 2L &&
     setequal(ar$arrangement, c("ga>gb>gc", "ga>gc>gb")) &&
     isTRUE(all.equal(sum(ar$prob), 1, tolerance = 0.02)),
-  "orders: ga surely shortest; gb/gc overlapping -> both orders kept"
+  info = "orders: ga surely shortest; gb/gc overlapping -> both orders kept"
 )
 ara <- kl_pin_arrangements(pa, "all")
-expect(
+expect_true(
   nrow(ara) == 6L && all(lengths(ara$sigma) == 3L),
-  "orders: mode all -> 3! permutations"
+  info = "orders: mode all -> 3! permutations"
 )
 kp <- kd3
 kp$pin <- list(enable = TRUE)
-expect(
+expect_true(
   inherits(try(kl_pin_cfg(kp), silent = TRUE), "try-error"),
-  "pin without prior_grouping refused"
+  info = "pin without prior_grouping refused"
 )
 kp$prior_grouping$source <- "x"
-expect(
+expect_true(
   isTRUE(kl_pin_cfg(kp)$enable),
-  "pin with form discrete + prior_grouping accepted"
+  info = "pin with form discrete + prior_grouping accepted"
 )
-expect(
+expect_true(
   is.null(
     kl_pin_cfg(modifyList(
       kp,
       list(pin = list(enable = TRUE, seeds_n = 2L))
     ))$seeds
   ),
-  "pin: absent seeds stay NULL (not partially matched to seeds_n)"
+  info = "pin: absent seeds stay NULL (not partially matched to seeds_n)"
 )
 kpg <- kp
 kpg$form <- "gaussian"
-expect(
+expect_true(
   inherits(try(kl_pin_cfg(kpg), silent = TRUE), "try-error"),
-  "pin with form gaussian refused"
+  info = "pin with form gaussian refused"
 )
 # order_source sweep: lag weights from a sweep's LOO ranking caches
 sw_out <- file.path(tempdir(), "kl_sweep_out")
@@ -811,7 +818,7 @@ mk_rank <- function(g, el) {
 mk_rank("ga", c(-50, -50, -50, -10, -50, -50, -50)) # ga: lag 0
 mk_rank("gb", c(-50, -50, -50, -50, -50, -10, -10)) # gb: lag 2 or 3
 so <- kl_pin_sweep_orders("kl_fake_sweep", c("ga", "gb"), outdir = sw_out)
-expect(
+expect_true(
   isTRUE(all.equal(
     unname(so$ga$lag_prob[so$ga$lags == 0]),
     1,
@@ -822,13 +829,13 @@ expect(
       c(0.5, 0.5),
       tolerance = 1e-12
     )),
-  "sweep: lag weights exp(elpd - max) per group"
+  info = "sweep: lag weights exp(elpd - max) per group"
 )
-expect(
+expect_true(
   identical(kl_pin_arrangements(so, "pilot")$arrangement, "ga>gb"),
-  "sweep: weights feed the same order selection"
+  info = "sweep: weights feed the same order selection"
 )
-expect(
+expect_true(
   inherits(
     try(
       kl_pin_sweep_orders("kl_fake_sweep", "gz", outdir = sw_out),
@@ -836,26 +843,26 @@ expect(
     ),
     "try-error"
   ),
-  "sweep: missing group ranking refused"
+  info = "sweep: missing group ranking refused"
 )
-expect(
+expect_true(
   identical(kl_pin_run_file("a/x_kl_pin_b.rds", 3), "a/x_kl_pin_b_arr03.rds") &&
     identical(
       kl_pin_run_file("a/x.rds", 1:2),
       c("a/x_arr01.rds", "a/x_arr02.rds")
     ),
-  "SLURM split: per-order run file = kl_pin path + _arr<i>"
+  info = "SLURM split: per-order run file = kl_pin path + _arr<i>"
 )
 kps <- kp
 kps$pin$order_source <- "sweep"
-expect(
+expect_true(
   inherits(try(kl_pin_cfg(kps), silent = TRUE), "try-error"),
-  "sweep without sweep_batch or deploy_config refused"
+  info = "sweep without sweep_batch or deploy_config refused"
 )
 kps$pin$sweep_batch <- "kl_fake_sweep"
-expect(
+expect_true(
   identical(kl_pin_cfg(kps)$order_source, "sweep"),
-  "sweep with sweep_batch accepted"
+  info = "sweep with sweep_batch accepted"
 )
 sdf <- suppressWarnings(build_kl_latent_standata(
   modifyList(m, list(kcfg = kd3)),
@@ -863,10 +870,10 @@ sdf <- suppressWarnings(build_kl_latent_standata(
   NULL,
   fix = c(2L, 0L, 0L, 1L)
 ))
-expect(
+expect_true(
   identical(as.integer(sdf$kl_fix), c(2L, 0L, 0L, 1L)) &&
     identical(as.integer(sdx$kl_fix), rep(0L, 4L)),
-  "data: kl_fix passed through; all free by default"
+  info = "data: kl_fix passed through; all free by default"
 )
 
 cat("\n[4f] random slopes on the exposure coefficients (kernel.re_slope)\n")
@@ -883,20 +890,20 @@ a1 <- interaction(
   drop = TRUE,
   lex.order = TRUE
 )
-expect(
+expect_true(
   sdr$kl_re == 1L &&
     sdr$kl_NA == nlevels(a1) &&
     identical(as.integer(sdr$kl_adm1), as.integer(a1)) &&
     identical(as.numeric(sdr$kl_re_sd), c(0.2, 0.3)),
-  "re_slope data: country:ADM1 units, sd priors passed"
+  info = "re_slope data: country:ADM1 units, sd priors passed"
 )
-expect(sdx$kl_re == 0L, "re_slope off by default")
+expect_true(sdx$kl_re == 0L, info = "re_slope off by default")
 krg <- kcfg
 krg$re_slope <- list(enable = TRUE)
 krg$form <- "dlnm"
-expect(
+expect_true(
   inherits(try(kl_engine(krg), silent = TRUE), "try-error"),
-  "re_slope with form dlnm refused"
+  info = "re_slope with form dlnm refused"
 )
 
 cat(
@@ -904,14 +911,14 @@ cat(
 )
 kgs <- kcfg
 kgs$identify <- "seed"
-expect(
+expect_true(
   inherits(try(kl_identify(kgs), silent = TRUE), "try-error"),
-  "identify seed without prior_grouping refused"
+  info = "identify seed without prior_grouping refused"
 )
 kgs$prior_grouping$source <- "x"
-expect(
+expect_true(
   kl_identify(kgs) == "seed",
-  "identify seed accepted with a prior partition"
+  info = "identify seed accepted with a prior partition"
 )
 kgs$ksd_fixed <- 1.5
 kgs$re_slope <- list(enable = TRUE)
@@ -921,7 +928,7 @@ sdg <- suppressWarnings(build_kl_latent_standata(
   NULL,
   threads = 4L
 ))
-expect(
+expect_true(
   sdg$kl_rs == 1L &&
     sdg$kl_re == 1L &&
     sdg$kl_ksd_fix == 1L &&
@@ -929,11 +936,11 @@ expect(
     sdg$kl_mu_ordered == 0L &&
     sdg$kl_use_pg == 0L &&
     sdg$kl_maxn == max(c(1L, table(m$data$country)[sdg$kl_small])),
-  "gaussian + seed data: country path, random slopes, fixed width, unordered centres, no anchoring"
+  info = "gaussian + seed data: country path, random slopes, fixed width, unordered centres, no anchoring"
 )
-expect(
+expect_true(
   all(ids %in% names(sdg)),
-  "gaussian + seed: every declared data identifier supplied"
+  info = "gaussian + seed: every declared data identifier supplied"
 )
 kga <- kgs
 kga$re_slope <- list(enable = TRUE, country = FALSE)
@@ -944,14 +951,14 @@ sdga <- suppressWarnings(build_kl_latent_standata(
   threads = 4L
 ))
 ina <- make_kl_class_inits(sdga, pg, kga, 1L, strategy = "spread")[[1]]
-expect(
+expect_true(
   sdga$kl_re == 1L &&
     sdga$kl_re_ctry == 0L &&
     sdg$kl_re_ctry == 1L &&
     is.null(ina$kre_zc) &&
     is.null(ina$kre_sdc) &&
     length(ina$kre_sda) == sdga$kl_J,
-  "re_slope country = no: ADM1 deviations only (no country block, none in the inits)"
+  info = "re_slope country = no: ADM1 deviations only (no country block, none in the inits)"
 )
 kgc <- kgs
 kgc$re_slope <- list(enable = TRUE, adm1 = FALSE)
@@ -962,7 +969,7 @@ sdgc <- suppressWarnings(build_kl_latent_standata(
   threads = 4L
 ))
 inc <- make_kl_class_inits(sdgc, pg, kgc, 1L, strategy = "spread")[[1]]
-expect(
+expect_true(
   sdgc$kl_re == 1L &&
     sdgc$kl_re_adm1 == 0L &&
     sdgc$kl_re_ctry == 1L &&
@@ -970,46 +977,46 @@ expect(
     is.null(inc$kre_za) &&
     is.null(inc$kre_sda) &&
     length(inc$kre_sdc) == sdgc$kl_J,
-  "re_slope adm1 = no: country deviations only (no ADM1 block, none in the inits)"
+  info = "re_slope adm1 = no: country deviations only (no ADM1 block, none in the inits)"
 )
 kg0 <- kgs
 kg0$re_slope <- list(enable = TRUE, country = FALSE, adm1 = FALSE)
-expect(
+expect_true(
   inherits(try(kl_engine(kg0), silent = TRUE), "try-error"),
-  "re_slope with country and adm1 both off refused"
+  info = "re_slope with country and adm1 both off refused"
 )
-expect(
+expect_true(
   grepl(
     "kl_adm1_dev(kre_sda, kre_za, kl_re_adm1, kl_J, kl_NA)",
     code,
     fixed = TRUE
   ) &&
     !grepl("diag_pre_multiply(kre_sda, kre_za)", code, fixed = TRUE),
-  "program: every ADM1 deviation goes through kl_adm1_dev() (zero when re_slope.adm1 is off)"
+  info = "program: every ADM1 deviation goes through kl_adm1_dev() (zero when re_slope.adm1 is off)"
 )
 sdg1 <- suppressWarnings(build_kl_latent_standata(
   modifyList(m, list(kcfg = kcfg)),
   pg,
   NULL
 ))
-expect(
+expect_true(
   sdg1$kl_rs == 0L && sdg1$kl_ksd_fix == 0L,
-  "default gaussian: serial path, sampled width"
+  info = "default gaussian: serial path, sampled width"
 )
 sp8 <- kl_country_split(c(100, 10, 10, 30, 10), 8L)
-expect(
+expect_true(
   identical(sp8$big, c(1L, 4L)) &&
     identical(sp8$small, c(2L, 3L, 5L)) &&
     identical(kl_country_split(c(100, 10), 1L)$big, integer(0)) &&
     identical(kl_country_split(c(100, 10), 8L, enable = FALSE)$big, integer(0)),
-  "split: countries above N / (2 threads) rows split by rows; none unthreaded or disabled"
+  info = "split: countries above N / (2 threads) rows split by rows; none unthreaded or disabled"
 )
-expect(
+expect_true(
   sdg$kl_nsmall + sdg$kl_nbig == sdg$kl_C &&
     setequal(c(sdg$kl_small, sdg$kl_big), seq_len(sdg$kl_C)) &&
     sdg1$kl_nbig == 0L &&
     sdg1$kl_nsmall == sdg1$kl_C,
-  "split data: every country summed once; unthreaded -> none split"
+  info = "split data: every country summed once; unthreaded -> none split"
 )
 kgf <- kgs
 kgf$re_slope <- list(enable = TRUE, country = TRUE, sd_country_fixed = 0.2)
@@ -1020,14 +1027,14 @@ sdgf <- suppressWarnings(build_kl_latent_standata(
   threads = 4L
 ))
 inf <- make_kl_class_inits(sdgf, pg, kgf, 1L, strategy = "spread")[[1]]
-expect(
+expect_true(
   sdgf$kl_re_ctry == 1L &&
     sdgf$kl_re_sdc_fix == 1L &&
     sdgf$kl_re_sdc_value == 0.2 &&
     !is.null(inf$kre_zc) &&
     is.null(inf$kre_sdc) &&
     sdg$kl_re_sdc_fix == 0L,
-  "re_slope sd_country_fixed: country deviations kept, their sd fixed (no kre_sdc parameter or init)"
+  info = "re_slope sd_country_fixed: country deviations kept, their sd fixed (no kre_sdc parameter or init)"
 )
 ing <- make_kl_class_inits(
   sdg,
@@ -1037,13 +1044,13 @@ ing <- make_kl_class_inits(
   strategy = "given",
   mu_modes = list(-2, 1.5)
 )
-expect(
+expect_true(
   abs(ing[[1]]$kmu_free[1] + 2) < 0.3 && abs(ing[[2]]$kmu_free[2] - 1.5) < 0.3,
-  "init given: every chain starts each class at its init_mu (+- jitter)"
+  info = "init given: every chain starts each class at its init_mu (+- jitter)"
 )
 kgr <- kgs
 kgr$gq_row_loglik <- TRUE
-expect(
+expect_true(
   inherits(
     try(
       suppressWarnings(build_kl_latent_standata(
@@ -1056,19 +1063,19 @@ expect(
     ),
     "try-error"
   ),
-  "gq_row_loglik on the country path refused"
+  info = "gq_row_loglik on the country path refused"
 )
 kgd <- kd3
 kgd$ksd_fixed <- 1
-expect(
+expect_true(
   inherits(try(kl_engine(kgd), silent = TRUE), "try-error"),
-  "ksd_fixed with form discrete refused"
+  info = "ksd_fixed with form discrete refused"
 )
 mk_rank("gc", c(-10, -11, -30, -30, -30, -10.5, -30)) # gc: modes -3 and 2
 sm <- kl_sweep_modes("kl_fake_sweep", c("ga", "gc", "gz"), outdir = sw_out)
-expect(
+expect_true(
   identical(sm$ga, 0) && identical(sm$gc, c(-3, 2)) && is.null(sm$gz),
-  "sweep modes: top lag, then separated modes with weight >= 0.05; missing group NULL"
+  info = "sweep modes: top lag, then separated modes with weight >= 0.05; missing group NULL"
 )
 in4 <- make_kl_class_inits(
   sdg,
@@ -1078,13 +1085,13 @@ in4 <- make_kl_class_inits(
   strategy = "sweep",
   mu_modes = list(c(-3, 2), 5)
 )
-expect(
+expect_true(
   abs(in4[[1]]$kmu_free[1] + 3) < 0.3 &&
     abs(in4[[2]]$kmu_free[1] - 2) < 0.3 &&
     abs(in4[[3]]$kmu_free[1] + 3) < 0.3 &&
     is.null(in4[[1]]$ksd) &&
     !is.null(in4[[1]]$kre_zc),
-  "sweep inits: chains alternate across a class's modes; no ksd init when fixed; slopes at 0"
+  info = "sweep inits: chains alternate across a class's modes; no ksd init when fixed; slopes at 0"
 )
 
 # [5] artefact names ------------------------------------------------------------------
@@ -1094,7 +1101,10 @@ cat(
 krp <- kcfg
 krp$identify <- "repel"
 krp$classes <- 3L
-expect(kl_identify(krp) == "repel", "identify repel accepted for form gaussian")
+expect_true(
+  kl_identify(krp) == "repel",
+  info = "identify repel accepted for form gaussian"
+)
 for (bad in list(
   list(form = "dlnm"),
   list(form = "discrete"),
@@ -1103,26 +1113,26 @@ for (bad in list(
   list(repel = list(lag_scale = 0)),
   list(repel = list(erf_grid = c(0, 1)))
 )) {
-  expect(
+  expect_true(
     inherits(
       try(kl_identify(modifyList(krp, bad)), silent = TRUE),
       "try-error"
     ),
-    sprintf(
+    info = sprintf(
       "identify repel refused with %s",
       paste(names(unlist(bad)), unlist(bad), collapse = ", ")
     )
   )
 }
 rc <- kl_repel_cfg(krp)
-expect(
+expect_true(
   identical(
     rc,
     list(lag_scale = 3, erf_scale = 0.5, erf_grid = c(-1.5, -0.75, 0.75, 1.5))
   ),
-  "repel defaults: lag_scale 3, erf_scale 0.5, grid -1.5 / -0.75 / 0.75 / 1.5"
+  info = "repel defaults: lag_scale 3, erf_scale 0.5, grid -1.5 / -0.75 / 0.75 / 1.5"
 )
-expect(
+expect_true(
   identical(
     kl_repel_cfg(
       kcfg_repel_def <- modifyList(
@@ -1132,36 +1142,39 @@ expect(
     ),
     rc
   ),
-  "kl_repel_cfg() fallbacks == get_default_options() occurrence.kernel.repel"
+  info = "kl_repel_cfg() fallbacks == get_default_options() occurrence.kernel.repel"
 )
 krp$prior_grouping <- list(source = "kl_toy", membership = TRUE)
 lv4 <- levels(droplevels(m$data$country))
 pr <- kl_prior_partition(krp, lv4, groupings_dir = gdir)
-expect(
+expect_true(
   pr$use &&
     pr$K == 3L &&
     identical(pr$class_labels, c("klc1", "klc2", "klc3")) &&
     identical(colnames(pr$A), c("g_east", "g_south")) &&
     identical(pr$groups, c("g_east", "g_south")),
-  "repel partition: K = kernel.classes (3 classes, 2 groups), A = countries x groups, labels klc<k>"
+  info = "repel partition: K = kernel.classes (3 classes, 2 groups), A = countries x groups, labels klc<k>"
 )
 pr2 <- kl_prior_partition(
   modifyList(krp, list(classes = 2L)),
   lv4,
   groupings_dir = gdir
 )
-expect(pr2$K == 2L && ncol(pr2$A) == 2L, "repel partition: K = 2 with 2 groups")
+expect_true(
+  pr2$K == 2L && ncol(pr2$A) == 2L,
+  info = "repel partition: K = 2 with 2 groups"
+)
 krc <- krp
 krc$spatial$adjacency <- "kl_toy_adj"
 krc$prior_grouping$contiguity <- list(enable = TRUE, weight = 0.5)
 pcr <- suppressMessages(kl_prior_partition(krc, lv4, groupings_dir = gdir))
-expect(
+expect_true(
   isTRUE(all.equal(unname(pcr$A["C01", ]), c(0.75, 0.25))),
-  "repel + membership: contiguity mix accepted"
+  info = "repel + membership: contiguity mix accepted"
 )
 krn <- krc
 krn$prior_grouping$membership <- NULL
-expect(
+expect_true(
   inherits(
     try(
       suppressMessages(kl_prior_partition(krn, lv4, groupings_dir = gdir)),
@@ -1169,11 +1182,11 @@ expect(
     ),
     "try-error"
   ),
-  "repel without membership: contiguity refused (A unused)"
+  info = "repel without membership: contiguity refused (A unused)"
 )
 mr <- modifyList(m, list(kcfg = krp))
 sdr <- suppressWarnings(build_kl_latent_standata(mr, pr, NULL))
-expect(
+expect_true(
   sdr$kl_use_pg == 1L &&
     all(sdr$kl_A == 0) &&
     identical(dim(sdr$kl_A), c(4L, 3L)) &&
@@ -1183,9 +1196,9 @@ expect(
     sdr$kl_erf_ordered == 0L &&
     sdr$kl_field_cols == 3L &&
     sdr$kl_mu_normal == 0L,
-  "repel data: kappa on, kappa * A zero, C x G pull matrix, free centres, symmetric field, uniform kmu"
+  info = "repel data: kappa on, kappa * A zero, C x G pull matrix, free centres, symmetric field, uniform kmu"
 )
-expect(
+expect_true(
   isTRUE(all.equal(
     sdr$kl_rep_V,
     .kl_basis_centred(m$meta, rc$erf_grid, 0),
@@ -1194,7 +1207,7 @@ expect(
     sdr$kl_rep_NX == 4L &&
     sdr$kl_rep_lag_scale == 3 &&
     sdr$kl_rep_erf_scale == 0.5,
-  "repel data: centred exposure basis at the grid, scales"
+  info = "repel data: centred exposure basis at the grid, scales"
 )
 krp0 <- krp
 krp0$prior_grouping$membership <- NULL
@@ -1203,17 +1216,17 @@ sdr0 <- suppressWarnings(build_kl_latent_standata(
   pr,
   NULL
 ))
-expect(
+expect_true(
   sdr0$kl_use_pg == 0L &&
     sdr0$kl_rep_G == 0L &&
     identical(dim(sdr0$kl_rep_A), c(4L, 0L)),
-  "repel, membership off: no pull (registry only names the classes)"
+  info = "repel, membership off: no pull (registry only names the classes)"
 )
-expect(
+expect_true(
   is.null(
     sdx_def <- suppressWarnings(build_kl_latent_standata(m, pg, NULL))$kl_rep_NX
   ),
-  "default data carries no repel entries (the default program declares none)"
+  info = "default data carries no repel entries (the default program declares none)"
 )
 code_r <- patch_kl_latent_class_stancode(sc, m$meta, repel = TRUE)
 Lr <- strsplit(code_r, "\n", fixed = TRUE)[[1]]
@@ -1224,9 +1237,9 @@ ids_r <- sub(
   db_r[!grepl("^\\s*//", db_r) & grepl(";", db_r)],
   perl = TRUE
 )
-expect(
+expect_true(
   all(ids_r %in% names(sdr)) && all(c("kl_rep_V", "kl_rep_A") %in% ids_r),
-  sprintf(
+  info = sprintf(
     "repel program: every declared data identifier supplied (missing: %s)",
     paste(setdiff(ids_r, names(sdr)), collapse = ",")
   )
@@ -1235,34 +1248,37 @@ strip <- as.character(code_r)
 for (fr in c(.KL_STAN_REPEL_DATA, .KL_STAN_REPEL_PARAMS, .KL_STAN_REPEL_TP)) {
   strip <- sub(paste0("\n", fr), "", strip, fixed = TRUE)
 }
-expect(
+expect_true(
   identical(
     strsplit(strip, "\n", fixed = TRUE)[[1]][-1],
     strsplit(code, "\n", fixed = TRUE)[[1]][-1]
   ) &&
     grepl("identify repel", Lr[1]),
-  "repel program = the default program plus the repel fragments (header notes identify repel)"
+  info = "repel program = the default program plus the repel fragments (header notes identify repel)"
 )
 if (!inherits(try(cmdstanr::cmdstan_version(), silent = TRUE), "try-error")) {
   f <- tempfile(fileext = ".stan")
   writeLines(code_r, f)
-  expect(
+  expect_true(
     isTRUE(cmdstanr::cmdstan_model(f, compile = FALSE)$check_syntax(
       quiet = TRUE
     )),
-    "repel program passes stanc"
+    info = "repel program passes stanc"
   )
 }
 inr <- make_kl_class_inits(sdr, pr, krp, 2L, strategy = "spread")
-expect(
+expect_true(
   identical(dim(inr[[1]]$kgrp), c(2L, 3L)) &&
     all(inr[[1]]$kgrp == 0) &&
     length(inr[[1]]$kmu_free) == 3L &&
     length(unique(round(inr[[1]]$kmu_free, 6))) == 3L,
-  "repel inits: zero group logits, three distinct free centres"
+  info = "repel inits: zero group logits, three distinct free centres"
 )
-expect(kl_init_strategy(krp, sdr) == "spread", "repel: init auto = spread")
-expect(
+expect_true(
+  kl_init_strategy(krp, sdr) == "spread",
+  info = "repel: init auto = spread"
+)
+expect_true(
   grepl("-K3-pgkltoy-mem.*-idrepel$", .kl_token(krp)) &&
     grepl(
       "-idrepel-rl2-rs0p25-rgm1_1-a0p05$",
@@ -1282,19 +1298,19 @@ expect(
       "-idseed$",
       .kl_token(modifyList(krp, list(identify = "seed", alpha = 0.05)))
     ),
-  "artefact token: -idrepel, then repel scales / grid / alpha only when not default (alpha only under repel)"
+  info = "artefact token: -idrepel, then repel scales / grid / alpha only when not default (alpha only under repel)"
 )
 
 cat("\n[4i] identify seed + kernel.repel.enable: seeded labels, repulsion on\n")
 ksr <- kgs
 ksr$repel <- list(enable = TRUE)
-expect(
+expect_true(
   kl_identify(ksr) == "seed" &&
     kl_repel_on(ksr) &&
     !kl_repel_on(kgs) &&
     kl_repel_on(krp) &&
     !kl_repel_on(modifyList(krp, list(identify = "anchor"))),
-  "kl_repel_on: identify repel always, seed only with repel.enable"
+  info = "kl_repel_on: identify repel always, seed only with repel.enable"
 )
 for (bad in list(
   list(identify = "anchor"),
@@ -1302,12 +1318,12 @@ for (bad in list(
   list(form = "dlnm"),
   list(repel = list(lag_scale = -1))
 )) {
-  expect(
+  expect_true(
     inherits(
       try(kl_identify(modifyList(ksr, bad)), silent = TRUE),
       "try-error"
     ),
-    sprintf(
+    info = sprintf(
       "repel.enable refused with %s",
       paste(names(unlist(bad)), unlist(bad), collapse = ", ")
     )
@@ -1319,7 +1335,7 @@ sds <- suppressWarnings(build_kl_latent_standata(
   NULL,
   threads = 4L
 ))
-expect(
+expect_true(
   sds$kl_rep_NX == 4L &&
     sds$kl_rep_G == 0L &&
     identical(dim(sds$kl_rep_A), c(nlevels(droplevels(m$data$country)), 0L)) &&
@@ -1327,21 +1343,21 @@ expect(
     sds$kl_use_pg == sdg$kl_use_pg &&
     sds$kl_field_cols == sdg$kl_field_cols &&
     identical(as.integer(sds$kl_fix), as.integer(sdg$kl_fix)),
-  "seed + repel data: repulsion grid / scales, no label-free pull (G = 0); seeds, labelled pull, field as seed"
+  info = "seed + repel data: repulsion grid / scales, no label-free pull (G = 0); seeds, labelled pull, field as seed"
 )
-expect(
+expect_true(
   all(ids_r %in% names(sds)),
-  sprintf(
+  info = sprintf(
     "seed + repel: every data identifier of the repel program supplied (missing: %s)",
     paste(setdiff(ids_r, names(sds)), collapse = ",")
   )
 )
 ins <- make_kl_class_inits(sds, pg, ksr, 1L, strategy = "spread")[[1]]
-expect(
+expect_true(
   is.null(ins$kgrp),
-  "seed + repel inits: no group logits (no label-free pull)"
+  info = "seed + repel inits: no group logits (no label-free pull)"
 )
-expect(
+expect_true(
   grepl(
     "-idseed-rp-a0p5$",
     .kl_token(modifyList(
@@ -1363,7 +1379,7 @@ expect(
         list(identify = "seed", alpha = 0.5, repel = list(enable = FALSE))
       ))
     ),
-  "artefact token: -idseed-rp (+ repel scales / alpha when not default) only with repel.enable"
+  info = "artefact token: -idseed-rp (+ repel scales / alpha when not default) only with repel.enable"
 )
 ksi <- ksr
 ksi$spatial$enable <- TRUE
@@ -1374,7 +1390,7 @@ sdsi <- suppressWarnings(build_kl_latent_standata(
   adj,
   threads = 4L
 ))
-expect(
+expect_true(
   sdsi$kl_use_sp == 1L &&
     sdsi$kl_sp_dagar == 0L &&
     sdsi$kl_field_cols == pg$K - 1L &&
@@ -1382,29 +1398,29 @@ expect(
     sdsi$kl_rep_NX == 4L &&
     sdsi$kl_rep_G == 0L &&
     identical(as.integer(sdsi$kl_fix), as.integer(sds$kl_fix)),
-  "seed + repel + ICAR data: field with a reference class (K - 1 columns), repulsion and seeds as seed + repel"
+  info = "seed + repel + ICAR data: field with a reference class (K - 1 columns), repulsion and seeds as seed + repel"
 )
-expect(
+expect_true(
   all(ids_r %in% names(sdsi)),
-  sprintf(
+  info = sprintf(
     "seed + repel + ICAR: every data identifier of the repel program supplied (missing: %s)",
     paste(setdiff(ids_r, names(sdsi)), collapse = ",")
   )
 )
-expect(
+expect_true(
   grepl("-idseed-rp-a0p5$", .kl_token(modifyList(ksi, list(alpha = 0.5)))),
-  "seed + repel + ICAR: kernel token as seed + repel (the -sp token comes from the spatial block)"
+  info = "seed + repel + ICAR: kernel token as seed + repel (the -sp token comes from the spatial block)"
 )
 
 cat("\n[4j] kernel.lag_re: country lag offsets (program variant)\n")
 kll <- kgs
 kll$lag_re <- list(enable = TRUE, sd = 2)
-expect(
+expect_true(
   kl_lag_re_on(kll) &&
     !kl_lag_re_on(kgs) &&
     identical(kl_lag_re_cfg(kll)$sd, 2) &&
     !inherits(try(kl_engine(kll), silent = TRUE), "try-error"),
-  "kl_lag_re_on / kl_lag_re_cfg: on with lag_re.enable, sd 2, accepted by kl_engine"
+  info = "kl_lag_re_on / kl_lag_re_cfg: on with lag_re.enable, sd 2, accepted by kl_engine"
 )
 for (bad in list(
   list(form = "dlnm"),
@@ -1412,12 +1428,12 @@ for (bad in list(
   list(lag_re = list(enable = TRUE, sd = 0)),
   list(lag_re = list(enable = TRUE, sd = -1))
 )) {
-  expect(
+  expect_true(
     inherits(
       try(kl_lag_re_cfg(modifyList(kll, bad)), silent = TRUE),
       "try-error"
     ),
-    sprintf(
+    info = sprintf(
       "lag_re refused with %s",
       paste(names(unlist(bad)), unlist(bad), collapse = ", ")
     )
@@ -1426,32 +1442,32 @@ for (bad in list(
 k1 <- resolve_kernel_cfg(kl_synthetic_opt(
   kernel = list(lag_re = list(enable = TRUE))
 ))
-expect(
+expect_true(
   inherits(try(kl_engine(k1), silent = TRUE), "try-error"),
-  "lag_re without latent classes refused"
+  info = "lag_re without latent classes refused"
 )
 k2d <- resolve_kernel_cfg(kl_synthetic_opt(kernel = list(classes = 2L)))
-expect(
+expect_true(
   !kl_lag_re_on(k2d) &&
     isTRUE(all.equal(as.numeric(k2d$lag_re[["sd"]] %||% 2), 2)),
-  "resolve_kernel_cfg: the default lag_re (enable no, sd 2) is carried and off"
+  info = "resolve_kernel_cfg: the default lag_re (enable no, sd 2) is carried and off"
 )
 code_l <- patch_kl_latent_class_stancode(sc, m$meta, lag_re = TRUE)
 Ll <- strsplit(code_l, "\n", fixed = TRUE)[[1]]
-expect(
+expect_true(
   grepl("; lag_re\\)$", Ll[1]) &&
     !grepl("lag_re", strsplit(code, "\n", fixed = TRUE)[[1]][1]),
-  "lag_re program header notes lag_re; the default header does not"
+  info = "lag_re program header notes lag_re; the default header does not"
 )
-expect(
+expect_true(
   identical(
     as.character(patch_kl_latent_class_stancode(sc, m$meta, lag_re = FALSE)),
     as.character(code)
   ),
-  "lag_re = FALSE: the default program, byte-identical"
+  info = "lag_re = FALSE: the default program, byte-identical"
 )
 lik_l <- .kl_lag_re_likelihood(.KL_STAN_LIKELIHOOD, "model")
-expect(
+expect_true(
   !grepl("kl_KBu \\* ", lik_l) &&
     lengths(regmatches(
       lik_l,
@@ -1461,9 +1477,9 @@ expect(
     grepl("kl_ptc, kl_pa", lik_l, fixed = TRUE) &&
     grepl("kl_small, kl_tixc", lik_l, fixed = TRUE) &&
     grepl("kl_tixc, kl_Yv, kl_U, kl_BW", lik_l, fixed = TRUE),
-  "lag_re likelihood: every per-class kernel term stacked by country (pair, country small / big, plain paths)"
+  info = "lag_re likelihood: every per-class kernel term stacked by country (pair, country small / big, plain paths)"
 )
-expect(
+expect_true(
   inherits(
     try(
       .kl_lag_re_likelihood(
@@ -1479,7 +1495,7 @@ expect(
     ),
     "try-error"
   ),
-  "lag_re substitution: a changed shared likelihood text fails loudly (pattern counts)"
+  info = "lag_re substitution: a changed shared likelihood text fails loudly (pattern counts)"
 )
 for (fr in c(
   .KL_STAN_LAG_RE_FUNCTIONS,
@@ -1491,9 +1507,9 @@ for (fr in c(
   .KL_STAN_LAG_RE_TP,
   .KL_STAN_LAG_RE_MODEL
 )) {
-  expect(
+  expect_true(
     grepl(sub("^\n", "", fr), code_l, fixed = TRUE),
-    sprintf(
+    info = sprintf(
       "lag_re program carries fragment %s",
       sub(
         "^\\s*//\\s*",
@@ -1540,7 +1556,7 @@ sdl <- list(
     threads = 1L
   ))
 )
-expect(
+expect_true(
   sdl$pairs_re$kl_pairs == 1L &&
     sdl$pairs_re$kl_re == 1L &&
     sdl$country_re$kl_pairs == 0L &&
@@ -1548,30 +1564,30 @@ expect(
     sdl$pairs$kl_re == 0L &&
     sdl$pairs$kl_pairs == 1L &&
     sdl$plain$kl_rs == 0L,
-  "lag_re data on every path: pairs + slopes, country + slopes, pairs, plain"
+  info = "lag_re data on every path: pairs + slopes, country + slopes, pairs, plain"
 )
 for (nm in names(sdl)) {
-  expect(
+  expect_true(
     all(ids_l %in% names(sdl[[nm]])) && identical(sdl[[nm]]$kl_lag_re_sd, 2),
-    sprintf(
+    info = sprintf(
       "lag_re program (%s): every declared data identifier supplied (missing: %s), kl_lag_re_sd 2",
       nm,
       paste(setdiff(ids_l, names(sdl[[nm]])), collapse = ",")
     )
   )
 }
-expect(
+expect_true(
   is.null(sdg$kl_lag_re_sd),
-  "default data carries no lag_re entries (the default program declares none)"
+  info = "default data carries no lag_re entries (the default program declares none)"
 )
 if (!inherits(try(cmdstanr::cmdstan_version(), silent = TRUE), "try-error")) {
   f <- tempfile(fileext = ".stan")
   writeLines(code_l, f)
-  expect(
+  expect_true(
     isTRUE(cmdstanr::cmdstan_model(f, compile = FALSE)$check_syntax(
       quiet = TRUE
     )),
-    "lag_re program passes stanc"
+    info = "lag_re program passes stanc"
   )
   code_lr <- patch_kl_latent_class_stancode(
     sc,
@@ -1581,7 +1597,7 @@ if (!inherits(try(cmdstanr::cmdstan_version(), silent = TRUE), "try-error")) {
   )
   f2 <- tempfile(fileext = ".stan")
   writeLines(code_lr, f2)
-  expect(
+  expect_true(
     isTRUE(cmdstanr::cmdstan_model(f2, compile = FALSE)$check_syntax(
       quiet = TRUE
     )) &&
@@ -1590,19 +1606,19 @@ if (!inherits(try(cmdstanr::cmdstan_version(), silent = TRUE), "try-error")) {
         strsplit(code_lr, "\n", fixed = TRUE)[[1]][1],
         fixed = TRUE
       ),
-    "repel + lag_re program passes stanc"
+    info = "repel + lag_re program passes stanc"
   )
 }
 inl <- make_kl_class_inits(sdl$pairs_re, pg, kll, 2L, strategy = "given")[[1]]
-expect(
+expect_true(
   identical(inl$klag_z, as.array(rep(0, sdl$pairs_re$kl_C))) &&
     identical(inl$klag_sd, as.array(0.5)) &&
     is.null(
       make_kl_class_inits(sdg, pg, kgs, 1L, strategy = "spread")[[1]]$klag_z
     ),
-  "lag_re inits: zero offsets, sd 0.5; none without lag_re"
+  info = "lag_re inits: zero offsets, sd 0.5; none without lag_re"
 )
-expect(
+expect_true(
   grepl(
     "-idseed-lre2$",
     .kl_token(modifyList(kgs, list(lag_re = list(enable = TRUE))))
@@ -1615,14 +1631,14 @@ expect(
       "-lre",
       .kl_token(modifyList(kgs, list(lag_re = list(enable = FALSE, sd = 1.5))))
     ),
-  "artefact token: -lre<sd> only with lag_re.enable"
+  info = "artefact token: -lre<sd> only with lag_re.enable"
 )
 
 cat(
   "\n[4k] kernel.lag_re.scale: month (pinned) vs logit (centres inside the lag window)\n"
 )
 GOLDEN_LR <- "analysis/tests/golden/kl_latent_program_lag_re.stan"
-expect(
+expect_true(
   identical(
     paste(readLines(GOLDEN_LR), collapse = "\n"),
     sub("\n$", "", as.character(code_l))
@@ -1636,9 +1652,9 @@ expect(
       )),
       as.character(code_l)
     ),
-  "scale month: the lag_re program byte-identical to the pinned golden (kl_latent_program_lag_re.stan)"
+  info = "scale month: the lag_re program byte-identical to the pinned golden (kl_latent_program_lag_re.stan)"
 )
-expect(
+expect_true(
   identical(kl_lag_re_cfg(kll)$scale, "month") &&
     identical(
       kl_lag_re_cfg(modifyList(
@@ -1648,10 +1664,10 @@ expect(
       "logit"
     ) &&
     identical(get_default_options()$occurrence$kernel$lag_re$scale, "month"),
-  "kl_lag_re_cfg: scale month by default (and in get_default_options), logit accepted"
+  info = "kl_lag_re_cfg: scale month by default (and in get_default_options), logit accepted"
 )
 for (bad in list("months", c("month", "logit"), 1)) {
-  expect(
+  expect_true(
     inherits(
       try(
         kl_lag_re_cfg(modifyList(kll, list(lag_re = list(scale = bad)))),
@@ -1659,7 +1675,7 @@ for (bad in list("months", c("month", "logit"), 1)) {
       ),
       "try-error"
     ),
-    sprintf("lag_re.scale '%s' refused", paste(bad, collapse = ","))
+    info = sprintf("lag_re.scale '%s' refused", paste(bad, collapse = ","))
   )
 }
 kllg <- modifyList(kll, list(lag_re = list(scale = "logit", sd = 0.2)))
@@ -1670,9 +1686,9 @@ code_g <- patch_kl_latent_class_stancode(
   lag_re_scale = "logit"
 )
 Lg <- strsplit(code_g, "\n", fixed = TRUE)[[1]]
-expect(
+expect_true(
   grepl("; lag_re logit\\)$", Lg[1]),
-  "logit program header notes 'lag_re logit'"
+  info = "logit program header notes 'lag_re logit'"
 )
 for (fr in c(
   .KL_STAN_LAG_RE_FUNCTIONS_LOGIT,
@@ -1684,9 +1700,9 @@ for (fr in c(
   .KL_STAN_LAG_RE_TP_LOGIT,
   .KL_STAN_LAG_RE_MODEL
 )) {
-  expect(
+  expect_true(
     grepl(sub("^\n", "", fr), code_g, fixed = TRUE),
-    sprintf(
+    info = sprintf(
       "logit program carries fragment %s",
       sub(
         "^\\s*//\\s*",
@@ -1697,24 +1713,24 @@ for (fr in c(
   )
 }
 nbw <- function(x, f) lengths(regmatches(x, gregexpr(f, x, fixed = TRUE)))
-expect(
+expect_true(
   nbw(code_g, "kl_lag_re_bw_cent(kl_KBl, kl_lags, kccent, kksd)") == 8L &&
     nbw(code_g, "kl_lag_re_bw(kl_KBl") == 0L &&
     !grepl("kmu[k] - d[c]", code_g, fixed = TRUE),
-  "logit program: every kernel term reads the centres kccent (model + gq), no month kernel left"
+  info = "logit program: every kernel term reads the centres kccent (model + gq), no month kernel left"
 )
 lik_g <- .kl_lag_re_likelihood(.KL_STAN_LIKELIHOOD, "model", "logit")
-expect(
+expect_true(
   nbw(lik_g, "kl_lag_re_bw_cent(") == nbw(lik_l, "kl_lag_re_bw(") &&
     !grepl("kl_KBu \\* ", lik_g),
-  "logit likelihood: the same substitutions as month, on kl_lag_re_bw_cent"
+  info = "logit likelihood: the same substitutions as month, on kl_lag_re_bw_cent"
 )
 # R mirror of the Stan centre map (the formula the summaries rely on)
 cent <- function(kmu, d, lo = -11, hi = 11) {
   p <- pmin(pmax((kmu - lo) / (hi - lo), 1e-9), 1 - 1e-9)
   lo + (hi - lo) * stats::plogis(stats::qlogis(p) + d)
 }
-expect(
+expect_true(
   isTRUE(all.equal(cent(3, 0), 3)) &&
     all(cent(c(-11, -5, 0, 9, 11), c(-50, 3, 8, 20, 50)) >= -11) &&
     all(cent(c(-11, -5, 0, 9, 11), c(-50, 3, 8, 20, 50)) <= 11) &&
@@ -1725,7 +1741,7 @@ expect(
       22 / 4,
       tolerance = 1e-6
     )),
-  "centre map: zero offset = kmu, always inside [-11, 11], finite at the window edge, slope (hi - lo) / 4 at the centre"
+  info = "centre map: zero offset = kmu, always inside [-11, 11], finite at the window edge, slope (hi - lo) / 4 at the centre"
 )
 sdg_l <- suppressWarnings(build_kl_latent_standata(
   modifyList(m, list(kcfg = kllg)),
@@ -1740,18 +1756,18 @@ ids_g <- sub(
   dbg[!grepl("^\\s*//", dbg) & grepl(";", dbg)],
   perl = TRUE
 )
-expect(
+expect_true(
   all(ids_g %in% names(sdg_l)) && identical(sdg_l$kl_lag_re_sd, 0.2),
-  "logit program: every declared data identifier supplied, kl_lag_re_sd 0.2 (logit units)"
+  info = "logit program: every declared data identifier supplied, kl_lag_re_sd 0.2 (logit units)"
 )
 if (!inherits(try(cmdstanr::cmdstan_version(), silent = TRUE), "try-error")) {
   f3 <- tempfile(fileext = ".stan")
   writeLines(code_g, f3)
-  expect(
+  expect_true(
     isTRUE(cmdstanr::cmdstan_model(f3, compile = FALSE)$check_syntax(
       quiet = TRUE
     )),
-    "logit lag_re program passes stanc"
+    info = "logit lag_re program passes stanc"
   )
   code_gr <- patch_kl_latent_class_stancode(
     sc,
@@ -1762,21 +1778,21 @@ if (!inherits(try(cmdstanr::cmdstan_version(), silent = TRUE), "try-error")) {
   )
   f4 <- tempfile(fileext = ".stan")
   writeLines(code_gr, f4)
-  expect(
+  expect_true(
     isTRUE(cmdstanr::cmdstan_model(f4, compile = FALSE)$check_syntax(
       quiet = TRUE
     )),
-    "repel + logit lag_re program passes stanc"
+    info = "repel + logit lag_re program passes stanc"
   )
 }
-expect(
+expect_true(
   grepl("-idseed-lrl0p2$", .kl_token(kllg)) &&
     grepl("-idseed-lre2$", .kl_token(kll)) &&
     !grepl(
       "-lr",
       .kl_token(modifyList(kllg, list(lag_re = list(enable = FALSE))))
     ),
-  "artefact token: -lrl<sd> under scale logit, -lre<sd> under month, none when off"
+  info = "artefact token: -lrl<sd> under scale logit, -lre<sd> under month, none when off"
 )
 # summaries / figure: the logit draws carry kccent, read in place of kmu + kclag
 fk <- list(
@@ -1801,7 +1817,7 @@ fk <- list(
   ))
 )
 cs <- kl_country_lag_summary(fk)
-expect(
+expect_true(
   all(cs$scale == "logit") &&
     all(cs$lag_mean <= 11) &&
     cs$lag_mean[1] > 10.9 &&
@@ -1809,7 +1825,7 @@ expect(
       cs$lag_mean[2],
       0.001 * cent(-2, -1) + 0.999 * cent(5, -1)
     )),
-  "kl_country_lag_summary (logit): country lag from kccent, inside the window"
+  info = "kl_country_lag_summary (logit): country lag from kccent, inside the window"
 )
 fm <- fk
 fm$draws <- posterior::subset_draws(
@@ -1817,10 +1833,10 @@ fm$draws <- posterior::subset_draws(
   variable = "kccent",
   exclude = TRUE
 )
-expect(
+expect_true(
   all(kl_country_lag_summary(fm)$scale == "month") &&
     kl_country_lag_summary(fm)$lag_mean[1] > 27,
-  "kl_country_lag_summary (month): kmu + kclag, unbounded"
+  info = "kl_country_lag_summary (month): kmu + kclag, unbounded"
 )
 
 # Naming: exchangeable classes relabelled per draw, then named after the registry.
@@ -1863,40 +1879,40 @@ Areg <- matrix(
 )
 rr <- kl_repel_relabel(dr, 3L, Areg)
 rd <- as.data.frame(rr$draws)
-expect(
+expect_true(
   identical(rr$labels, c("g_a", "g_c", "klc3")),
-  "naming, K > G: classes named after their registry group in registry order, the extra class klc3"
+  info = "naming, K > G: classes named after their registry group in registry order, the extra class klc3"
 )
-expect(
+expect_true(
   all(rd[["kmu[1]"]] == 4) &&
     all(rd[["kmu[2]"]] == 9) &&
     all(rd[["kmu[3]"]] == -5) &&
     all(rd[["kbeta[1,2]"]] == 3) &&
     all(abs(rd[["kl_log_resp[3,3]"]] - log(.9)) < 1e-12),
-  "relabelling: every draw aligned (kmu, kbeta, responsibilities follow their class)"
+  info = "relabelling: every draw aligned (kmu, kbeta, responsibilities follow their class)"
 )
-expect(
+expect_true(
   identical(sort(rr$table$n), c(6L, 6L)) &&
     rr$naming$passes <= 3L &&
     identical(rr$naming$assignment, c("g_a", "g_c", NA)),
-  "relabel table: two sampled labellings; naming record stored"
+  info = "relabel table: two sampled labellings; naming record stored"
 )
 rr_b <- kl_repel_relabel(dr, 3L, Areg)
-expect(
+expect_true(
   identical(rr_b$labels, rr$labels) && identical(as.data.frame(rr_b$draws), rd),
-  "relabelling and naming deterministic"
+  info = "relabelling and naming deterministic"
 )
 A3g <- cbind(Areg, g_z = 0)
 A3g[, "g_c"] <- c(0, 0, 0, 1, 1)
 A3g[, "g_z"] <- c(0, 0, 1, 0, 0)
 A4g <- cbind(A3g, g_w = 0)
 rr4 <- kl_repel_relabel(dr, 3L, A4g)
-expect(
+expect_true(
   identical(rr4$labels, c("g_a", "g_c", "g_z")),
-  "naming, K < G: three classes take the three overlapping groups, the empty group names nothing"
+  info = "naming, K < G: three classes take the three overlapping groups, the empty group names nothing"
 )
 rr0 <- kl_repel_relabel(dr, 3L, NULL)
-expect(
+expect_true(
   identical(rr0$labels, c("klc1", "klc2", "klc3")) &&
     identical(
       vapply(
@@ -1906,14 +1922,14 @@ expect(
       ),
       c(-5, 4, 9)
     ),
-  "no registry: klc<k> by posterior median lag"
+  info = "no registry: klc<k> by posterior median lag"
 )
-expect(
+expect_true(
   identical(.kl_assign_max(matrix(c(1, 1, 0, 2), 2)), c(1L, 2L)) &&
     identical(.kl_assign_max(matrix(c(5, 4), 2, 1)), c(1L, NA)) &&
     nrow(.kl_perm_matrix(4L)) == 24L &&
     !anyDuplicated(apply(.kl_perm_matrix(4L), 1, paste, collapse = "")),
-  "assignment helper: one-to-one maximum, left-over class NA; permutations complete"
+  info = "assignment helper: one-to-one maximum, left-over class NA; permutations complete"
 )
 
 # [5] artefact names distinct across lag range / engine / K / prior / spatial
@@ -2104,28 +2120,28 @@ paths <- c(
     "fit"
   )
 )
-expect(
+expect_true(
   !anyDuplicated(paths),
-  "fit paths distinct across lag range / engine / K / prior / ICAR / DAGAR / backend"
+  info = "fit paths distinct across lag range / engine / K / prior / ICAR / DAGAR / backend"
 )
-expect(
+expect_true(
   grepl("_cb-enso_lags-m11to11_ns3_kl\\.rds$", basename(paths[["base"]])),
-  "kernel tokens in the name"
+  info = "kernel tokens in the name"
 )
-expect(
+expect_true(
   grepl("-rec[-_]", basename(paths[["gsdac"]])) &&
     !grepl("-sda", basename(paths[["gsdac"]])) &&
     grepl("-re[-_]", basename(paths[["gseed"]])),
-  "re_slope.adm1 = no: -rec token (country deviations only), no -sda token"
+  info = "re_slope.adm1 = no: -rec token (country deviations only), no -sda token"
 )
-expect(
+expect_true(
   grepl("-re-sdcp0p15", basename(paths[["gsdcp"]])) &&
     !grepl("-sdcp", basename(paths[["gseed"]])),
-  "country sd prior scale: -sdcp<s> when not 0.35, no token at the default"
+  info = "country sd prior scale: -sdcp<s> when not 0.35, no token at the default"
 )
-expect(
+expect_true(
   make_run_file(o, "kl_resp") != make_run_file(o, "kl_partition"),
-  "kl_* kinds distinct"
+  info = "kl_* kinds distinct"
 )
 
 # [6] refusals -----------------------------------------------------------------------
@@ -2141,24 +2157,24 @@ od$occurrence$dlnm <- list(
   variables = list(enso = list(lags = list(-11, 11)))
 )
 kd <- resolve_kernel_cfg(od)
-expect(
+expect_true(
   is.null(kd$prior_mu) && .kl_prior_strings(kd)$mu == "uniform(-11, 11)",
-  "absent prior_mu -> uniform kmu prior (not prior_mu_sd)"
+  info = "absent prior_mu -> uniform kmu prior (not prior_mu_sd)"
 )
 od$occurrence$backend <- "brms_kl"
 od$occurrence$kernel$prior_grouping$source <- "enso_grouping"
-expect(
+expect_true(
   !grepl("-kap", basename(make_run_file(od, "fit"))),
-  "absent kappa -> no fixed-kappa token (not kappa_prior_sd)"
+  info = "absent kappa -> no fixed-kappa token (not kappa_prior_sd)"
 )
 sdd <- suppressWarnings(build_kl_latent_standata(
   m,
   kl_prior_partition(kcfg, lv),
   NULL
 ))
-expect(
+expect_true(
   sdd$kl_kappa_fixed == 0L && sdd$kl_mu_normal == 0L,
-  "data: kappa estimated, kmu prior uniform by default"
+  info = "data: kappa estimated, kmu prior uniform by default"
 )
 
 cat("\n[5c] rows brms would drop are dropped up front\n")
@@ -2176,11 +2192,11 @@ sdna <- suppressWarnings(build_kl_latent_standata(
   kl_prior_partition(kcfg, lv),
   NULL
 ))
-expect(
+expect_true(
   nrow(mna$data) == nrow(panel) - 2L &&
     sdna$N == nrow(mna$data) &&
     length(sdna$kl_ctry) == sdna$N,
-  "NA rows dropped; brms N == country index length"
+  info = "NA rows dropped; brms N == country index length"
 )
 
 # [6] config refusals
@@ -2188,29 +2204,35 @@ cat("\n[6] config refusals\n")
 bad <- function(f) inherits(try(f(), silent = TRUE), "try-error")
 o2 <- opt
 o2$occurrence$covariates$enso <- TRUE
-expect(
+expect_true(
   bad(function() resolve_kernel_cfg(o2)),
-  "linear covariates.enso refused (double count)"
+  info = "linear covariates.enso refused (double count)"
 )
 o3 <- opt
 o3$occurrence$dlnm$variables <- list(mean_precip = list(lags = list(0, 3)))
-expect(
+expect_true(
   bad(function() resolve_kernel_cfg(o3)),
-  "kernel variable other than enso refused"
+  info = "kernel variable other than enso refused"
 )
 k4 <- kcfg
 k4$engine <- "brms"
-expect(bad(function() kl_engine(k4)), "engine brms with latent classes refused")
+expect_true(
+  bad(function() kl_engine(k4)),
+  info = "engine brms with latent classes refused"
+)
 k5 <- resolve_kernel_cfg(kl_synthetic_opt(
   kernel = list(spatial = list(enable = TRUE))
 ))
-expect(
+expect_true(
   bad(function() kl_engine(k5)),
-  "spatial term without latent classes refused"
+  info = "spatial term without latent classes refused"
 )
 k6 <- kcfg
 k6$spatial$prior <- "car"
-expect(bad(function() kl_spatial_prior(k6)), "unknown spatial prior refused")
+expect_true(
+  bad(function() kl_spatial_prior(k6)),
+  info = "unknown spatial prior refused"
+)
 
 # [7] TTLO level none (occurrence.ttlo_no_prior_level): the 8-level factor
 #     reaches the brms_kl model and its standata
@@ -2228,10 +2250,10 @@ d8[i8[16:30]] <- as.numeric(as.Date(p8$t_start[i8[16:30]])) -
   as.numeric(.TTLO_ORIGIN)
 p8$time_to_last_outbreak <- d8
 p8 <- make_time_to_last_outbreak_cat(p8, no_prior_level = TRUE)
-expect(
+expect_true(
   identical(levels(p8$time_to_last_outbreak), c(.TTLO_LEVELS, "none")) &&
     sum(p8$time_to_last_outbreak == "none") == 30L,
-  "8-level factor, 30 rows at level none"
+  info = "8-level factor, 30 rows at level none"
 )
 o8 <- opt
 o8$occurrence$ttlo_no_prior_level <- TRUE
@@ -2245,34 +2267,32 @@ m8 <- kl_sort_by_country(suppressMessages(assemble_kl_model(
   .occ_baseline_block("cyclic"),
   k8
 )))
-expect(
+expect_true(
   "time_to_last_outbreak" %in%
     m8$terms$fixed_terms &&
     any(grepl("^\\(time_to_last_outbreak - 1 \\|", m8$terms$re_terms)),
-  "TTLO fixed term and country slope in the linear part"
+  info = "TTLO fixed term and country slope in the linear part"
 )
 sd8 <- suppressWarnings(build_kl_latent_standata(
   m8,
   kl_prior_partition(k8, lv),
   NULL
 ))
-expect(
+expect_true(
   sd8$N == nrow(m8$data) &&
     "time_to_last_outbreaknone" %in% colnames(sd8$X_lin) &&
     !any(grepl("^time_to_last_outbreak01", colnames(sd8$X_lin))),
-  "standata: every row kept, a 'none' column in X_lin, [0,1) the reference"
+  info = "standata: every row kept, a 'none' column in X_lin, [0,1) the reference"
 )
-expect(
+expect_true(
   grepl(
     "_ttn$",
     tools::file_path_sans_ext(basename(make_occ_run_file(o8, "fit")))
   ) &&
     !grepl("_ttn", basename(make_occ_run_file(opt, "fit"))),
-  "fit name token _ttn only with the level on"
+  info = "fit name token _ttn only with the level on"
 )
 
-cat(sprintf("\n=== %d passed, %d failed ===\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1)
-}
 cat("PASS  test_kl_stan_patch\n")
+
+test_done()

@@ -14,8 +14,6 @@
 
 source("analysis/utils/dependence.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 set.seed(20260831)
@@ -46,15 +44,18 @@ u_nb <- as.vector(.pit_nb_from_draws(
   y_sim
 ))
 
-expect(all(u_nb >= 0 & u_nb <= 1), "NB PIT values lie in [0, 1]")
+expect_true(all(u_nb >= 0 & u_nb <= 1), info = "NB PIT values lie in [0, 1]")
 ks_nb <- suppressWarnings(stats::ks.test(u_nb, "punif"))
-expect(
+expect_true(
   ks_nb$p.value > 0.01,
-  sprintf("NB PIT is consistent with Uniform(0,1) (KS p = %.3f)", ks_nb$p.value)
+  info = sprintf(
+    "NB PIT is consistent with Uniform(0,1) (KS p = %.3f)",
+    ks_nb$p.value
+  )
 )
-expect(
+expect_true(
   abs(mean(u_nb) - 0.5) < 0.03,
-  sprintf("NB PIT mean close to 0.5 (got %.3f)", mean(u_nb))
+  info = sprintf("NB PIT mean close to 0.5 (got %.3f)", mean(u_nb))
 )
 
 # ---------------------------------------------------------------------------
@@ -103,24 +104,27 @@ pit_dur <- .pit_duration_from_draws(
 )
 u_dur <- as.vector(pit_dur$u)
 
-expect(length(u_dur) == n_ep, "one PIT value per episode")
-expect(all(u_dur >= 0 & u_dur <= 1), "duration PIT values lie in [0, 1]")
+expect_true(length(u_dur) == n_ep, info = "one PIT value per episode")
+expect_true(
+  all(u_dur >= 0 & u_dur <= 1),
+  info = "duration PIT values lie in [0, 1]"
+)
 ks_dur <- suppressWarnings(stats::ks.test(u_dur, "punif"))
-expect(
+expect_true(
   ks_dur$p.value > 0.01,
-  sprintf(
+  info = sprintf(
     "censored duration PIT is consistent with Uniform(0,1) (KS p = %.3f)",
     ks_dur$p.value
   )
 )
-expect(
+expect_true(
   abs(mean(u_dur) - 0.5) < 0.03,
-  sprintf("duration PIT mean close to 0.5 (got %.3f)", mean(u_dur))
+  info = sprintf("duration PIT mean close to 0.5 (got %.3f)", mean(u_dur))
 )
 frac_censored <- mean(pit_dur$ended == 0)
-expect(
+expect_true(
   frac_censored > 0.05 && frac_censored < 0.95,
-  sprintf(
+  info = sprintf(
     "synthetic panel mixes censored and uncensored episodes (censored frac = %.2f)",
     frac_censored
   )
@@ -154,10 +158,13 @@ pit_b <- list(u = matrix(u2, nrow = 1), episode_id = ep_ids)
 
 tau_res <- paired_kendall_tau(pit_a, pit_b, min_n = 5L)
 
-expect(tau_res$n_common == n_pair, "all synthetic episodes are paired")
-expect(
+expect_true(
+  tau_res$n_common == n_pair,
+  info = "all synthetic episodes are paired"
+)
+expect_true(
   abs(tau_res$overall$mean - tau_true) < 0.05,
-  sprintf(
+  info = sprintf(
     "recovered tau (%.3f) close to injected tau (%.3f) from rho = %.2f",
     tau_res$overall$mean,
     tau_true,
@@ -171,9 +178,9 @@ z2b <- stats::rnorm(n_pair)
 pit_a0 <- list(u = matrix(stats::pnorm(z1b), nrow = 1), episode_id = ep_ids)
 pit_b0 <- list(u = matrix(stats::pnorm(z2b), nrow = 1), episode_id = ep_ids)
 tau0 <- paired_kendall_tau(pit_a0, pit_b0, min_n = 5L)
-expect(
+expect_true(
   abs(tau0$overall$mean) < 0.05,
-  sprintf(
+  info = sprintf(
     "independent margins give tau close to 0 (got %.3f)",
     tau0$overall$mean
   )
@@ -183,17 +190,17 @@ expect(
 # confirm a group below min_n is dropped rather than erroring.
 grp <- setNames(rep(c("A", "B"), length.out = n_pair), ep_ids)
 tau_grp <- paired_kendall_tau(pit_a, pit_b, group = grp, min_n = 5L)
-expect(
+expect_true(
   !is.null(tau_grp$by_group) && all(c("A", "B") %in% names(tau_grp$by_group)),
-  "by_group breakdown reports both injected groups"
+  info = "by_group breakdown reports both injected groups"
 )
-expect(
+expect_true(
   all(vapply(
     tau_grp$by_group,
     function(g) abs(g$mean - tau_true) < 0.08,
     logical(1)
   )),
-  "each group recovers approximately the same injected tau"
+  info = "each group recovers approximately the same injected tau"
 )
 
 grp_small <- setNames(rep(NA_character_, n_pair), ep_ids)
@@ -204,12 +211,12 @@ tau_small <- suppressMessages(paired_kendall_tau(
   group = grp_small,
   min_n = 5L
 ))
-expect(
+expect_true(
   length(tau_small$by_group) == 0L,
-  "a group below min_n is dropped from by_group rather than erroring"
+  info = "a group below min_n is dropped from by_group rather than erroring"
 )
 
-expect(
+expect_true(
   inherits(
     try(
       paired_kendall_tau(
@@ -221,7 +228,7 @@ expect(
     ),
     "try-error"
   ),
-  "fewer common episodes than min_n errors rather than silently reporting a degenerate tau"
+  info = "fewer common episodes than min_n errors rather than silently reporting a degenerate tau"
 )
 
 # ---------------------------------------------------------------------------
@@ -244,16 +251,19 @@ adm1_b <- data.frame(
 ) # value_b = 2 * value_a exactly
 
 re_corr <- re_intercept_correlation(adm1_a, adm1_b)
-expect(re_corr$n == 5L, "all 5 ADM1 units join")
-expect(abs(re_corr$r - 1) < 1e-9, "perfectly linear intercepts give r = 1")
-
-re_corr2 <- re_intercept_correlation(adm1_a, adm1_b[1:3, ])
-expect(
-  re_corr2$n == 3L,
-  "join keeps only the (country, adm1_unit) pairs present in both tables"
+expect_true(re_corr$n == 5L, info = "all 5 ADM1 units join")
+expect_true(
+  abs(re_corr$r - 1) < 1e-9,
+  info = "perfectly linear intercepts give r = 1"
 )
 
-expect(
+re_corr2 <- re_intercept_correlation(adm1_a, adm1_b[1:3, ])
+expect_true(
+  re_corr2$n == 3L,
+  info = "join keeps only the (country, adm1_unit) pairs present in both tables"
+)
+
+expect_true(
   inherits(
     try(
       re_intercept_correlation(adm1_a[, c("country", "value")], adm1_b),
@@ -261,14 +271,7 @@ expect(
     ),
     "try-error"
   ),
-  "missing a required column (adm1_unit) errors rather than silently mis-joining"
+  info = "missing a required column (adm1_unit) errors rather than silently mis-joining"
 )
 
-cat(sprintf(
-  "\n== test_duration_dependence: %d passed, %d failed ==\n",
-  PASS,
-  FAIL
-))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

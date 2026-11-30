@@ -21,10 +21,6 @@ source("analysis/utils/simulator_core.R")
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 source("analysis/utils/simulations.R")
 
-PASS <- 0L
-FAIL <- 0L
-.passes <- 0L
-.fails <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat("# Phase 6 optionality / backward-compatibility tests\n\n")
@@ -92,15 +88,15 @@ cat(
   )
   expect_true(
     !warned,
-    "default has_dur = FALSE: no warning even though panel lacks active/mso"
+    info = "default has_dur = FALSE: no warning even though panel lacks active/mso"
   )
   expect_true(
     all(c("active", "mso") %in% names(warm)),
-    "return value still carries $active/$mso keys (harmless additions)"
+    info = "return value still carries $active/$mso keys (harmless additions)"
   )
   expect_true(
     all(warm$active == 0L) && all(warm$mso == 0L),
-    "active/mso default to 0 when panel carries no such columns"
+    info = "active/mso default to 0 when panel carries no such columns"
   )
 }
 
@@ -124,7 +120,7 @@ cat(
   )
   expect_true(
     !is.null(w) && grepl("no 'active'/'mso' warm-up columns", w),
-    "has_dur = TRUE: warns that panel carries no active/mso warm-up columns"
+    info = "has_dur = TRUE: warns that panel carries no active/mso warm-up columns"
   )
 }
 
@@ -173,15 +169,15 @@ cat(
 
   expect_true(
     identical(res_explicit_null$event_table, res_omitted$event_table),
-    "event_table identical: draws_dur = NULL vs. omitted"
+    info = "event_table identical: draws_dur = NULL vs. omitted"
   )
   expect_true(
     identical(res_explicit_null$monthly_summary, res_omitted$monthly_summary),
-    "monthly_summary identical: draws_dur = NULL vs. omitted"
+    info = "monthly_summary identical: draws_dur = NULL vs. omitted"
   )
   expect_true(
     !("active" %in% names(res_omitted$monthly_summary)),
-    "legacy path monthly_summary never grows an `active` column"
+    info = "legacy path monthly_summary never grows an `active` column"
   )
 }
 
@@ -282,7 +278,7 @@ cat(
   }
   expect_true(
     ok,
-    "manual rbinom() replay (same RNG stream/seed) reproduces monthly_summary$Y for every month"
+    info = "manual rbinom() replay (same RNG stream/seed) reproduces monthly_summary$Y for every month"
   )
 }
 
@@ -305,7 +301,7 @@ cat(
   )
   expect_true(
     is.null(w),
-    "occurrence-only call (opt_dur/opt_mon omitted): no warning"
+    info = "occurrence-only call (opt_dur/opt_mon omitted): no warning"
   )
 
   w2 <- tryCatch(
@@ -317,7 +313,7 @@ cat(
   )
   expect_true(
     is.null(w2),
-    "labelled call (opt_dur/opt_mon omitted): no warning"
+    info = "labelled call (opt_dur/opt_mon omitted): no warning"
   )
 
   opt_dur_mismatch <- list(baseline = "1980_2009")
@@ -330,11 +326,8 @@ cat(
   )
   expect_true(
     !is.null(w3) && grepl("duration fit", w3),
-    "opt_dur supplied with mismatched baseline -> warns (new behaviour, opt-in)"
+    info = "opt_dur supplied with mismatched baseline -> warns (new behaviour, opt-in)"
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(save = "no", status = 1L)
-}
+test_done()

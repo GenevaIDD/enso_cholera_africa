@@ -18,8 +18,6 @@ suppressPackageStartupMessages({
 })
 source("analysis/utils/base.R")
 source("analysis/utils/enso.R")
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 # --- frozen reference code -------------------------------------------------
@@ -89,61 +87,61 @@ series <- list(
 cat("# [1] bit-identical to the frozen code paths\n")
 for (nm in names(series)) {
   x <- series[[nm]]
-  expect(
+  expect_true(
     identical(classify_enso_phase(x, "episode"), old_episodes(x)),
-    sprintf("%s: episode == old .classify_enso_episodes", nm)
+    info = sprintf("%s: episode == old .classify_enso_episodes", nm)
   )
-  expect(
+  expect_true(
     identical(.classify_enso_episodes(x), old_episodes(x)),
-    sprintf("%s: .classify_enso_episodes wrapper", nm)
+    info = sprintf("%s: .classify_enso_episodes wrapper", nm)
   )
-  expect(
+  expect_true(
     identical(
       .classify_enso_episodes(x, threshold = 1, min_run = 3L),
       old_episodes(x, 1, 3L)
     ),
-    sprintf("%s: wrapper with non-default threshold / min_run", nm)
+    info = sprintf("%s: wrapper with non-default threshold / min_run", nm)
   )
-  expect(
+  expect_true(
     identical(classify_enso_phase(x, "threshold"), old_sets_labels(x)),
-    sprintf("%s: threshold == old analog-set labels", nm)
+    info = sprintf("%s: threshold == old analog-set labels", nm)
   )
   for (ph in c("elnino", "lanina")) {
     code <- if (ph == "elnino") "elnino" else "nina"
-    expect(
+    expect_true(
       identical(
         classify_enso_phase(x, "threshold") == code,
         old_in_phase(x, ph)
       ),
-      sprintf("%s: enso_event_launch in-phase (%s)", nm, ph)
+      info = sprintf("%s: enso_event_launch in-phase (%s)", nm, ph)
     )
   }
-  expect(
+  expect_true(
     identical(
       tidyr::replace_na(classify_enso_phase(x, "threshold"), "neutral"),
       old_smoothing(x)
     ),
-    sprintf("%s: report_smoothing case_when", nm)
+    info = sprintf("%s: report_smoothing case_when", nm)
   )
-  expect(
+  expect_true(
     identical(
       unname(ENSO_PHASE_LABELS[classify_enso_phase(x, "threshold")]),
       old_dataset(x)
     ),
-    sprintf("%s: report_dataset case_when", nm)
+    info = sprintf("%s: report_dataset case_when", nm)
   )
 }
 # classify_enso_analog_sets end to end (labels via classify_enso_phase) vs the frozen block.
 traj <- matrix(round(rnorm(60 * 8, 0, 0.8), 2), nrow = 60)
 traj[1:3, 4:6] <- c(0.5, 0.5, 0.5, -0.5, -0.5, -0.5, 0.49, 0.5, 0.51)
 cs <- classify_enso_analog_sets(traj, "2026-09-01")
-expect(
+expect_true(
   identical(cs$labels, old_sets_labels(cs$stat)),
-  "classify_enso_analog_sets labels unchanged"
+  info = "classify_enso_analog_sets labels unchanged"
 )
-expect(
+expect_true(
   identical(cs$definition$thresholds, list(nina = -0.5, elnino = 0.5)),
-  "classify_enso_analog_sets definition (cache meta) unchanged"
+  info = "classify_enso_analog_sets definition (cache meta) unchanged"
 )
 # enso_event_launch on a synthetic record.
 oni <- data.frame(
@@ -175,41 +173,47 @@ oni <- data.frame(
     -0.9
   )
 )
-expect(
+expect_true(
   identical(
     enso_event_launch(oni, "2015-01-01", "elnino"),
     as.Date("2014-06-01")
   ),
-  "enso_event_launch: launch before the crossing (inclusive 0.5)"
+  info = "enso_event_launch: launch before the crossing (inclusive 0.5)"
 )
-expect(
+expect_true(
   identical(
     enso_event_launch(oni, "2015-11-01", "lanina"),
     as.Date("2015-08-01")
   ),
-  "enso_event_launch: La Niña crossing at -0.5 inclusive"
+  info = "enso_event_launch: La Niña crossing at -0.5 inclusive"
 )
 
 cat("# [2] constants and definitions\n")
-expect(
+expect_true(
   identical(ENSO_PHASE_THRESHOLDS, c(nina = -0.5, elnino = 0.5)),
-  "ENSO_PHASE_THRESHOLDS = +/-0.5"
+  info = "ENSO_PHASE_THRESHOLDS = +/-0.5"
 )
-expect(identical(ENSO_EPISODE_MIN_RUN, 5L), "ENSO_EPISODE_MIN_RUN = 5")
-expect(
+expect_true(
+  identical(ENSO_EPISODE_MIN_RUN, 5L),
+  info = "ENSO_EPISODE_MIN_RUN = 5"
+)
+expect_true(
   setequal(unique(na.omit(classify_enso_phase(series$rand))), ENSO_PHASE_CODES),
-  "codes are ENSO_PHASE_CODES"
+  info = "codes are ENSO_PHASE_CODES"
 )
 for (st in names(ENSO_PHASE_STATISTICS)) {
   ep <- enso_phase_definition("episode", st)$label
   th <- enso_phase_definition("threshold", st)$label
-  expect(grepl("CPC", ep), sprintf("episode definition (%s) names CPC", st))
-  expect(
+  expect_true(
+    grepl("CPC", ep),
+    info = sprintf("episode definition (%s) names CPC", st)
+  )
+  expect_true(
     !grepl("CPC|official", th, ignore.case = TRUE),
-    sprintf("threshold definition (%s) never says CPC / official", st)
+    info = sprintf("threshold definition (%s) never says CPC / official", st)
   )
 }
-expect(
+expect_true(
   inherits(
     try(
       classify_enso_phase(1, thresholds = c(nina = 1, elnino = -1)),
@@ -217,7 +221,7 @@ expect(
     ),
     "try-error"
   ),
-  "nina >= elnino refused"
+  info = "nina >= elnino refused"
 )
 
 cat("# [3] no ONI phase literal outside the constants\n")
@@ -235,9 +239,9 @@ pat <- ">= *0\\.5\\b|<= *-0\\.5\\b|> *0\\.5\\b|< *-0\\.5\\b"
 for (f in files) {
   hits <- grep(pat, readLines(f, warn = FALSE), value = TRUE)
   hits <- hits[!grepl("^\\s*#", hits)]
-  expect(
+  expect_true(
     !length(hits),
-    sprintf(
+    info = sprintf(
       "%s: no +/-0.5 comparison literal%s",
       f,
       if (length(hits)) paste0(" (", hits[1], ")") else ""
@@ -256,17 +260,17 @@ ph <- tibble::tibble(
   TR = as.Date(c("2023-05-01", "2024-04-01", "2024-08-01")) + 15
 )
 mp <- env$smoothing_phases_from_runs(ph)
-expect(
+expect_true(
   nrow(mp) == 20L && !anyDuplicated(paste(mp$year, mp$month)),
-  "runs expand to one row per month"
+  info = "runs expand to one row per month"
 )
-expect(
+expect_true(
   identical(mp$phase[mp$year == 2023L & mp$month == 6L], "elnino") &&
     identical(mp$phase[mp$year == 2024L & mp$month == 4L], "elnino") &&
     identical(mp$phase[mp$year == 2024L & mp$month == 5L], "neutral"),
-  "episode runs map to their months (ends inclusive)"
+  info = "episode runs map to their months (ends inclusive)"
 )
-expect(
+expect_true(
   identical(
     env$smoothing_phase_rule(list(ENSO_PHASE_SMOOTHING = "threshold"))$rule,
     "threshold"
@@ -275,10 +279,7 @@ expect(
       env$smoothing_phase_rule(list(ENSO_PHASE_SMOOTHING = "episode"))$rule,
       "episode"
     ),
-  "smoothing_phase_rule follows results.derivation.enso_phase.smoothing"
+  info = "smoothing_phase_rule follows results.derivation.enso_phase.smoothing"
 )
 
-cat(sprintf("\n[test_enso_phase] %d passed, %d failed\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

@@ -15,8 +15,6 @@ suppressPackageStartupMessages({
   library(dplyr)
   library(tibble)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 for (m in c(
   "base",
@@ -88,25 +86,25 @@ D32_COLS <- c(
   "auto_excluded_threshold",
   "static_excluded"
 )
-expect(
+expect_true(
   identical(names(r$audit), D32_COLS),
-  "D32 columns pinned (rule, zero_threshold + the 01 audit)"
+  info = "D32 columns pinned (rule, zero_threshold + the 01 audit)"
 )
-expect(
+expect_true(
   all(r$audit$rule == "r2") && all(r$audit$zero_threshold == 60L),
-  "rows tagged with rule and threshold"
+  info = "rows tagged with rule and threshold"
 )
-expect(
+expect_true(
   r$totals$months_claimed == 8L &&
     r$totals$head_unclaimed == 4L &&
     r$totals$country_years == 2L,
-  "totals over the audit"
+  info = "totals over the audit"
 )
-expect(
+expect_true(
   identical(names(r$params)[1:2], c("rule", "zero_threshold")),
-  "params carry the rule"
+  info = "params carry the rule"
 )
-expect(
+expect_true(
   identical(
     names(national_zero_audit(
       tibble(
@@ -126,9 +124,9 @@ expect(
     )),
     D32_COLS[-(1:2)]
   ),
-  "national_zero_audit() writes exactly the D32 audit columns"
+  info = "national_zero_audit() writes exactly the D32 audit columns"
 )
-expect(
+expect_true(
   identical(
     .RESULTS_STAMP_BACKCOMPAT[["inputs.episode_national_zero_rule"]],
     ""
@@ -137,7 +135,7 @@ expect(
       get_default_options()$results$inputs$episode_national_zero_rule,
       ""
     ),
-  "results.inputs.episode_national_zero_rule: default and back-compat \"\""
+  info = "results.inputs.episode_national_zero_rule: default and back-compat \"\""
 )
 
 cat("\n[off] steps absent without sidecars\n")
@@ -159,16 +157,14 @@ ids_off <- names(results_steps(list2env(
   ),
   parent = emptyenv()
 )))
-expect(
+expect_true(
   "report_national_zero_audit" %in%
     ids_on &&
     !"report_national_zero_audit" %in% ids_off &&
     identical(setdiff(ids_on, ids_off), "report_national_zero_audit"),
-  "D32 step on only with the audit; nothing else changes"
+  info = "D32 step on only with the audit; nothing else changes"
 )
 
 unlink(td, recursive = TRUE)
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+
+test_done()

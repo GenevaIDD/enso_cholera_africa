@@ -21,8 +21,6 @@ source("analysis/utils/base.R") # %||%, used by paths.R
 source("analysis/utils/config.R")
 source("analysis/utils/paths.R") # make_deploy_run_file()
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 # Every shipped deploy config is guarded (prod_run, synth_run1, ...): sections
@@ -69,10 +67,13 @@ cat(sprintf(
   paste(basename(CONFIG_PATHS), collapse = ", ")
 ))
 
-expect(!is.null(defaults$deploy), "get_default_options() has a deploy block")
-expect(
+expect_true(
+  !is.null(defaults$deploy),
+  info = "get_default_options() has a deploy block"
+)
+expect_true(
   length(CONFIG_PATHS) >= 1L,
-  "at least one analysis/configs/deploy/*.yml exists"
+  info = "at least one analysis/configs/deploy/*.yml exists"
 )
 
 for (cfg_path in CONFIG_PATHS) {
@@ -82,7 +83,10 @@ for (cfg_path in CONFIG_PATHS) {
   # --- 1. Leaf-path parity, both directions ----------------------------------
   cat(sprintf("\n[1] defaults <-> %s leaf-path parity\n", cfg_name))
 
-  expect(!is.null(shipped$deploy), sprintf("%s has a deploy block", cfg_name))
+  expect_true(
+    !is.null(shipped$deploy),
+    info = sprintf("%s has a deploy block", cfg_name)
+  )
 
   def_leaves <- sort(collapse_opaque(leaf_paths(defaults$deploy)))
   ship_leaves <- sort(collapse_opaque(leaf_paths(shipped$deploy)))
@@ -90,25 +94,25 @@ for (cfg_path in CONFIG_PATHS) {
   missing <- setdiff(def_leaves, ship_leaves)
   orphan <- setdiff(ship_leaves, def_leaves)
 
-  expect(
+  expect_true(
     length(missing) == 0L,
-    sprintf(
+    info = sprintf(
       "%s restates every default key (missing: %s)",
       cfg_name,
       if (length(missing)) paste(missing, collapse = ", ") else "none"
     )
   )
-  expect(
+  expect_true(
     length(orphan) == 0L,
-    sprintf(
+    info = sprintf(
       "%s has no orphan key (orphan: %s)",
       cfg_name,
       if (length(orphan)) paste(orphan, collapse = ", ") else "none"
     )
   )
-  expect(
+  expect_true(
     setequal(names(defaults$deploy), names(shipped$deploy)),
-    sprintf(
+    info = sprintf(
       "%s: same sub-blocks (defaults: %s | shipped: %s)",
       cfg_name,
       paste(sort(names(defaults$deploy)), collapse = ","),
@@ -133,9 +137,9 @@ for (cfg_path in CONFIG_PATHS) {
     function(p) is.logical(config_get_leaf(shipped$deploy, p)),
     str_leaves
   )
-  expect(
+  expect_true(
     length(bad_type) == 0L,
-    sprintf(
+    info = sprintf(
       "%s: no string-valued key shipped as a YAML boolean (bare off/on/yes/no: %s)",
       cfg_name,
       if (length(bad_type)) paste(bad_type, collapse = ", ") else "none"
@@ -150,16 +154,16 @@ for (cfg_path in CONFIG_PATHS) {
     cli_argv = c("--config", cfg_path)
   )
 
-  expect(
+  expect_true(
     identical(opt$deploy, shipped$deploy),
-    sprintf(
+    info = sprintf(
       "%s: resolved opt$deploy is identical to the raw YAML (nothing filled in)",
       cfg_name
     )
   )
-  expect(
+  expect_true(
     is.null(opt$occurrence) && is.null(opt$size),
-    sprintf(
+    info = sprintf(
       "%s: no model block is materialised (detected_model is NULL for a deploy config)",
       cfg_name
     )
@@ -183,16 +187,16 @@ manifest <- make_deploy_run_file(
   config_path = CONFIG_PATH
 )
 
-expect(
+expect_true(
   grepl("^generated_data/+deploy/prod_run/?$", run_dir),
-  sprintf(
+  info = sprintf(
     "deploy run dir lands at <outdir>/deploy/<config run tag> (got %s)",
     run_dir
   )
 )
-expect(
+expect_true(
   grepl("^generated_data/+deploy/prod_run/deploy_manifest\\.qs$", manifest),
-  sprintf(
+  info = sprintf(
     "deploy manifest is deploy_manifest.qs under the run dir (got %s)",
     manifest
   )
@@ -203,21 +207,21 @@ other <- make_deploy_run_file(
   "deploy_manifest",
   config_path = "analysis/configs/deploy/synth_run1.yml"
 )
-expect(
+expect_true(
   !identical(other, manifest),
-  "a different config stem changes the deploy manifest path"
+  info = "a different config stem changes the deploy manifest path"
 )
 
 # --- 4. Registry entry merges recursively ------------------------------------
 cat("\n[4] deploy is registered as a recursive, always-filled block\n")
 
-expect(
+expect_true(
   identical(.CONFIG_TOPLEVEL_BLOCKS$deploy$merge, "recursive"),
-  "deploy merges recursively (the block is >=2 levels deep)"
+  info = "deploy merges recursively (the block is >=2 levels deep)"
 )
-expect(
+expect_true(
   identical(.CONFIG_TOPLEVEL_BLOCKS$deploy$fill_when_absent, TRUE),
-  "deploy is materialised even when a config omits it"
+  info = "deploy is materialised even when a config omits it"
 )
 
 tmp <- tempfile(fileext = ".yml")
@@ -228,18 +232,18 @@ opt_min <- make_options_from_config(
   cli_argv = c("--config", tmp)
 )
 
-expect(
+expect_true(
   identical(opt_min$deploy$contagion$rho_km, 999L) ||
     identical(opt_min$deploy$contagion$rho_km, 999),
-  "explicit nested deploy.contagion.rho_km overrides the default"
+  info = "explicit nested deploy.contagion.rho_km overrides the default"
 )
-expect(
+expect_true(
   identical(opt_min$deploy$contagion$scale, defaults$deploy$contagion$scale),
-  "untouched nested sibling deploy.contagion.scale still fills (.merge_recursive ran at depth 2)"
+  info = "untouched nested sibling deploy.contagion.scale still fills (.merge_recursive ran at depth 2)"
 )
-expect(
+expect_true(
   identical(opt_min$deploy$fits, defaults$deploy$fits),
-  "untouched sibling sub-block deploy.fits still fills"
+  info = "untouched sibling sub-block deploy.fits still fills"
 )
 
 # --- 5. Season-end keys reach the generators ----------------------------------
@@ -287,15 +291,15 @@ deploy_fixture <- function(name, edit) {
   p
 }
 op <- opts_for(CONFIG_PATH)
-expect(
+expect_true(
   identical(op$h$season_end, "by_country_from_panel") &&
     identical(op$h$season_min_window_months, 6L),
-  "season_end by_country_from_panel: hindcast generator gets it, min window 6"
+  info = "season_end by_country_from_panel: hindcast generator gets it, min window 6"
 )
-expect(
+expect_true(
   identical(op$e$season_end, "by_country_from_panel") &&
     identical(op$e$season_min_window_months, 6L),
-  "season_end by_country_from_panel: event generator inherits the hindcast's (event_attribution.season_end \"\")"
+  info = "season_end by_country_from_panel: event generator inherits the hindcast's (event_attribution.season_end \"\")"
 )
 p_grp <- deploy_fixture("by_group", function(d) {
   d$hindcast$season_end <- "by_group"
@@ -303,10 +307,10 @@ p_grp <- deploy_fixture("by_group", function(d) {
   d
 })
 og <- opts_for(p_grp)
-expect(
+expect_true(
   identical(og$h$season_end, "by_group") &&
     identical(og$e$season_end, "by_group"),
-  "season_end by_group: by_group for both generators"
+  info = "season_end by_group: by_group for both generators"
 )
 p5 <- deploy_fixture("by_group_event_override", function(d) {
   d$hindcast$season_end <- "by_group"
@@ -314,30 +318,27 @@ p5 <- deploy_fixture("by_group_event_override", function(d) {
   d
 })
 o5 <- opts_for(p5)
-expect(
+expect_true(
   identical(o5$h$season_end, "by_group") &&
     identical(o5$e$season_end, "by_country_from_panel"),
-  "an explicit event_attribution.season_end wins over the hindcast's"
+  info = "an explicit event_attribution.season_end wins over the hindcast's"
 )
-expect(
+expect_true(
   identical(defaults$deploy$hindcast[["season_end"]], "by_group") &&
     identical(defaults$deploy$hindcast$season_min_window_months, 6L) &&
     identical(defaults$deploy$event_attribution[["season_end"]], ""),
-  "defaults: hindcast.season_end by_group, season_min_window_months 6, event_attribution.season_end \"\""
+  info = "defaults: hindcast.season_end by_group, season_min_window_months 6, event_attribution.season_end \"\""
 )
 p0 <- deploy_fixture("event_reps_template", function(d) {
   d$event_attribution$n_replicates <- 0L
   d
 })
 o0 <- opts_for(p0)
-expect(
+expect_true(
   identical(op$e$n_replicates, 10000L) &&
     identical(o0$e$n_replicates, 0L) &&
     identical(defaults$deploy$event_attribution$n_replicates, 0L),
-  "event_attribution.n_replicates reaches the event generator (10000 = 100 x 100; 0 = template's; default 0)"
+  info = "event_attribution.n_replicates reaches the event generator (10000 = 100 x 100; 0 = template's; default 0)"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

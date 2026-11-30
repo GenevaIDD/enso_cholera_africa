@@ -23,8 +23,6 @@ source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() 
 source("analysis/utils/base.R") # .TTLO_LEVELS (simulator_core.R TTLO bins; base.R is the universal floor)
 source("analysis/utils/simulator_core.R")
 
-.passes <- 0L
-.fails <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat("# monthly case-count (mon) optionality / backward-compatibility tests\n\n")
@@ -107,11 +105,11 @@ cat(
 
   expect_true(
     identical(res_explicit_null$event_table, res_omitted$event_table),
-    "event_table identical: draws_mon = NULL vs. omitted (has_dur = FALSE)"
+    info = "event_table identical: draws_mon = NULL vs. omitted (has_dur = FALSE)"
   )
   expect_true(
     identical(res_explicit_null$monthly_summary, res_omitted$monthly_summary),
-    "monthly_summary identical: draws_mon = NULL vs. omitted (has_dur = FALSE)"
+    info = "monthly_summary identical: draws_mon = NULL vs. omitted (has_dur = FALSE)"
   )
 }
 
@@ -172,17 +170,17 @@ cat(
 
   expect_true(
     identical(res_explicit_null$event_table, res_omitted$event_table),
-    "event_table identical: draws_mon = NULL vs. omitted (has_dur = TRUE)"
+    info = "event_table identical: draws_mon = NULL vs. omitted (has_dur = TRUE)"
   )
   expect_true(
     identical(res_explicit_null$monthly_summary, res_omitted$monthly_summary),
-    "monthly_summary identical: draws_mon = NULL vs. omitted (has_dur = TRUE)"
+    info = "monthly_summary identical: draws_mon = NULL vs. omitted (has_dur = TRUE)"
   )
   expect_true(
     "active" %in%
       names(res_omitted$monthly_summary) &&
       any(res_omitted$monthly_summary$active == 1L, na.rm = TRUE),
-    "sanity: duration IS active in this fixture (not a degenerate all-inactive run)"
+    info = "sanity: duration IS active in this fixture (not a degenerate all-inactive run)"
   )
 }
 
@@ -225,7 +223,7 @@ cat(
   )
   expect_true(
     !any(c("mu_mon", "cases_month") %in% names(res_no_mon$monthly_summary)),
-    "monthly_summary has no mu_mon/cases_month columns when draws_mon is absent"
+    info = "monthly_summary has no mu_mon/cases_month columns when draws_mon is absent"
   )
 
   draws_mon <- make_draws_bundle_synthetic(
@@ -252,18 +250,18 @@ cat(
   )
   expect_true(
     all(c("mu_mon", "cases_month") %in% names(res_mon$monthly_summary)),
-    "monthly_summary DOES gain mu_mon/cases_month columns once draws_mon is supplied"
+    info = "monthly_summary DOES gain mu_mon/cases_month columns once draws_mon is supplied"
   )
   # Size track retired: no `mu` / `Z` columns on any path.
   expect_equal(
     names(res_no_mon$monthly_summary),
     c("replicate_id", "gid", "month", "Y", "active"),
-    "dur-only monthly_summary columns are exactly replicate_id/gid/month/Y/active"
+    info = "dur-only monthly_summary columns are exactly replicate_id/gid/month/Y/active"
   )
   expect_equal(
     names(res_mon$monthly_summary),
     c("replicate_id", "gid", "month", "Y", "active", "mu_mon", "cases_month"),
-    "dur+mon monthly_summary columns are exactly ... + mu_mon/cases_month (no mu/Z)"
+    info = "dur+mon monthly_summary columns are exactly ... + mu_mon/cases_month (no mu/Z)"
   )
 }
 
@@ -331,16 +329,13 @@ cat(
 
   expect_true(
     !is.null(out),
-    "plain-intercept draws_mon (cb_meta_mon absent) runs to completion"
+    info = "plain-intercept draws_mon (cb_meta_mon absent) runs to completion"
   )
   expect_true(
     !is.null(out) &&
       all(!is.na(out$monthly_summary$mu_mon[out$monthly_summary$active == 1L])),
-    "mu_mon is populated on active months with no cross-basis term at all"
+    info = "mu_mon is populated on active months with no cross-basis term at all"
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(save = "no", status = 1L)
-}
+test_done()

@@ -19,8 +19,6 @@ suppressPackageStartupMessages({
 source("analysis/utils/smoothing_core.R") # sources config, simulator_core, spatpomp_core{,_c}, population
 source("analysis/utils/occ_data.R") # seas_of() lives inside national_zero_surv_rows(); re-stated below
 source("analysis/utils/deploy_core.R") # deploy_assert_sim_pop_year()
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 err_of <- function(expr) {
   tryCatch(
@@ -41,17 +39,17 @@ cat("# test_sim_pop_year\n\n")
 #    simulator.population.base_year guard; sim_frame_pop_args().
 cat("## A: sim_pop_year_spec()\n")
 dflt <- get_default_options()$simulator
-expect(
+expect_true(
   identical(dflt$location_frame$pop_year, .SIM_POP_YEAR_DEFAULT) &&
     identical(.SIM_POP_YEAR_DEFAULT, 2020L),
-  "A1 get_default_options() pop_year = .SIM_POP_YEAR_DEFAULT = 2020L"
+  info = "A1 get_default_options() pop_year = .SIM_POP_YEAR_DEFAULT = 2020L"
 )
-expect(
+expect_true(
   identical(sim_pop_year_spec(NULL), 2020L) &&
     identical(sim_pop_year_spec(dflt), 2020L),
-  "A2 unset / default -> 2020L"
+  info = "A2 unset / default -> 2020L"
 )
-expect(
+expect_true(
   identical(
     sim_pop_year_spec(list(location_frame = list(pop_year = 2027))),
     2027L
@@ -66,10 +64,10 @@ expect(
       )),
       "calendar_year"
     ),
-  "A3 integer year (YAML double) -> integer; the two modes pass"
+  info = "A3 integer year (YAML double) -> integer; the two modes pass"
 )
 bad <- list("2020", "season", 2020.5, 1900, NA, c(2020, 2021), TRUE)
-expect(
+expect_true(
   all(vapply(
     bad,
     function(v) {
@@ -79,18 +77,18 @@ expect(
     },
     logical(1)
   )),
-  "A4 refuses strings, fractions, out-of-range, NA, vectors, logicals"
+  info = "A4 refuses strings, fractions, out-of-range, NA, vectors, logicals"
 )
 e <- err_of(sim_pop_year_spec(list(population = list(base_year = 2025))))
-expect(
+expect_true(
   !is.null(e) && grepl("location_frame.pop_year", e, fixed = TRUE),
-  "A5 population.base_year != 2020 refused, pointing to location_frame.pop_year"
+  info = "A5 population.base_year != 2020 refused, pointing to location_frame.pop_year"
 )
-expect(
+expect_true(
   is.null(err_of(sim_pop_year_spec(list(
     population = list(base_year = 2020L)
   )))),
-  "A6 population.base_year = 2020 accepted"
+  info = "A6 population.base_year = 2020 accepted"
 )
 fpa <- sim_frame_pop_args(list(
   location_frame = list(
@@ -99,23 +97,23 @@ fpa <- sim_frame_pop_args(list(
     pop_year = "season_year"
   )
 ))
-expect(
+expect_true(
   identical(
     fpa,
     list(gid_pop_path = "x.qs", wpp_path = "w.csv", pop_year = "season_year")
   ),
-  "A7 sim_frame_pop_args: configured paths used as given"
+  info = "A7 sim_frame_pop_args: configured paths used as given"
 )
 fpa0 <- sim_frame_pop_args(
   list(),
   gid_pop_path = tempfile(),
   wpp_path = tempfile()
 )
-expect(
+expect_true(
   is.null(fpa0$gid_pop_path) &&
     is.null(fpa0$wpp_path) &&
     identical(fpa0$pop_year, 2020L),
-  "A8 sim_frame_pop_args: absent default paths -> NULL (legacy route), default year"
+  info = "A8 sim_frame_pop_args: absent default paths -> NULL (legacy route), default year"
 )
 
 # ===========================================================================
@@ -131,7 +129,7 @@ grid <- tidyr::expand_grid(
   month = as.Date("2023-01-01") %m+% months(0:23),
   ms = 1:12
 )
-expect(
+expect_true(
   identical(
     season_year_of(grid$month, grid$ms),
     mapply(
@@ -141,7 +139,7 @@ expect(
       USE.NAMES = FALSE
     )
   ),
-  "B1 season_year_of() = occ_data.R seas_of() on a 24-month x 12-season grid"
+  info = "B1 season_year_of() = occ_data.R seas_of() on a 24-month x 12-season grid"
 )
 fr_b <- tibble::tibble(
   gid = c("A", "B"),
@@ -150,24 +148,24 @@ fr_b <- tibble::tibble(
   pop_y2023 = c(10, 20),
   pop_y2024 = c(11, 21)
 )
-expect(
+expect_true(
   identical(frame_pop_at(fr_b, as.Date("2024-03-01")), c(11, 20)),
-  "B2 frame_pop_at: calendar row reads 2024, season row (shift 6) reads 2023"
+  info = "B2 frame_pop_at: calendar row reads 2024, season row (shift 6) reads 2023"
 )
-expect(
+expect_true(
   identical(frame_pop_at(fr_b[, 1:2], as.Date("2024-03-01")), c(1, 2)) &&
     is.null(frame_pop_matrix(fr_b[, 1:2], as.Date("2024-03-01"))),
-  "B3 no pop_y columns: frame_pop_at = static pop, frame_pop_matrix = NULL"
+  info = "B3 no pop_y columns: frame_pop_at = static pop, frame_pop_matrix = NULL"
 )
 e <- err_of(frame_pop_at(fr_b, as.Date("2026-01-01")))
-expect(
+expect_true(
   !is.null(e) && grepl("2026", e),
-  "B4 a year outside the frame's columns is an error"
+  info = "B4 a year outside the frame's columns is an error"
 )
 pm <- frame_pop_matrix(fr_b, as.Date(c("2024-03-01", "2024-08-01")))
-expect(
+expect_true(
   identical(pm, matrix(c(11, 20, 11, 21), 2)),
-  "B5 frame_pop_matrix is U x M of frame_pop_at"
+  info = "B5 frame_pop_matrix is U x M of frame_pop_at"
 )
 
 # ===========================================================================
@@ -209,11 +207,11 @@ f_int <- build_location_frame(
   pop_year = 2020L,
   pop_window = as.Date(c("2010-01-01", "2012-01-01"))
 )
-expect(
+expect_true(
   identical(f_def, f_int) &&
     !frame_pop_has_years(f_int) &&
     !"pop_shift_m" %in% names(f_int),
-  "C1 integer pop_year: no new column, pop_window ignored, = the default call"
+  info = "C1 integer pop_year: no new column, pop_window ignored, = the default call"
 )
 win <- as.Date(c("2013-05-01", "2016-02-01"))
 f_sy <- build_location_frame(
@@ -224,12 +222,12 @@ f_sy <- build_location_frame(
   pop_window = win
 )
 yrs <- 2012:2016
-expect(
+expect_true(
   identical(
     grep("^pop_y", names(f_sy), value = TRUE),
     sprintf("pop_y%04d", yrs)
   ),
-  "C2 season_year: pop_y<year> for year(start) - 1 .. year(end)"
+  info = "C2 season_year: pop_y<year> for year(start) - 1 .. year(end)"
 )
 ok <- all(vapply(
   yrs,
@@ -247,20 +245,20 @@ ok <- all(vapply(
   },
   logical(1)
 ))
-expect(
+expect_true(
   ok,
-  "C3 each pop_y<year> = resolve_gid_population() at that year (T2 WPP years included)"
+  info = "C3 each pop_y<year> = resolve_gid_population() at that year (T2 WPP years included)"
 )
-expect(
+expect_true(
   identical(
     f_sy$pop,
     resolve_gid_population(f_sy$gid, 2013L, gp, load_wpp_table(wpp_path))$pop
   ),
-  "C4 static pop at year(pop_window[1])"
+  info = "C4 static pop at year(pop_window[1])"
 )
-expect(
+expect_true(
   identical(f_sy$pop_shift_m, f_sy$min_seas - 1L),
-  "C5 season_year: pop_shift_m = min_seas - 1"
+  info = "C5 season_year: pop_shift_m = min_seas - 1"
 )
 f_cy <- build_location_frame(
   panel_c,
@@ -269,23 +267,26 @@ f_cy <- build_location_frame(
   pop_year = "calendar_year",
   pop_window = win
 )
-expect(all(f_cy$pop_shift_m == 0L), "C6 calendar_year: pop_shift_m = 0")
-expect(
+expect_true(
+  all(f_cy$pop_shift_m == 0L),
+  info = "C6 calendar_year: pop_shift_m = 0"
+)
+expect_true(
   !is.null(err_of(build_location_frame(
     panel_c,
     gid_pop_path = gp_path,
     pop_year = "season_year"
   ))),
-  "C7 a mode without pop_window is refused"
+  info = "C7 a mode without pop_window is refused"
 )
-expect(
+expect_true(
   !is.null(err_of(build_location_frame(
     dplyr::mutate(panel_c, pop = 1),
     gid_pop_path = gp_path,
     pop_year = "season_year",
     pop_window = win
   ))),
-  "C8 a mode on a panel with a fixed `pop` is refused"
+  info = "C8 a mode on a panel with a fixed `pop` is refused"
 )
 
 # ===========================================================================
@@ -375,13 +376,13 @@ run_v1 <- function(fr, cap = NULL) {
     )$monthly_summary
   )
 }
-expect(
+expect_true(
   identical(run_v1(frame_tu), run_v1(frame_mode)),
-  "D1 simulate_one_tu: mode == scalar (no cap)"
+  info = "D1 simulate_one_tu: mode == scalar (no cap)"
 )
-expect(
+expect_true(
   identical(run_v1(frame_tu, 1e-4), run_v1(frame_mode, 1e-4)),
-  "D2 simulate_one_tu: mode == scalar under a binding cap (per-month cap path)"
+  info = "D2 simulate_one_tu: mode == scalar under a binding cap (per-month cap path)"
 )
 
 build_c <- function(fr, cap = NULL) {
@@ -400,24 +401,24 @@ build_c <- function(fr, cap = NULL) {
 }
 o_s <- build_c(frame_tu, 0.15)
 o_m <- build_c(frame_mode, 0.15)
-expect(
+expect_true(
   identical(o_s@covar@table, o_m@covar@table) &&
     identical(o_s@covar@times, o_m@covar@times),
-  "D3 C filter build: covariate table (mon_lp_static, mon_mu_cap) identical, mode == scalar"
+  info = "D3 C filter build: covariate table (mon_lp_static, mon_mu_cap) identical, mode == scalar"
 )
 sim_df <- function(o) {
   set.seed(2024L)
   spatPomp::simulate(o, format = "data.frame")
 }
-expect(
+expect_true(
   identical(sim_df(o_s), sim_df(o_m)),
-  "D4 C filter build: seeded simulate() identical"
+  info = "D4 C filter build: seeded simulate() identical"
 )
 o_s0 <- build_c(frame_tu)
 o_m0 <- build_c(frame_mode)
-expect(
+expect_true(
   identical(o_s0@covar@table, o_m0@covar@table),
-  "D5 C filter build without a cap: identical"
+  info = "D5 C filter build without a cap: identical"
 )
 
 results <- lapply(1:2, function(r) {
@@ -453,13 +454,13 @@ run_sm <- function(fr, cap = NULL) {
 }
 sm_s <- run_sm(frame_tu, 1e-4)
 sm_m <- run_sm(frame_mode, 1e-4)
-expect(
+expect_true(
   sum(!is.na(unlist(sm_s))) > 5 && identical(sm_s, sm_m),
-  "D6 extract_smoothing_one_tu: mode == scalar under a binding cap"
+  info = "D6 extract_smoothing_one_tu: mode == scalar under a binding cap"
 )
-expect(
+expect_true(
   identical(run_sm(frame_tu), run_sm(frame_mode)),
-  "D7 extract_smoothing_one_tu: mode == scalar, no cap"
+  info = "D7 extract_smoothing_one_tu: mode == scalar, no cap"
 )
 
 # ===========================================================================
@@ -481,14 +482,14 @@ gi <- match(ct$unit, frame_tu$gid)
 step <- months[mi] >= as.Date("2024-04-01")
 ct$.pop_t <- frame_tu$pop[gi] * ifelse(step, 2, 1)
 lp1 <- precompute_mon_lp_static(d_mon, frame_tu, ct)
-expect(
+expect_true(
   isTRUE(all.equal(lp1 - lp0, ifelse(step, log(2), 0))),
-  "E1 precompute_mon_lp_static: pop x2 from 2024-04 moves the log mean by log 2 there only"
+  info = "E1 precompute_mon_lp_static: pop x2 from 2024-04 moves the log mean by log 2 there only"
 )
 ct$.pop_t <- frame_tu$pop[gi]
-expect(
+expect_true(
   identical(precompute_mon_lp_static(d_mon, frame_tu, ct), lp0),
-  "E2 precompute_mon_lp_static: `.pop_t` = pop reproduces the static lp exactly"
+  info = "E2 precompute_mon_lp_static: `.pop_t` = pop reproduces the static lp exactly"
 )
 
 # ===========================================================================
@@ -513,18 +514,18 @@ yaml::write_yaml(
   cfg_path
 )
 S <- smoothing_make_config(list(config = cfg_path))
-expect(
+expect_true(
   identical(S$POP_YEAR, "season_year") &&
     identical(S$GID_POP_PATH, "gp_x.qs") &&
     identical(S$WPP_PATH, "wpp_x.csv"),
-  "F1 location_frame.pop_year / gid_pop_path / wpp_path reach the smoothing state"
+  info = "F1 location_frame.pop_year / gid_pop_path / wpp_path reach the smoothing state"
 )
 pa <- smoothing_frame_pop_args(S)
-expect(
+expect_true(
   identical(pa$pop_year, "season_year") &&
     identical(pa$gid_pop_path, "gp_x.qs") &&
     identical(pa$pop_window, c(S$BURNIN_START, S$FILTER_END)),
-  "F2 smoothing_frame_pop_args(): configured path, threaded year, burn-in..filter-end window"
+  info = "F2 smoothing_frame_pop_args(): configured path, threaded year, burn-in..filter-end window"
 )
 yaml::write_yaml(
   list(
@@ -536,10 +537,10 @@ yaml::write_yaml(
   cfg_path
 )
 S0 <- smoothing_make_config(list(config = cfg_path))
-expect(
+expect_true(
   identical(S0$POP_YEAR, 2020L) &&
     identical(S0$GID_POP_PATH, smoothing_default_config()$GID_POP_PATH),
-  "F3 a config without the keys keeps the defaults"
+  info = "F3 a config without the keys keeps the defaults"
 )
 
 # ===========================================================================
@@ -552,20 +553,20 @@ dm <- tempfile("py_cache_")
 dir.create(dm)
 exp_c <- smoothing_cache_meta("country")
 yaml::write_yaml(exp_c, smoothing_cache_meta_path(dm))
-expect(
+expect_true(
   is.null(err_of(check_smoothing_cache_meta(
     dm,
     c(exp_c, list(pop_year = 2020L))
   ))),
-  "G1 legacy cache (no pop_year) accepted by a default run"
+  info = "G1 legacy cache (no pop_year) accepted by a default run"
 )
 e <- err_of(check_smoothing_cache_meta(
   dm,
   c(exp_c, list(pop_year = "season_year"))
 ))
-expect(
+expect_true(
   !is.null(e) && grepl("pop_year", e),
-  "G2 legacy cache refused by a season_year run"
+  info = "G2 legacy cache refused by a season_year run"
 )
 S_m <- list(
   N_REPS = 2L,
@@ -579,12 +580,12 @@ meta_m <- smoothing_cache_identity(
   tus = "a",
   optional = smoothing_cache_optional_fields(S_m)
 )
-expect(
+expect_true(
   identical(meta_m$pop_year, "season_year"),
-  "G3 08c writes pop_year when not 2020"
+  info = "G3 08c writes pop_year when not 2020"
 )
 S_d <- modifyList(S_m, list(POP_YEAR = 2020L))
-expect(
+expect_true(
   is.null(
     smoothing_cache_identity(
       S_d,
@@ -592,22 +593,22 @@ expect(
       optional = smoothing_cache_optional_fields(S_d)
     )$pop_year
   ),
-  "G4 08c writes no pop_year at the default"
+  info = "G4 08c writes no pop_year at the default"
 )
 yaml::write_yaml(meta_m, smoothing_cache_meta_path(dm))
-expect(
+expect_true(
   is.null(err_of(check_smoothing_cache_meta(
     dm,
     c(exp_c, list(pop_year = "season_year"))
   ))),
-  "G5 season_year cache accepted by a season_year run"
+  info = "G5 season_year cache accepted by a season_year run"
 )
-expect(
+expect_true(
   !is.null(err_of(check_smoothing_cache_meta(
     dm,
     c(exp_c, list(pop_year = 2020L))
   ))),
-  "G6 season_year cache refused by a default run"
+  info = "G6 season_year cache refused by a default run"
 )
 unlink(dm, recursive = TRUE)
 tp <- function(v) {
@@ -617,26 +618,24 @@ tp <- function(v) {
     )
   )
 }
-expect(
+expect_true(
   is.null(err_of(deploy_assert_sim_pop_year(list(
     historical = tp(NULL),
     forecast = tp(2020L),
     counterfactual = tp(NULL)
   )))),
-  "G7 deploy: arms at the default agree"
+  info = "G7 deploy: arms at the default agree"
 )
 e <- err_of(deploy_assert_sim_pop_year(list(
   historical = tp("season_year"),
   forecast = tp(NULL),
   counterfactual = tp("season_year")
 )))
-expect(
+expect_true(
   !is.null(e) && grepl("sim.shared", e),
-  "G8 deploy: arms with different pop_year refused"
+  info = "G8 deploy: arms with different pop_year refused"
 )
 
 unlink(c(gp_path, wpp_path, cfg_path))
-cat(sprintf("\n# Results: %d PASS  %d FAIL\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+
+test_done()

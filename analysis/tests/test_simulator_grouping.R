@@ -28,13 +28,7 @@ source("analysis/utils/simulations.R")
 # Test harness
 # --------------------------------------------------------------------------
 
-.fails <- 0L
-.passes <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
-expect_error <- function(expr, label) {
-  ok <- inherits(try(force(expr), silent = TRUE), "try-error")
-  expect_true(ok, label)
-}
 
 cat("# simulator country-grouping (C2 / drop_region) tests\n\n")
 
@@ -72,28 +66,28 @@ cat("## 1) re_level_key(drop_region=TRUE) drops the region prefix\n")
   k_region_full <- re_level_key(frame_tu, "adm2", drop_region = FALSE)
   expect_true(
     all(grepl("^REG_W_", k_region_full)),
-    "ungrouped adm2 keys are region-rooted (REG_W_...)"
+    info = "ungrouped adm2 keys are region-rooted (REG_W_...)"
   )
 
   # Grouped (region-dropped) keys root at country.
   expect_true(
     all(is.na(re_level_key(frame_tu, "region", drop_region = TRUE))),
-    "region bucket -> NA under drop_region"
+    info = "region bucket -> NA under drop_region"
   )
   expect_equal(
     re_level_key(frame_tu, "country", drop_region = TRUE),
     frame_tu$country,
-    "country bucket -> bare country"
+    info = "country bucket -> bare country"
   )
   expect_equal(
     re_level_key(frame_tu, "adm1", drop_region = TRUE),
     paste(frame_tu$country, frame_tu$adm1_unit, sep = "_"),
-    "adm1 bucket -> country_adm1unit"
+    info = "adm1 bucket -> country_adm1unit"
   )
   expect_equal(
     re_level_key(frame_tu, "adm2", drop_region = TRUE),
     paste(frame_tu$country, frame_tu$adm1_unit, frame_tu$gid, sep = "_"),
-    "adm2 bucket -> country_adm1unit_gid"
+    info = "adm2 bucket -> country_adm1unit_gid"
   )
 }
 
@@ -148,7 +142,7 @@ cat(
   expect_equal(
     lp,
     exp_lp,
-    "region-dropped adm2 intercept RE adds to LP for its gid only"
+    info = "region-dropped adm2 intercept RE adds to LP for its gid only"
   )
 
   # evaluate_lp() uses a dual-key lookup: primary keys per
@@ -169,7 +163,7 @@ cat(
   expect_equal(
     lp0,
     exp_lp,
-    "region-rooted lookup falls back to the region-dropped colnames"
+    info = "region-rooted lookup falls back to the region-dropped colnames"
   )
 
   # Routing still depends on drop_region: when both key formats are present,
@@ -208,12 +202,12 @@ cat(
   expect_equal(
     lp_dr,
     exp_lp,
-    "both formats present: drop_region=TRUE prefers region-dropped key"
+    info = "both formats present: drop_region=TRUE prefers region-dropped key"
   )
   expect_equal(
     lp_rr,
     ifelse(frame_tu$gid == target_gid, 5.0, 0.0),
-    "both formats present: drop_region=FALSE prefers region-rooted key"
+    info = "both formats present: drop_region=FALSE prefers region-rooted key"
   )
 }
 
@@ -232,7 +226,7 @@ cat("\n## 3) .lags_required_from_draws: enso FE + cb_meta lag expansion\n")
   expect_equal(
     .lags_required_from_draws(draws, NULL),
     "enso_lag3",
-    "enso FE lag column detected; no cb expansion without cb_meta"
+    info = "enso FE lag column detected; no cb expansion without cb_meta"
   )
 
   # cb_meta with enso (max_lag 7) + a climate var (max_lag 2).
@@ -251,7 +245,7 @@ cat("\n## 3) .lags_required_from_draws: enso FE + cb_meta lag expansion\n")
   expect_equal(
     sort(got),
     sort(exp),
-    "cb_meta expands enso_lag0..7 and climate var + _lag1.._lag2"
+    info = "cb_meta expands enso_lag0..7 and climate var + _lag1.._lag2"
   )
 }
 
@@ -298,21 +292,21 @@ cat("\n## 4) .discover_group_fit: glob by _grp- token, exactly-one semantics\n")
   expect_equal(
     .discover_group_fit(tdir, src, "east", "occ"),
     occ_east,
-    "occ glob matches exactly the _fit_ file (excludes re_stats/coef_summary)"
+    info = "occ glob matches exactly the _fit_ file (excludes re_stats/coef_summary)"
   )
   # The size track is no longer simulated: "size" is an unknown track and
   # errors even though an outbreak_size _fit_ file is present.
   expect_error(
     .discover_group_fit(tdir, src, "west", "size"),
-    "which = 'size' -> unknown-track error (no outbreak_size fallback)"
+    info = "which = 'size' -> unknown-track error (no outbreak_size fallback)"
   )
   expect_error(
     .discover_group_fit(tdir, src, "east", "bogus"),
-    "unknown which -> error"
+    info = "unknown which -> error"
   )
   expect_error(
     .discover_group_fit(tdir, src, "central", "occ"),
-    "no match -> error (group 'central' absent)"
+    info = "no match -> error (group 'central' absent)"
   )
 
   # Two occ fits for the same group -> ambiguity error.
@@ -325,7 +319,7 @@ cat("\n## 4) .discover_group_fit: glob by _grp- token, exactly-one semantics\n")
   ))
   expect_error(
     .discover_group_fit(tdir, src, "east", "occ"),
-    ">1 match -> ambiguity error"
+    info = ">1 match -> ambiguity error"
   )
 }
 
@@ -353,7 +347,7 @@ cat("\n## 5) check_frame_vs_draws(drop_region=TRUE) uses region-dropped keys\n")
   expect_equal(
     sort(unique(kept$gid)),
     keep_gid,
-    "restrict keeps only the gid present in the region-dropped RE matrix"
+    info = "restrict keeps only the gid present in the region-dropped RE matrix"
   )
 
   # Same matrix, wrong (region-rooted) key space -> everything unseen -> error
@@ -362,7 +356,7 @@ cat("\n## 5) check_frame_vs_draws(drop_region=TRUE) uses region-dropped keys\n")
     suppressWarnings(suppressMessages(
       check_frame_vs_draws(frame_tu, draws, scope, drop_region = FALSE)
     )),
-    "region-rooted lookup misses every gid -> restrict empties frame -> error"
+    info = "region-rooted lookup misses every gid -> restrict empties frame -> error"
   )
 }
 
@@ -451,18 +445,18 @@ cat(
   gb_monthly <- res$monthly_summary %>% dplyr::filter(gid %in% gb_gids)
   expect_true(
     all(gb_monthly$Y == 0L),
-    "routing: gb-group (LP=-1e6) shows Y=0 in all months/reps"
+    info = "routing: gb-group (LP=-1e6) shows Y=0 in all months/reps"
   )
 
   ga_monthly <- res$monthly_summary %>% dplyr::filter(gid %in% ga_gids)
   expect_true(
     all(ga_monthly$Y == 1L),
-    "routing: ga-group (LP=+20) shows Y=1 in all months/reps"
+    info = "routing: ga-group (LP=+20) shows Y=1 in all months/reps"
   )
 
   expect_true(
     nrow(res$event_table) > 0L && all(res$event_table$gid %in% ga_gids),
-    "routing: event_table non-empty and every row from ga-group (AAAW)"
+    info = "routing: event_table non-empty and every row from ga-group (AAAW)"
   )
 }
 
@@ -525,16 +519,13 @@ cat(
   expect_equal(
     res_ug$monthly_summary$Y,
     res_g$monthly_summary$Y,
-    "equivalence: Y identical between ungrouped and single-group grouped (zero RE)"
+    info = "equivalence: Y identical between ungrouped and single-group grouped (zero RE)"
   )
   expect_equal(
     nrow(res_ug$event_table),
     nrow(res_g$event_table),
-    "equivalence: event_table row count identical (zero RE)"
+    info = "equivalence: event_table row count identical (zero RE)"
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(save = "no", status = 1L)
-}
+test_done()

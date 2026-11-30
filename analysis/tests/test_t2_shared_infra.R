@@ -14,8 +14,6 @@ suppressPackageStartupMessages({
   library(yaml)
   library(dplyr)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/base.R")
 source("analysis/utils/config.R")
@@ -50,7 +48,7 @@ df <- data.frame(
   l = c(TRUE, NA),
   stringsAsFactors = FALSE
 )
-expect(
+expect_true(
   identical(
     .content_canonical_text(df),
     paste0(
@@ -59,16 +57,16 @@ expect(
       "NA,NA,0,NA,\"v\",NA\n"
     )
   ),
-  "data.frame -> fixed CSV text (quoted strings, NA bare, -0 as 0, Date ISO, factor labels)"
+  info = "data.frame -> fixed CSV text (quoted strings, NA bare, -0 as 0, Date ISO, factor labels)"
 )
 d1 <- content_digest(df)
-expect(is.character(d1) && nchar(d1) == 16L, "16-hex xxhash64")
-expect(
+expect_true(is.character(d1) && nchar(d1) == 16L, info = "16-hex xxhash64")
+expect_true(
   identical(d1, "ca761b12586fa342"),
-  "pinned value of the fixture data.frame"
+  info = "pinned value of the fixture data.frame"
 )
-expect(identical(d1, content_digest(df)), "stable across calls")
-expect(
+expect_true(identical(d1, content_digest(df)), info = "stable across calls")
+expect_true(
   identical(
     d1,
     digest::digest(
@@ -77,89 +75,98 @@ expect(
       serialize = FALSE
     )
   ),
-  "= xxhash64 of the canonical text"
+  info = "= xxhash64 of the canonical text"
 )
 df_int <- df
 df_int$a <- as.double(df_int$a)
-expect(
+expect_true(
   identical(content_digest(df_int), d1),
-  "integer vs double storage: same digest"
+  info = "integer vs double storage: same digest"
 )
-expect(
+expect_true(
   identical(content_digest(tibble::as_tibble(df)), d1),
-  "tibble = data.frame"
+  info = "tibble = data.frame"
 )
 df_attr <- df
 attr(df_attr, "stamp") <- "x"
-expect(identical(content_digest(df_attr), d1), "extra attributes ignored")
+expect_true(
+  identical(content_digest(df_attr), d1),
+  info = "extra attributes ignored"
+)
 df2 <- df
 df2$c[1] <- 0.2
-expect(
+expect_true(
   !identical(content_digest(df2), d1),
-  "a changed value changes the digest"
+  info = "a changed value changes the digest"
 )
-expect(!identical(content_digest(df[2:1, ]), d1), "row order matters")
-expect(
+expect_true(
+  !identical(content_digest(df[2:1, ]), d1),
+  info = "row order matters"
+)
+expect_true(
   !identical(content_digest(df[, rev(names(df))]), d1),
-  "column order matters"
+  info = "column order matters"
 )
 df3 <- df
 names(df3)[1] <- "A"
-expect(
+expect_true(
   !identical(content_digest(df3), d1),
-  "a renamed column changes the digest"
+  info = "a renamed column changes the digest"
 )
-expect(
+expect_true(
   !identical(content_digest(c("NA")), content_digest(NA_character_)),
-  "\"NA\" vs NA differ"
+  info = "\"NA\" vs NA differ"
 )
-expect(
+expect_true(
   identical(content_digest(1 + 1e-17), content_digest(1)),
-  "last-bit noise below 15 digits ignored"
+  info = "last-bit noise below 15 digits ignored"
 )
-expect(
+expect_true(
   !identical(content_digest(1 + 1e-12), content_digest(1)),
-  "a 1e-12 change is seen"
+  info = "a 1e-12 change is seen"
 )
-expect(
+expect_true(
   identical(.content_canonical_text(c(b = 2, a = 1)), "\"b\",2\n\"a\",1\n"),
-  "named vector"
+  info = "named vector"
 )
-expect(
+expect_true(
   identical(.content_canonical_text(c("a", "b")), "\"a\"\n\"b\"\n"),
-  "character vector"
+  info = "character vector"
 )
-expect(
+expect_true(
   identical(.content_canonical_text(NULL), "") &&
     identical(.content_canonical_text(character(0)), ""),
-  "NULL and zero-length -> empty text"
+  info = "NULL and zero-length -> empty text"
 )
 lst <- list(a = 1, 2, b = list(c = "z"), r = as.raw(1:3))
-expect(
+expect_true(
   identical(
     .content_canonical_text(lst),
     "[[\"a\"]] 2\n1\n[[2]] 2\n2\n[[\"b\"]] 14\n[[\"c\"]] 4\n\"z\"\n[[\"r\"]] 7\n010203\n"
   ),
-  "list blocks: key + byte count + element text"
+  info = "list blocks: key + byte count + element text"
 )
-expect(
+expect_true(
   !identical(
     content_digest(list(a = "x", b = "y")),
     content_digest(list(a = "x\ny"))
   ),
-  "list block boundaries are unambiguous"
+  info = "list block boundaries are unambiguous"
 )
-expect(
+expect_true(
   identical(
     content_digest(as.raw(c(0x61, 0x62))),
     digest::digest(charToRaw("ab"), algo = "xxhash64", serialize = FALSE)
   ),
-  "raw input hashed as its bytes"
+  info = "raw input hashed as its bytes"
 )
-expect(!is.null(err_of(content_digest(function() 1))), "a function is refused")
-expect(
+expect_true(
+  !is.null(err_of(content_digest(function() 1))),
+  info = "a function is refused"
+)
+expect_true(
   !is.null(err_of(content_digest(data.frame(x = I(list(1, 2)))))),
-  "a list column is refused"
+  info = "a list column is refused"
 )
 
 # registry_digest: delegated, value unchanged. Pinned values
@@ -177,9 +184,9 @@ REGISTRY_PINS <- c(
   smoke_grouping = "e88d890a62f5eb23"
 )
 for (s in names(REGISTRY_PINS)) {
-  expect(
+  expect_true(
     identical(registry_digest(s), REGISTRY_PINS[[s]]),
-    sprintf("registry_digest(%s) pinned", s)
+    info = sprintf("registry_digest(%s) pinned", s)
   )
 }
 for (s in sub(
@@ -187,35 +194,35 @@ for (s in sub(
   "",
   list.files("analysis/groupings", pattern = "\\.csv$")
 )) {
-  expect(
+  expect_true(
     identical(
       registry_digest(s),
       digest::digest(file = registry_path(s), algo = "xxhash64")
     ),
-    sprintf("registry_digest(%s) = file-bytes xxhash64", s)
+    info = sprintf("registry_digest(%s) = file-bytes xxhash64", s)
   )
 }
 td <- tempfile("t0_reg_")
 dir.create(td)
 writeLines(c("iso3,group", "AAA,a", "BBB,b"), file.path(td, "fx.csv"))
-expect(
+expect_true(
   identical(
     registry_digest("fx", groupings_dir = td),
     digest::digest(file = file.path(td, "fx.csv"), algo = "xxhash64")
   ),
-  "fixture registry = file-bytes xxhash64"
+  info = "fixture registry = file-bytes xxhash64"
 )
 invisible(file.create(file.path(td, "empty.csv")))
-expect(
+expect_true(
   identical(
     registry_digest("empty", groupings_dir = td),
     digest::digest(file = file.path(td, "empty.csv"), algo = "xxhash64")
   ),
-  "empty registry file = file-bytes xxhash64"
+  info = "empty registry file = file-bytes xxhash64"
 )
-expect(
+expect_true(
   !is.null(err_of(registry_digest("absent", groupings_dir = td))),
-  "missing registry refused"
+  info = "missing registry refused"
 )
 unlink(td, recursive = TRUE)
 
@@ -276,30 +283,30 @@ for (nm in names(S_fixtures)) {
   S <- S_fixtures[[nm]]
   old <- old_08c_meta(S, by_tu_fx)
   new <- smoothing_cache_identity(S, tus = names(by_tu_fx))
-  expect(
+  expect_true(
     identical(new, old),
-    sprintf("%s: identity list identical to the pre-T0 construction", nm)
+    info = sprintf("%s: identity list identical to the pre-T0 construction", nm)
   )
   f_old <- tempfile(fileext = ".yml")
   f_new <- tempfile(fileext = ".yml")
   yaml::write_yaml(old, f_old)
   yaml::write_yaml(new, f_new)
-  expect(
+  expect_true(
     identical(
       readBin(f_old, "raw", file.size(f_old)),
       readBin(f_new, "raw", file.size(f_new))
     ),
-    sprintf("%s: meta.yml bytes identical", nm)
+    info = sprintf("%s: meta.yml bytes identical", nm)
   )
   unlink(c(f_old, f_new))
 }
 # Registered optional fields (each with its legacy value; a default run writes none):
 # pop_year.
-expect(
+expect_true(
   identical(.SM_META_OPTIONAL_FIELDS[["pop_year"]], 2020L),
-  "registered optional fields carry their legacy value (pop_year = 2020L, item 9)"
+  info = "registered optional fields carry their legacy value (pop_year = 2020L, item 9)"
 )
-expect(
+expect_true(
   identical(
     smoothing_cache_identity(
       S_fixtures$default,
@@ -308,21 +315,21 @@ expect(
     ),
     smoothing_cache_identity(S_fixtures$default, tus = "x")
   ),
-  "default smoothing: the optional fields add nothing (meta.yml unchanged)"
+  info = "default smoothing: the optional fields add nothing (meta.yml unchanged)"
 )
-expect(
+expect_true(
   identical(
     smoothing_cache_identity(S_fixtures$default, tus = "x", optional = list()),
     smoothing_cache_identity(S_fixtures$default, tus = "x")
   ),
-  "empty optional = no change"
+  info = "empty optional = no change"
 )
-expect(
+expect_true(
   !is.null(err_of(smoothing_cache_identity(
     S_fixtures$default,
     optional = list(not_registered = "x")
   ))),
-  "an unregistered optional field is refused"
+  info = "an unregistered optional field is refused"
 )
 # Frozen copy of the 08c construction with software (08c_smoothing_compile.R:
 # optional fields, then software = sim_software_versions()): the reference list,
@@ -344,7 +351,7 @@ sw_fx <- list(
 )
 for (nm in names(S_fixtures)) {
   S <- S_fixtures[[nm]]
-  expect(
+  expect_true(
     identical(
       smoothing_cache_identity(
         S,
@@ -354,15 +361,15 @@ for (nm in names(S_fixtures)) {
       ),
       t3b_08c_meta(S, by_tu_fx, sw_fx)
     ),
-    sprintf(
+    info = sprintf(
       "%s: the 08c identity list = the pre-T0 list + optional fields + software (last)",
       nm
     )
   )
 }
-expect(
+expect_true(
   !"software" %in% c(names(.SM_META_OPTIONAL_FIELDS), .SM_META_RECORD_ONLY),
-  "software is registered in neither .SM_META_OPTIONAL_FIELDS nor .SM_META_RECORD_ONLY"
+  info = "software is registered in neither .SM_META_OPTIONAL_FIELDS nor .SM_META_RECORD_ONLY"
 )
 td_sw <- tempfile("t3b_sw_")
 dir.create(td_sw)
@@ -375,36 +382,36 @@ yaml::write_yaml(
   ),
   smoothing_cache_meta_path(td_sw)
 )
-expect(
+expect_true(
   is.null(err_of(check_smoothing_cache_meta(td_sw, expect_meta))),
-  "a cache whose meta.yml records other software versions still passes check_smoothing_cache_meta()"
+  info = "a cache whose meta.yml records other software versions still passes check_smoothing_cache_meta()"
 )
 unlink(td_sw, recursive = TRUE)
 # The rule on a fixture registry (pop_year).
 REG <- list(pop_year = "pop_ref_year")
 m0 <- list(partition_by = "country")
-expect(
+expect_true(
   identical(
     .cache_meta_add_optional(m0, list(pop_year = "pop_ref_year"), REG),
     m0
   ),
-  "writer: the legacy value is not written"
+  info = "writer: the legacy value is not written"
 )
-expect(
+expect_true(
   identical(
     .cache_meta_add_optional(m0, list(pop_year = "season_year"), REG)$pop_year,
     "season_year"
   ),
-  "writer: a non-legacy value is written"
+  info = "writer: a non-legacy value is written"
 )
-expect(
+expect_true(
   isTRUE(.cache_meta_optional_check(
     m0,
     "pop_year",
     "pop_ref_year",
     "pop_ref_year"
   )),
-  "reader: absent field = legacy; legacy run accepted"
+  info = "reader: absent field = legacy; legacy run accepted"
 )
 e <- err_of(.cache_meta_optional_check(
   m0,
@@ -412,22 +419,22 @@ e <- err_of(.cache_meta_optional_check(
   "season_year",
   "pop_ref_year"
 ))
-expect(
+expect_true(
   !is.null(e) &&
     grepl("pop_year", e) &&
     grepl("pop_ref_year", e) &&
     grepl("season_year", e),
-  "reader: absent (legacy) cache vs non-legacy run refused, naming the field and both values"
+  info = "reader: absent (legacy) cache vs non-legacy run refused, naming the field and both values"
 )
 m1 <- list(partition_by = "country", pop_year = "season_year")
-expect(
+expect_true(
   isTRUE(.cache_meta_optional_check(
     m1,
     "pop_year",
     "season_year",
     "pop_ref_year"
   )),
-  "reader: match accepted"
+  info = "reader: match accepted"
 )
 e <- err_of(.cache_meta_optional_check(
   m1,
@@ -435,13 +442,13 @@ e <- err_of(.cache_meta_optional_check(
   "pop_ref_year",
   "pop_ref_year"
 ))
-expect(
+expect_true(
   !is.null(e) && grepl("'season_year' vs run 'pop_ref_year'", e, fixed = TRUE),
-  "reader: mismatch refused, naming both values"
+  info = "reader: mismatch refused, naming both values"
 )
-expect(
+expect_true(
   isTRUE(.cache_meta_optional_check(list(n = 2), "n", 2L, 0L)),
-  "reader: 2 (YAML double) = 2L"
+  info = "reader: 2 (YAML double) = 2L"
 )
 # check_smoothing_cache_meta() is unchanged with no registered optional field.
 dm <- tempfile("t0_cache_")
@@ -451,9 +458,9 @@ yaml::write_yaml(
   c(exp_c, list(some_future_field = "x")),
   smoothing_cache_meta_path(dm)
 )
-expect(
+expect_true(
   is.null(err_of(check_smoothing_cache_meta(dm, exp_c))),
-  "an unregistered extra field in meta.yml is ignored (as before T0)"
+  info = "an unregistered extra field in meta.yml is ignored (as before T0)"
 )
 unlink(dm, recursive = TRUE)
 
@@ -466,27 +473,27 @@ man <- list(
   grouping = "enso_grouping",
   groups = list(a = 1)
 )
-expect(
+expect_true(
   identical(
     manifest_add_provenance(man, "pop_year", "pop_ref_year", "pop_ref_year"),
     man
   ),
-  "default value: manifest unchanged"
+  info = "default value: manifest unchanged"
 )
 m2 <- manifest_add_provenance(man, "pop_year", "season_year", "pop_ref_year")
-expect(
+expect_true(
   identical(m2, c(man, list(pop_year = "season_year"))),
-  "non-default value: appended last"
+  info = "non-default value: appended last"
 )
-expect(
+expect_true(
   identical(manifest_add_provenance(man, "x", NULL, "d"), man),
-  "NULL value: nothing added"
+  info = "NULL value: nothing added"
 )
-expect(
+expect_true(
   identical(manifest_add_provenance(man, "grouping", NULL, "d"), man),
-  "NULL value: nothing removed"
+  info = "NULL value: nothing removed"
 )
-expect(
+expect_true(
   identical(
     manifest_add_provenance(
       man,
@@ -496,9 +503,9 @@ expect(
     ),
     man
   ),
-  "list default: unchanged"
+  info = "list default: unchanged"
 )
-expect(
+expect_true(
   identical(
     manifest_add_provenance(
       man,
@@ -508,7 +515,7 @@ expect(
     )$f,
     list(method = "analog")
   ),
-  "list non-default: added"
+  info = "list non-default: added"
 )
 f_a <- tempfile(fileext = ".yml")
 f_b <- tempfile(fileext = ".yml")
@@ -517,12 +524,12 @@ yaml::write_yaml(
   manifest_add_provenance(man, "pop_year", "pop_ref_year", "pop_ref_year"),
   f_b
 )
-expect(
+expect_true(
   identical(
     readBin(f_a, "raw", file.size(f_a)),
     readBin(f_b, "raw", file.size(f_b))
   ),
-  "default value: manifest YAML bytes identical"
+  info = "default value: manifest YAML bytes identical"
 )
 unlink(c(f_a, f_b))
 
@@ -532,15 +539,15 @@ unlink(c(f_a, f_b))
 #     03_prepare_occ.R's origin, simulator_core.R bin_ttlo() /
 #     ttlo_init_from_panel()) identical to frozen reference copies.
 cat("\n[4] .TTLO_* constants\n")
-expect(
+expect_true(
   identical(.TTLO_ORIGIN, as.Date("2000-01-01")),
-  ".TTLO_ORIGIN = as.Date(\"2000-01-01\")"
+  info = ".TTLO_ORIGIN = as.Date(\"2000-01-01\")"
 )
-expect(
+expect_true(
   identical(.TTLO_NONE_DAYS, 1e9),
-  ".TTLO_NONE_DAYS = 1e9 (reserved for item 11)"
+  info = ".TTLO_NONE_DAYS = 1e9 (reserved for item 11)"
 )
-expect(
+expect_true(
   identical(
     .TTLO_LEVELS,
     levels(cut(
@@ -550,11 +557,11 @@ expect(
       right = FALSE
     ))
   ),
-  ".TTLO_LEVELS = the labels cut() derives from the TTLO breaks"
+  info = ".TTLO_LEVELS = the labels cut() derives from the TTLO breaks"
 )
-expect(
+expect_true(
   identical(.TTLO_BREAKS, c(0, 1, 2, 3, 4, 5, 6, Inf)),
-  "simulator_core.R .TTLO_BREAKS unchanged"
+  info = "simulator_core.R .TTLO_BREAKS unchanged"
 )
 # Frozen reference copies of the functions.
 old_makeTimeToLastOutbreakCat <- function(df) {
@@ -622,39 +629,39 @@ ttlo_df <- tibble::tibble(
   time_to_last_outbreak = days_fx
 )
 new_cat <- make_time_to_last_outbreak_cat(ttlo_df)
-expect(
+expect_true(
   identical(new_cat, old_makeTimeToLastOutbreakCat(ttlo_df)),
-  "make_time_to_last_outbreak_cat() identical to the pre-T0 function (factor, levels, NA level)"
+  info = "make_time_to_last_outbreak_cat() identical to the pre-T0 function (factor, levels, NA level)"
 )
-expect(
+expect_true(
   identical(levels(new_cat$time_to_last_outbreak), .TTLO_LEVELS),
-  "panel factor levels = .TTLO_LEVELS"
+  info = "panel factor levels = .TTLO_LEVELS"
 )
-expect(
+expect_true(
   identical(bin_ttlo(days_fx), old_bin_ttlo(days_fx)),
-  "bin_ttlo() identical to the pre-T0 function"
+  info = "bin_ttlo() identical to the pre-T0 function"
 )
-expect(
+expect_true(
   identical(bin_ttlo(.TTLO_NONE_DAYS), "[6,Inf]"),
-  "the reserved sentinel still bins to [6,Inf] at T0"
+  info = "the reserved sentinel still bins to [6,Inf] at T0"
 )
 # "none" is not an unknown label (it maps to the sentinel), so the identity
 # fixture omits it.
 labs_fx <- c(.TTLO_LEVELS, NA, "[7,8)", rev(.TTLO_LEVELS))
-expect(
+expect_true(
   identical(ttlo_init_from_panel(labs_fx), old_ttlo_init_from_panel(labs_fx)),
-  "ttlo_init_from_panel() identical to the pre-T0 function (characters)"
+  info = "ttlo_init_from_panel() identical to the pre-T0 function (characters)"
 )
-expect(
+expect_true(
   identical(ttlo_init_from_panel("none"), .TTLO_NONE_DAYS),
-  "item 11: the label none maps to the sentinel"
+  info = "item 11: the label none maps to the sentinel"
 )
-expect(
+expect_true(
   identical(
     ttlo_init_from_panel(new_cat$time_to_last_outbreak),
     old_ttlo_init_from_panel(new_cat$time_to_last_outbreak)
   ),
-  "ttlo_init_from_panel() identical to the pre-T0 function (panel factor)"
+  info = "ttlo_init_from_panel() identical to the pre-T0 function (panel factor)"
 )
 # 03_prepare_occ.R's TTLO block with the literal origin vs .TTLO_ORIGIN.
 ob_fx <- tibble::tibble(
@@ -714,15 +721,12 @@ ttlo_block <- function(d, origin) {
     ) %>%
     ungroup()
 }
-expect(
+expect_true(
   identical(
     ttlo_block(ob_fx, .TTLO_ORIGIN),
     ttlo_block(ob_fx, as.Date("2000-01-01"))
   ),
-  "03_prepare_occ.R TTLO block: .TTLO_ORIGIN = the literal origin"
+  info = "03_prepare_occ.R TTLO block: .TTLO_ORIGIN = the literal origin"
 )
 
-cat(sprintf("\n%d passed, %d failed\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

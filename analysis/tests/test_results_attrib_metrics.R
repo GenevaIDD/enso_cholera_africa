@@ -17,8 +17,6 @@ source("analysis/utils/gid.R")
 source("analysis/utils/population.R")
 source("analysis/utils/results_derive.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 cat("# report_attrib_metrics\n")
@@ -29,89 +27,89 @@ I1 <- function(n) matrix(1L, n, 1L) # identity resample: every replicate once
 #     both zero, p0 = 1), sn_stats(), .boot_q() with Inf;
 cat("# [1] kernels\n")
 a <- af_stats(c(30, 30, 30, 0), rep(10, 4), I1(4), pop = 1e5)
-expect(
+expect_true(
   a$n_pairs == 4L &&
     a$n_f_zero == 1L &&
     near(a$mean_f, 22.5) &&
     near(a$an_mean, 12.5),
-  "af_stats: means, AN of the means, zero-forecast count"
+  info = "af_stats: means, AN of the means, zero-forecast count"
 )
-expect(
+expect_true(
   near(a$af_of_means, 12.5 / 22.5) &&
     near(a$af_med, 2 / 3) &&
     near(a$an_per_100k, 12.5),
-  "af_stats: AF of the means, per-replicate AF median (NA where f = 0 dropped), AN per 100k"
+  info = "af_stats: AF of the means, per-replicate AF median (NA where f = 0 dropped), AN per 100k"
 )
-expect(
+expect_true(
   near(a$an_lo, a$an_mean) &&
     near(a$an_hi, a$an_mean) &&
     near(a$af_lo, a$af_of_means),
-  "af_stats: identity resample -> interval collapses on the point"
+  info = "af_stats: identity resample -> interval collapses on the point"
 )
 w2 <- matrix(c(2L, 1L, 1L, 0L), 4L, 1L) # replicate 4 dropped, 1 doubled
 a2 <- af_stats(c(30, 30, 30, 0), rep(10, 4), w2)
-expect(
+expect_true(
   near(a2$an_lo, 20),
-  "af_stats: resampled AN = mean over the resample (f = 30 x 4 draws)"
+  info = "af_stats: resampled AN = mean over the resample (f = 30 x 4 draws)"
 )
-expect(
+expect_true(
   is.na(af_stats(numeric(0), numeric(0), matrix(0L, 0L, 3L))$an_mean),
-  "af_stats: no pairs -> NA"
+  info = "af_stats: no pairs -> NA"
 )
 
 p <- pr_stats(c(1, 1, 1), c(0, 0, 0), I1(3), alpha = 0.05)
-expect(
+expect_true(
   is.infinite(p$pr) &&
     p$p0_zero &&
     near(p$far, 1) &&
     near(p$pns, 1) &&
     near(p$ps, 1),
-  "pr_stats: p0 = 0 -> PR Inf, FAR 1, PS 1, PNS 1"
+  info = "pr_stats: p0 = 0 -> PR Inf, FAR 1, PS 1, PNS 1"
 )
-expect(
+expect_true(
   near(p$p0_upper, 1 - 0.05^(1 / 3)) && near(p$pr_lo, 1 / (1 - 0.05^(1 / 3))),
-  "pr_stats: exact one-sided bound on p0 -> pr_lo = p1 / p0_upper"
+  info = "pr_stats: exact one-sided bound on p0 -> pr_lo = p1 / p0_upper"
 )
 p2 <- pr_stats(c(1, 1, 0, 0), c(1, 0, 0, 0), I1(4), alpha = 0.05)
-expect(
+expect_true(
   near(p2$pr, 2) &&
     near(p2$far, 0.5) &&
     near(p2$pns, 0.25) &&
     near(p2$ps, 0.25 / 0.75) &&
     !p2$p0_zero,
-  "pr_stats: p1 0.5, p0 0.25 -> PR 2, FAR (PN) 0.5, PNS 0.25, PS 1/3"
+  info = "pr_stats: p1 0.5, p0 0.25 -> PR 2, FAR (PN) 0.5, PNS 0.25, PS 1/3"
 )
 p3 <- pr_stats(c(0, 0), c(0, 0), I1(2), alpha = 0.05)
-expect(
+expect_true(
   is.na(p3$pr) && is.na(p3$far) && !p3$p0_zero,
-  "pr_stats: neither arm has the event -> no ratio"
+  info = "pr_stats: neither arm has the event -> no ratio"
 )
 p4 <- pr_stats(c(1, 1), c(1, 1), I1(2), alpha = 0.05)
-expect(
+expect_true(
   near(p4$pr, 1) && is.na(p4$ps) && near(p4$pns, 0) && near(p4$far, 0),
-  "pr_stats: p0 = 1 -> PS undefined"
+  info = "pr_stats: p0 = 1 -> PS undefined"
 )
-expect(
+expect_true(
   identical(.boot_q(c(1, Inf, 2, Inf), c(0.025, 0.975)), c(1, Inf)) &&
     !anyNA(.boot_q(c(Inf, Inf), 0.5)),
-  ".boot_q: Inf-safe (no NaN)"
+  info = ".boot_q: Inf-safe (no NaN)"
 )
 
 s <- sn_stats(c(30, 30, 30, 0), rep(10, 4))
-expect(
+expect_true(
   near(s$mean_diff, 12.5) &&
     near(s$sd_diff, 15) &&
     near(s$sn, 12.5 / 15) &&
     near(s$p_sign, 0.75),
-  "sn_stats: d = 20,20,20,-10 -> mean 12.5, sd 15, S/N 0.833, p_sign 0.75"
+  info = "sn_stats: d = 20,20,20,-10 -> mean 12.5, sd 15, S/N 0.833, p_sign 0.75"
 )
-expect(
+expect_true(
   is.na(sn_stats(rep(30, 3), rep(10, 3))$sn),
-  "sn_stats: constant difference -> sd 0 -> S/N NA"
+  info = "sn_stats: constant difference -> sd 0 -> S/N NA"
 )
-expect(
+expect_true(
   sn_stats(rep(0, 3) + c(1, 2, 3), rep(10, 3))$sn < 0,
-  "sn_stats: sign kept"
+  info = "sn_stats: sign kept"
 )
 
 # [2] attrib_metrics_tables() end to end on the report_attrib_exposure
@@ -187,51 +185,51 @@ out <- attrib_metrics_tables(
   sn_levels = c(1, 2),
   n_boot = 50L
 )
-expect(
+expect_true(
   identical(out$explosive$replicate_id, 4L),
-  "explosive replicate keyed to its group"
+  info = "explosive replicate keyed to its group"
 )
 af <- dplyr::filter(out$af_adm1, metric == "cases")
-expect(
+expect_true(
   identical(af$n_pairs, c(3L, 3L, 4L)),
-  "guard drops replicate 4 from the KEN ADM1s only"
+  info = "guard drops replicate 4 from the KEN ADM1s only"
 )
-expect(
+expect_true(
   near(af$an_mean[af$adm1_unit == "KEN_1"], 20) &&
     near(af$af_of_means[af$adm1_unit == "KEN_1"], 2 / 3),
-  "KEN_1: AN 20, AF 2/3"
+  info = "KEN_1: AN 20, AF 2/3"
 )
 afs <- dplyr::filter(out$af_scope, metric == "cases")
 east <- dplyr::filter(afs, level == "region", enso_group == "enso_east")
-expect(
+expect_true(
   near(east$an_mean, sum(af$an_mean[af$enso_group == "enso_east"])),
-  "region AN = sum of its ADM1 ANs (same paired ids)"
+  info = "region AN = sum of its ADM1 ANs (same paired ids)"
 )
 afr <- dplyr::filter(afs, level == "continent")
-expect(
+expect_true(
   afr$n_pairs == 3L &&
     near(afr$mean_f, 30 + 12 + 30) &&
     near(afr$an_mean, 72 - 30),
-  "Africa: ids common to every group (1-3), totals summed over ADM1s"
+  info = "Africa: ids common to every group (1-3), totals summed over ADM1s"
 )
-expect(
+expect_true(
   afr$an_lo <= afr$an_mean && afr$an_mean <= afr$an_hi,
-  "Africa AN interval brackets the point"
+  info = "Africa AN interval brackets the point"
 )
 
 pr <- dplyr::filter(out$pr_adm1, event == "onset_any")
-expect(
+expect_true(
   all(is.infinite(pr$pr)) && all(pr$p0_zero),
-  "onset_any: no counterfactual onset (10 > 10 false) -> PR Inf"
+  info = "onset_any: no counterfactual onset (10 > 10 false) -> PR Inf"
 )
-expect(
+expect_true(
   near(pr$pr_lo[pr$adm1_unit == "UGA_1"], 0.75 / (1 - 0.05^(1 / 4))),
-  "UGA_1 PR lower bound, n = 4"
+  info = "UGA_1 PR lower bound, n = 4"
 )
 cg <- dplyr::filter(out$pr_adm1, event == "cases_ge")
-expect(
+expect_true(
   is.na(cg$pr[cg$adm1_unit == "KEN_2"]),
-  "cases_ge (>= 20): KEN_2 12 vs 10 -> neither arm -> no ratio"
+  info = "cases_ge (>= 20): KEN_2 12 vs 10 -> neither arm -> no ratio"
 )
 cgk <- dplyr::filter(
   out$pr_scope,
@@ -239,19 +237,19 @@ cgk <- dplyr::filter(
   level == "country",
   scope == "KEN"
 )
-expect(
+expect_true(
   near(cgk$pr, 1) && is.na(cgk$ps),
-  "cases_ge at country scope saturates: 42 vs 20 -> PR 1, PS undefined"
+  info = "cases_ge at country scope saturates: 42 vs 20 -> PR 1, PS undefined"
 )
 pp <- dplyr::filter(out$pr_pop, event == "onset_any", rule == "lower")
-expect(
+expect_true(
   near(pp$pop[pp$level == "continent"], sum(pp$pop[pp$level == "region"])) &&
     pp$n_adm1[pp$level == "continent"] == 3L,
-  "pr_pop: Africa = sum of regions; every ADM1 has pr_lo > 1"
+  info = "pr_pop: Africa = sum of regions; every ADM1 has pr_lo > 1"
 )
-expect(
+expect_true(
   near(pp$pct[pp$level == "continent"], 1),
-  "pr_pop: pct = pop / pop_universe"
+  info = "pr_pop: pct = pop / pop_universe"
 )
 
 am5 <- mk_am(ken2_f = c(12, 13, 18, 18))
@@ -270,22 +268,22 @@ o5 <- attrib_metrics_tables(
   n_boot = 20L
 )
 sn5 <- dplyr::filter(o5$sn_adm1, metric == "cases", adm1_unit == "KEN_2")
-expect(
+expect_true(
   near(sn5$sn, mean(c(2, 3, 8)) / sd(c(2, 3, 8))),
-  "KEN_2 S/N over the 3 guarded pairs (1.35)"
+  info = "KEN_2 S/N over the 3 guarded pairs (1.35)"
 )
 sp <- dplyr::filter(o5$sn_pop, metric == "cases", level == "continent")
 at <- function(L, d) sp$n_adm1[sp$sn_level == L & sp$direction == d]
-expect(
+expect_true(
   at(1, "increase") == 1L &&
     at(2, "increase") == 0L &&
     at(1, "decrease") == 0L &&
     at(1, "either") == at(1, "increase") + at(1, "decrease"),
-  "sn_pop: KEN_2 emerged at |S/N| >= 1 (1.35), not 2; either = increase + decrease"
+  info = "sn_pop: KEN_2 emerged at |S/N| >= 1 (1.35), not 2; either = increase + decrease"
 )
-expect(
+expect_true(
   near(sp$pop[sp$sn_level == 1 & sp$direction == "increase"], 40),
-  "sn_pop: population of KEN_2"
+  info = "sn_pop: population of KEN_2"
 )
 
 out2 <- attrib_metrics_tables(
@@ -301,7 +299,7 @@ out2 <- attrib_metrics_tables(
   sn_levels = c(1, 2),
   n_boot = 50L
 )
-expect(identical(out, out2), "deterministic (fixed bootstrap seed)")
+expect_true(identical(out, out2), info = "deterministic (fixed bootstrap seed)")
 
 # [3] attrib_metrics_windows(): window x guard cells.
 cat("# [3] attrib_metrics_windows()\n")
@@ -322,7 +320,7 @@ ow <- attrib_metrics_windows(
   sn_levels = c(1, 2),
   n_boot = 20L
 )
-expect(
+expect_true(
   all(vapply(
     ow[c("af_adm1", "pr_scope", "sn_pop")],
     function(d) {
@@ -330,9 +328,9 @@ expect(
     },
     logical(1)
   )),
-  "every table starts with window, explosive_guard"
+  info = "every table starts with window, explosive_guard"
 )
-expect(
+expect_true(
   setequal(
     unique(paste(ow$af_scope$window, ow$af_scope$explosive_guard)),
     c(
@@ -342,7 +340,7 @@ expect(
       "post_fork FALSE"
     )
   ),
-  "four window x guard cells"
+  info = "four window x guard cells"
 )
 pf <- dplyr::filter(
   ow$af_scope,
@@ -358,9 +356,9 @@ pfr <- dplyr::filter(
   level == "continent",
   event == "onset_any"
 )
-expect(
+expect_true(
   near(pf$an_mean, 0) && is.na(pfr$pr),
-  "post_fork with equal arms: AN 0, no onset in either arm -> no PR"
+  info = "post_fork with equal arms: AN 0, no onset in either arm -> no PR"
 )
 ng <- dplyr::filter(
   ow$af_adm1,
@@ -368,9 +366,9 @@ ng <- dplyr::filter(
   !explosive_guard,
   metric == "cases"
 )
-expect(all(ng$n_pairs == 4L), "explosive_guard FALSE keeps every replicate")
+expect_true(
+  all(ng$n_pairs == 4L),
+  info = "explosive_guard FALSE keeps every replicate"
+)
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

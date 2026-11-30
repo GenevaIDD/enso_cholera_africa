@@ -20,8 +20,6 @@ suppressPackageStartupMessages({
 
 source("analysis/utils/deploy_core.R") # sources config/base/paths/provenance/loo_lags
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 throws <- function(expr, pattern = NULL) {
   r <- tryCatch(
@@ -38,52 +36,55 @@ cat("# deploy.episodes.key\n")
 
 # Pure synthetic. No fits, no MCMC, no data/.
 cat("\n[1] schema default\n")
-expect(
+expect_true(
   identical(get_default_options()$deploy$episodes$key, "lp_season"),
-  "get_default_options()$deploy$episodes$key == 'lp_season'"
+  info = "get_default_options()$deploy$episodes$key == 'lp_season'"
 )
 td <- tempfile("dep")
 dir.create(td)
 dy <- file.path(td, "d.yml")
 yaml::write_yaml(list(deploy = list(fits = list(dest = "x"))), dy)
-expect(
+expect_true(
   identical(load_deploy_config(dy)$episodes$key, "lp_season"),
-  "a deploy YAML without `episodes` inherits lp_season"
+  info = "a deploy YAML without `episodes` inherits lp_season"
 )
 yaml::write_yaml(list(deploy = list(episodes = list(key = "gid_season"))), dy)
-expect(
+expect_true(
   identical(load_deploy_config(dy)$episodes$key, "gid_season"),
-  "a deploy YAML can declare gid_season"
+  info = "a deploy YAML can declare gid_season"
 )
 
 cat("\n[2] apply_episode_key_to_sim_config()\n")
 tpl <- list(baseline = "1990_2019", simulator = list(run_tag = "t"))
-expect(
+expect_true(
   identical(apply_episode_key_to_sim_config(tpl, ""), tpl) &&
     identical(apply_episode_key_to_sim_config(tpl, NULL), tpl),
-  "no key (standalone CLI) -> template untouched"
+  info = "no key (standalone CLI) -> template untouched"
 )
-expect(
+expect_true(
   identical(apply_episode_key_to_sim_config(tpl, "lp_season"), tpl),
-  "lp_season on a template without `episodes` -> byte-identical config"
+  info = "lp_season on a template without `episodes` -> byte-identical config"
 )
 g <- apply_episode_key_to_sim_config(tpl, "gid_season")
-expect(identical(g$episodes, list(key = "gid_season")), "gid_season is written")
+expect_true(
+  identical(g$episodes, list(key = "gid_season")),
+  info = "gid_season is written"
+)
 tpl_gs <- c(tpl, list(episodes = list(key = "gid_season")))
-expect(
+expect_true(
   throws(
     apply_episode_key_to_sim_config(tpl_gs, "lp_season", "t"),
     "template declares"
   ),
-  "template declaring another key -> error"
+  info = "template declaring another key -> error"
 )
-expect(
+expect_true(
   identical(apply_episode_key_to_sim_config(tpl_gs, "gid_season"), tpl_gs),
-  "template already agreeing -> unchanged"
+  info = "template already agreeing -> unchanged"
 )
-expect(
+expect_true(
   throws(apply_episode_key_to_sim_config(tpl, "gid")),
-  "unknown key -> error"
+  info = "unknown key -> error"
 )
 
 cat("\n[3] preflight_sim_episode_inputs()\n")
@@ -124,21 +125,21 @@ cfg <- function(panel, size, key = NULL) {
     if (!is.null(key)) list(episodes = list(key = key))
   )
 }
-expect(
+expect_true(
   !throws(preflight_sim_episode_inputs(
     cfg(panel_lp, size_lp),
     surv_path = surv_lp
   )),
-  "historical config + unstamped artefacts -> silent"
+  info = "historical config + unstamped artefacts -> silent"
 )
-expect(
+expect_true(
   !throws(preflight_sim_episode_inputs(
     cfg(panel_gs, size_gs, "gid_season"),
     surv_path = surv_gs
   )),
-  "gid_season config + gid_season artefacts sharing a digest -> passes"
+  info = "gid_season config + gid_season artefacts sharing a digest -> passes"
 )
-expect(
+expect_true(
   throws(
     preflight_sim_episode_inputs(
       cfg(panel_lp, size_gs, "gid_season"),
@@ -146,21 +147,21 @@ expect(
     ),
     "climate_panel"
   ),
-  "gid_season config + an unrebuilt climate panel -> error naming it"
+  info = "gid_season config + an unrebuilt climate panel -> error naming it"
 )
-expect(
+expect_true(
   throws(preflight_sim_episode_inputs(
     cfg(panel_gs, size_gs2, "gid_season"),
     surv_path = surv_gs
   )),
-  "digest mismatch between the size frame and the panels -> error"
+  info = "digest mismatch between the size frame and the panels -> error"
 )
-expect(
+expect_true(
   throws(preflight_sim_episode_inputs(
     cfg(panel_gs, size_gs, NULL),
     surv_path = surv_gs
   )),
-  "historical config pointed at gid_season artefacts -> error"
+  info = "historical config pointed at gid_season artefacts -> error"
 )
 
 cat("\n[4] the fit collector never prunes the other episode definition\n")
@@ -168,16 +169,13 @@ files <- c(
   "outbreaks_survival_poisson_fit_base-1990_2019_grp-enso_grouping-enso_east_sl5.rds",
   "outbreaks_survival_poisson_fit_base-1990_2019_grp-enso_grouping-enso_east_sl5_ep-gs.rds"
 )
-expect(
+expect_true(
   identical(.deploy_foreign_episode_artefacts(files, "lp_season"), files[2]),
-  "lp_season deploy: the _ep-gs fit is foreign"
+  info = "lp_season deploy: the _ep-gs fit is foreign"
 )
-expect(
+expect_true(
   identical(.deploy_foreign_episode_artefacts(files, "gid_season"), files[1]),
-  "gid_season deploy: the untokenised fit is foreign"
+  info = "gid_season deploy: the untokenised fit is foreign"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

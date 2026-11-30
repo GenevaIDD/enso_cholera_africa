@@ -25,8 +25,6 @@ source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() 
 source("analysis/utils/spatpomp_core.R") # partition_frame_column / assert_partition_column
 source("analysis/utils/smoothing_core.R") # smoothing_apply_partition / smoothing_tu_list
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 # A minimal two-country, one-ENSO-group frame. enso_east spans NGA (2 ADM1) and
@@ -49,44 +47,44 @@ frame2 <- function() {
 #     enso_region grouping.enable hint.
 cat("\n[1] shared partition -> frame-column helpers (spatpomp_core.R)\n")
 
-expect(
+expect_true(
   identical(partition_frame_column("country"), "country"),
-  "partition_frame_column(country) == 'country'"
+  info = "partition_frame_column(country) == 'country'"
 )
-expect(
+expect_true(
   identical(partition_frame_column("enso_region"), "group"),
-  "partition_frame_column(enso_region) == 'group'"
+  info = "partition_frame_column(enso_region) == 'group'"
 )
-expect(
+expect_true(
   identical(partition_frame_column("transmission_unit"), "tu"),
-  "partition_frame_column(transmission_unit) == 'tu'"
+  info = "partition_frame_column(transmission_unit) == 'tu'"
 )
-expect(
+expect_true(
   inherits(try(partition_frame_column("bogus"), silent = TRUE), "try-error"),
-  "partition_frame_column(<unknown>) stop()s"
+  info = "partition_frame_column(<unknown>) stop()s"
 )
 
-expect(
+expect_true(
   identical(assert_partition_column(frame2(), "enso_region"), "group"),
-  "assert_partition_column returns 'group' when the column is present"
+  info = "assert_partition_column returns 'group' when the column is present"
 )
 
 e_absent <- tryCatch(
   assert_partition_column(data.frame(tu = 1L), "enso_region"),
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   is.character(e_absent) && grepl("grouping.enable", e_absent, fixed = TRUE),
-  "assert_partition_column errors with the grouping.enable hint when `group` is absent"
+  info = "assert_partition_column errors with the grouping.enable hint when `group` is absent"
 )
 
 e_allna <- tryCatch(
   assert_partition_column(data.frame(group = NA_character_), "enso_region"),
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   is.character(e_allna) && grepl("grouping.enable", e_allna, fixed = TRUE),
-  "assert_partition_column errors when `group` is all-NA"
+  info = "assert_partition_column errors when `group` is all-NA"
 )
 
 # ---------------------------------------------------------------------------
@@ -103,17 +101,17 @@ out <- smoothing_apply_partition(
   list(PARTITION_BY = "enso_region")
 )
 
-expect(
+expect_true(
   identical(out$frame$part, as.character(fr$group)),
-  "enso_region: frame$part == frame$group"
+  info = "enso_region: frame$part == frame$group"
 )
-expect(
+expect_true(
   identical(out$frame$tu, fr$tu),
-  "enso_region: frame$tu left INTACT (not collapsed)"
+  info = "enso_region: frame$tu left INTACT (not collapsed)"
 )
-expect(
+expect_true(
   is.null(out$frame$tu_true),
-  "enso_region: no tu_true stamped (o_tu resolves within-region; fold stays inert)"
+  info = "enso_region: no tu_true stamped (o_tu resolves within-region; fold stays inert)"
 )
 
 e_noreg <- tryCatch(
@@ -123,9 +121,9 @@ e_noreg <- tryCatch(
   ),
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   is.character(e_noreg) && grepl("grouping.enable", e_noreg, fixed = TRUE),
-  "enso_region: errors (via assert_partition_column) when `group` is absent"
+  info = "enso_region: errors (via assert_partition_column) when `group` is absent"
 )
 
 # Regression control: country mode still collapses tu and stamps tu_true.
@@ -133,18 +131,18 @@ outc <- smoothing_apply_partition(
   list(frame = frame2()),
   list(PARTITION_BY = "country")
 )
-expect(
+expect_true(
   identical(outc$frame$part, c("NGA", "NGA", "COD")),
-  "country (control): frame$part == frame$country"
+  info = "country (control): frame$part == frame$country"
 )
-expect(
+expect_true(
   length(unique(outc$frame$tu)) == 1L,
-  "country (control): tu collapsed to a single constant"
+  info = "country (control): tu collapsed to a single constant"
 )
-expect(
+expect_true(
   !is.null(outc$frame$tu_true) &&
     identical(as.character(outc$frame$tu_true), as.character(frame2()$tu)),
-  "country (control): tu_true preserves the pre-collapse tu label"
+  info = "country (control): tu_true preserves the pre-collapse tu label"
 )
 
 # ---------------------------------------------------------------------------
@@ -153,9 +151,9 @@ expect(
 #     countries' ADM1 units (so build_partition_nbr_kernel will span them).
 cat("\n[3] partition enumeration + per-partition frame spans both countries\n")
 
-expect(
+expect_true(
   identical(smoothing_tu_list(out$frame), "enso_east"),
-  "smoothing_tu_list enumerates ENSO groups (one 'enso_east'), not countries/TUs"
+  info = "smoothing_tu_list enumerates ENSO groups (one 'enso_east'), not countries/TUs"
 )
 
 # The per-partition frame is frame[part == tu] (the exact subset
@@ -164,14 +162,17 @@ expect(
 # build_partition_nbr_kernel couple ADM1 units across the border.
 part <- out$frame$part
 frame_tu <- out$frame[!is.na(part) & part == "enso_east", , drop = FALSE]
-expect(nrow(frame_tu) == 3L, "one enso_east partition holds all 3 ADM1 rows")
-expect(
-  setequal(unique(frame_tu$country), c("NGA", "COD")),
-  "the enso_east partition frame spans BOTH member countries"
+expect_true(
+  nrow(frame_tu) == 3L,
+  info = "one enso_east partition holds all 3 ADM1 rows"
 )
-expect(
+expect_true(
+  setequal(unique(frame_tu$country), c("NGA", "COD")),
+  info = "the enso_east partition frame spans BOTH member countries"
+)
+expect_true(
   setequal(frame_tu$adm1_unit, c("NGA.1", "NGA.2", "COD.1")),
-  "the enso_east partition frame holds every member country's ADM1 unit"
+  info = "the enso_east partition frame holds every member country's ADM1 unit"
 )
 
 # ---------------------------------------------------------------------------
@@ -206,9 +207,9 @@ invisible(file.create(file.path(
     svtok
   )
 )))
-expect(
+expect_true(
   probe(dir_native, "enso_east"),
-  "direct: a native hist_filter_tu=enso_east_*.qs makes the region probe hit"
+  info = "direct: a native hist_filter_tu=enso_east_*.qs makes the region probe hit"
 )
 
 # (b) only per-country caches present -> region probe misses, assemble fallback.
@@ -225,23 +226,20 @@ for (iso in c("NGA", "COD")) {
     )
   ))
 }
-expect(
+expect_true(
   !probe(dir_members, "enso_east"),
-  "assemble: per-country caches do NOT match the region key (region probe misses)"
+  info = "assemble: per-country caches do NOT match the region key (region probe misses)"
 )
-expect(
+expect_true(
   probe(dir_members, "NGA") && probe(dir_members, "COD"),
-  "assemble: each per-country key still resolves (members are loadable to assemble)"
+  info = "assemble: each per-country key still resolves (members are loadable to assemble)"
 )
 
 # The underscore in 'enso_east' is delimiter-safe: the region cache's own key
 # resolves and does not get confused with a per-country one.
-expect(
+expect_true(
   !probe(dir_native, "enso_southcentral"),
-  "a different region key does not spuriously match the enso_east cache"
+  info = "a different region key does not spuriously match the enso_east cache"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

@@ -18,8 +18,6 @@ suppressPackageStartupMessages({
   library(tibble)
   library(qs2)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/base.R")
 source("analysis/utils/gid.R")
@@ -55,12 +53,12 @@ for (keys in list(
   c("run", "country", "replicate_id")
 )) {
   got <- .sum_by_keys(df, keys, c(n_cases = "cases", n_outbreaks = "Y"))
-  expect(
+  expect_true(
     identical(got, ref(df, keys)),
-    sprintf("keys %s", paste(keys, collapse = " x "))
+    info = sprintf("keys %s", paste(keys, collapse = " x "))
   )
 }
-expect(
+expect_true(
   identical(
     .sum_by_keys(
       df[0, ],
@@ -69,7 +67,7 @@ expect(
     ),
     ref(df[0, ], c("replicate_id", "country"))
   ),
-  "empty frame"
+  info = "empty frame"
 )
 
 # [2] .prob_pairs_gt() / _lt() bit-identical to mean(outer()) on random counts,
@@ -101,7 +99,10 @@ for (it in 1:500) {
         )
   }
 }
-expect(bad == 0L, sprintf("%d comparisons bit-identical (%d differ)", nt, bad))
+expect_true(
+  bad == 0L,
+  info = sprintf("%d comparisons bit-identical (%d differ)", nt, bad)
+)
 
 # [3] load_sim_run_monthly() and adm1_prob_stats() identical to their dplyr /
 #     outer() versions on synthetic partitions: two TUs, a replicate chunk, NA
@@ -207,9 +208,9 @@ if (is.null(head_src) || any(grepl("^\\.sum_by_keys <- function", head_src))) {
     # column; everything else is unchanged.
     mg <- new_out$country_month$max_gid_cases
     new_out$country_month$max_gid_cases <- NULL
-    expect(
+    expect_true(
       identical(new_out, old_out),
-      sprintf("load_sim_run_monthly (%s): every table identical", k)
+      info = sprintf("load_sim_run_monthly (%s): every table identical", k)
     )
     if (identical(k, "plain")) {
       raw <- bind_rows(lapply(
@@ -231,10 +232,10 @@ if (is.null(head_src) || any(grepl("^\\.sum_by_keys <- function", head_src))) {
       got <- new_out$country_month %>%
         mutate(max_gid_cases = mg) %>%
         inner_join(raw, by = c("replicate_id", "month", "country"))
-      expect(
+      expect_true(
         nrow(got) == nrow(new_out$country_month) &&
           isTRUE(all.equal(got$max_gid_cases, got$mx)),
-        "load_sim_run_monthly: max_gid_cases = the largest gid's cases of the country-month"
+        info = "load_sim_run_monthly: max_gid_cases = the largest gid's cases of the country-month"
       )
     }
   }
@@ -254,12 +255,12 @@ if (is.null(head_src) || any(grepl("^\\.sum_by_keys <- function", head_src))) {
   )
   for (kk in c(TRUE, FALSE)) {
     for (t in c(0.25, 0.5)) {
-      expect(
+      expect_true(
         identical(
           adm1_prob_stats(both, "cases", t, keep_means = kk),
           old$adm1_prob_stats(both, "cases", t, keep_means = kk)
         ),
-        sprintf(
+        info = sprintf(
           "adm1_prob_stats (threshold %g, keep_means %s) identical",
           t,
           kk
@@ -270,7 +271,4 @@ if (is.null(head_src) || any(grepl("^\\.sum_by_keys <- function", head_src))) {
   unlink(root, recursive = TRUE)
 }
 
-cat(sprintf("\n%d passed, %d failed\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

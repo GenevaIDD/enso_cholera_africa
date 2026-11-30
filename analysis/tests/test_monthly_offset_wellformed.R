@@ -23,8 +23,6 @@ source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() 
 source("analysis/utils/base.R") # .TTLO_LEVELS (simulator_core.R TTLO bins; base.R is the universal floor)
 source("analysis/utils/simulator_core.R")
 
-.passes <- 0L
-.fails <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat("# test_monthly_offset_wellformed — the mon-track offset contract\n\n")
@@ -87,24 +85,24 @@ cat(
 
   expect_true(
     !is.null(out),
-    "extract_monthly_draws() runs against a stubbed inner extractor"
+    info = "extract_monthly_draws() runs against a stubbed inner extractor"
   )
   expect_true(
     identical(seen_block, "monthly"),
-    "extract_monthly_draws() calls the NB count extractor with block = \"monthly\""
+    info = "extract_monthly_draws() calls the NB count extractor with block = \"monthly\""
   )
   if (!is.null(out)) {
     expect_true(
       !("offset_meanrate" %in% names(out)),
-      "the bundle carries no offset_meanrate field (size track's mean_rate offset retired)"
+      info = "the bundle carries no offset_meanrate field (size track's mean_rate offset retired)"
     )
     expect_true(
       identical(out$offset_logoffset, TRUE),
-      "extract_monthly_draws() forces offset_logoffset = TRUE regardless of the inner extractor"
+      info = "extract_monthly_draws() forces offset_logoffset = TRUE regardless of the inner extractor"
     )
     expect_true(
       identical(out$offset_pop, TRUE),
-      "offset_pop passes through from the inner extractor unmodified (monthly.offset_pop is a real toggle)"
+      info = "offset_pop passes through from the inner extractor unmodified (monthly.offset_pop is a real toggle)"
     )
   }
 }
@@ -118,11 +116,11 @@ cat("\n## Part A1: .extract_nb_count_draws_brms() requires `block`\n")
   )
   expect_true(
     is.character(err) && grepl("block", err),
-    ".extract_nb_count_draws_brms() without `block` raises a clear error"
+    info = ".extract_nb_count_draws_brms() without `block` raises a clear error"
   )
   expect_true(
     !exists(".extract_size_draws_brms") && !exists("extract_size_draws"),
-    "the size extractors are deleted, not kept side-by-side"
+    info = "the size extractors are deleted, not kept side-by-side"
   )
 }
 
@@ -140,7 +138,7 @@ cat(
   )
   expect_true(
     is.character(err) && grepl("prev_cases", err),
-    "monthly.prev_cases = TRUE raises a clear error before touching `fit`"
+    info = "monthly.prev_cases = TRUE raises a clear error before touching `fit`"
   )
 }
 
@@ -258,22 +256,22 @@ ms_hi <- run_mon(pop = 1e5, mean_rate = 50) # wildly different mean_rate
 
 expect_true(
   all(!is.na(ms_lo$mu_mon)) && all(!is.na(ms_hi$mu_mon)),
-  "mu_mon populated (active=1 forced) in both mean_rate variants"
+  info = "mu_mon populated (active=1 forced) in both mean_rate variants"
 )
 expect_equal(
   ms_lo$mu_mon,
   ms_hi$mu_mon,
-  "mu_mon is byte-identical across mean_rate=1e-3 vs 50: mean_rate never read"
+  info = "mu_mon is byte-identical across mean_rate=1e-3 vs 50: mean_rate never read"
 )
 expect_equal(
   ms_none$mu_mon,
   ms_lo$mu_mon,
-  "mu_mon identical with and without a mean_rate column on the frame"
+  info = "mu_mon identical with and without a mean_rate column on the frame"
 )
 expect_equal(
   ms_lo$cases_month,
   ms_hi$cases_month,
-  "cases_month draw is identical too (same RNG stream, same mu -> mean_rate genuinely inert, not just averaged out)"
+  info = "cases_month draw is identical too (same RNG stream, same mu -> mean_rate genuinely inert, not just averaged out)"
 )
 
 # --- B2: a stray offset_meanrate = TRUE bundle field is ignored too -----------
@@ -292,12 +290,12 @@ ms_hi_on <- run_mon(
 expect_equal(
   ms_lo_on$mu_mon,
   ms_hi_on$mu_mon,
-  "a stray offset_meanrate = TRUE on the bundle does not make the kernel read mean_rate"
+  info = "a stray offset_meanrate = TRUE on the bundle does not make the kernel read mean_rate"
 )
 expect_equal(
   ms_lo_on$mu_mon,
   ms_lo$mu_mon,
-  "offset_meanrate = TRUE vs absent: mu_mon unchanged"
+  info = "offset_meanrate = TRUE vs absent: mu_mon unchanged"
 )
 
 # --- B3: offset_pop (real-world default TRUE) moves mu proportionally to pop ---
@@ -310,7 +308,7 @@ expect_true(
     ms_pop_hi$mu_mon / ms_pop_lo$mu_mon,
     rep(2, nrow(ms_pop_lo))
   )),
-  "offset_pop=TRUE: doubling pop doubles mu_mon (log-link offset(log(pop)))"
+  info = "offset_pop=TRUE: doubling pop doubles mu_mon (log-link offset(log(pop)))"
 )
 
 # --- B4: offset_logoffset adds log(days_in_month), MINUS the onset-month
@@ -347,14 +345,14 @@ expected <- days3 * c(.ONSET_EXPOSURE_FRAC, 1, 1) # 15.5, 29, 31
 
 expect_true(
   nrow(ms_logoff_on) == 3L && nrow(ms_logoff_off) == 3L,
-  "B4 fixture: all 3 months are active (forced onset, ~zero cessation hazard)"
+  info = "B4 fixture: all 3 months are active (forced onset, ~zero cessation hazard)"
 )
 expect_true(
   isTRUE(all.equal(
     ms_logoff_on$mu_mon[ord] / ms_logoff_off$mu_mon[ord],
     expected
   )),
-  sprintf(
+  info = sprintf(
     paste0(
       "offset_logoffset=TRUE multiplies mu_mon by days_in_month, ",
       "halved on the onset month: %s vs. FALSE"
@@ -363,7 +361,4 @@ expect_true(
   )
 )
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(save = "no", status = 1L)
-}
+test_done()

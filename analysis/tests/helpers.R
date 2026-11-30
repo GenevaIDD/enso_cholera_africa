@@ -1,79 +1,86 @@
-# helpers.R — the shared test assertions and runners every test file sources.
+# helpers.R — the shared test setup every test file sources: testthat
+#   expectations with a keep-going counter, plus test runners.
 #
 # Provides:
-#   expect()         PASS/FAIL counters (needs PASS <- 0L; FAIL <- 0L)
-#   expect_true()    .passes/.fails counters (needs .passes <- 0L; .fails <- 0L)
-#   expect_equal()   tolerance check with deparse diagnostics
+#   expect_*()       testthat's expectations (edition 3), attached
+#   test_done()      print the counts; exit 1 on a failure or no expectations
+#   test_skip()      skip the rest of the file (exit 0), through test_done()
 #   fail()           hard-fail gate: message, then quit(status = 1)
 #   run_rscript()    run an R CLI, capture output + status
 #   legacy_names()   old code replayed from git history
 #
 # Details:
-#   source("analysis/tests/helpers.R") near the top of a test file. Counters
-#   only need to exist when an assertion is *called* (R resolves the `<<-`
-#   target at call time), so source() and counter init can come in any order.
+#   source("analysis/tests/helpers.R") at the top level of a test file (never
+#   inside suppressMessages() or another wrapper: globalCallingHandlers()
+#   refuses to register under a handler), then call expect_*() directly and
+#   end the file with test_done(). A failed expectation prints testthat's
+#   message and the file runs on; test_done() exits 1 if any failed. Give an
+#   expectation its description with `info =`. A failed expectation is an
+#   error condition, so never call one inside try() or tryCatch(error =).
 
-# A few test files redefine one of these functions AFTER sourcing this file,
-# because their assertion semantics genuinely differ:
-#   - test_size_nested_slopes.R: `expect()` also accumulates a `FAILS` label
-#     vector for an end-of-run failure summary.
-#   - test_spatpomp_c_variant.R, test_spatpomp_filter_forecast.R,
-#     test_spatpomp_grouped_c.R: `expect_equal()` uses looser floating-point
-#     tolerance (1e-6 instead of this file's 1e-9 default) and/or different
-#     failure-diagnostic verbosity, for numerical checks where exact-bitwise
-#     agreement isn't expected.
-# R's late binding means a later definition in the same top-level environment
-# simply shadows this one for that script's run. Do not "fix" those local
-# overrides to match this file: they are intentional, verified-different
-# behaviour, not accidental duplication.
-# --- expect(cond, label) — PASS/FAIL counter style ------------------------
-expect <- function(cond, label) {
-  if (isTRUE(cond)) {
-    PASS <<- PASS + 1L
-    cat(sprintf("  PASS  %s\n", label))
-  } else {
-    FAIL <<- FAIL + 1L
-    cat(sprintf("  FAIL  %s\n", label))
+# Only the expect*() family is attached, so testthat's other exports
+# (fail(), skip(), matches(), is_null(), ...) never mask anything.
+suppressPackageStartupMessages(library(
+  testthat,
+  include.only = grep(
+    "^expect",
+    getNamespaceExports("testthat"),
+    value = TRUE
+  )
+))
+# local_edition() does not outlive source(); testthat reads this variable.
+Sys.setenv(TESTTHAT_EDITION = "3")
+
+# --- keep-going counter ----------------------------------------------------
+# testthat signals every expectation; outside test_that() a failure offers a
+# "continue_test" restart, which the handler takes so the file runs on. The
+# guard keeps a second source() from registering the handlers twice.
+if (!exists(".tt", envir = globalenv(), inherits = FALSE)) {
+  assign(".tt", new.env(), envir = globalenv())
+  .tt$pass <- 0L
+  .tt$fail <- 0L
+  .tt$failed <- character()
+  .tt$skipped <- FALSE
+  globalCallingHandlers(
+    expectation_success = function(e) {
+      .tt$pass <- .tt$pass + 1L
+    },
+    expectation_failure = function(e) {
+      msg <- conditionMessage(e)
+      .tt$fail <- .tt$fail + 1L
+      .tt$failed <- c(.tt$failed, strsplit(msg, "\n")[[1]][1])
+      cat("  FAIL  ", gsub("\n", "\n        ", msg), "\n", sep = "")
+      invokeRestart("continue_test")
+    }
+  )
+}
+
+# --- test_done() — end of every test file -----------------------------------
+# Exit 1 when an expectation failed, or when none ran (a file that silently
+# stopped asserting), unless test_skip() ended it.
+test_done <- function() {
+  cat(sprintf("\n%d pass, %d fail\n", .tt$pass, .tt$fail))
+  if (.tt$fail > 0) {
+    cat("Failed:\n", paste0("  - ", .tt$failed, "\n"), sep = "")
   }
+  none <- .tt$pass + .tt$fail == 0L && !.tt$skipped
+  if (none) {
+    message("FAIL: no expectation ran")
+  }
+  quit(status = if (.tt$fail > 0 || none) 1L else 0L)
+}
+
+# --- test_skip(reason) — stop early without losing earlier failures ---------
+test_skip <- function(reason) {
+  cat("SKIP: ", reason, "\n", sep = "")
+  .tt$skipped <- TRUE
+  test_done()
 }
 
 # --- fail(msg) — hard-fail gate style (message + quit) --------------------
 fail <- function(msg) {
   message("FAIL: ", msg)
   quit(status = 1)
-}
-
-# --- expect_true(cond, label) — .passes/.fails counter style --------------
-expect_true <- function(cond, label) {
-  if (isTRUE(cond)) {
-    .passes <<- .passes + 1L
-    cat("  PASS  ", label, "\n")
-  } else {
-    .fails <<- .fails + 1L
-    cat("  FAIL  ", label, "\n")
-  }
-}
-
-# --- expect_equal(a, b, label, tol) — deparse-diagnostic wrapper ----------
-# Delegates to expect_true(); default tol = 1e-9. See file header for the 5
-# test files that intentionally keep a local override instead of this one.
-expect_equal <- function(a, b, label, tol = 1e-9) {
-  ok <- isTRUE(all.equal(a, b, tolerance = tol))
-  expect_true(
-    ok,
-    paste0(
-      label,
-      if (!ok) {
-        sprintf(
-          "  [got=%s want=%s]",
-          paste(deparse(a), collapse = ""),
-          paste(deparse(b), collapse = "")
-        )
-      } else {
-        ""
-      }
-    )
-  )
 }
 
 # --- run_rscript(script, args) — run an R CLI, capture output + status -----

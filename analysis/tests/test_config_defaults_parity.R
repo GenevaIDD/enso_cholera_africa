@@ -22,8 +22,6 @@ source("analysis/utils/base.R") # `%||%`
 source("analysis/utils/config.R")
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 # The defaults are pinned with the outbreak-data root at its default
 # (CHOLERA_OUTBREAK_DATA_DIR unset; test_data_vintage_default.R [1b] covers the override).
@@ -144,13 +142,13 @@ if (length(new_r_only)) {
   cat(paste0("          - ", new_r_only, "\n"), sep = "")
 }
 
-expect(
+expect_true(
   length(new_yaml_only) == 0L,
-  "no key in config_defaults.yml without a get_default_options() entry"
+  info = "no key in config_defaults.yml without a get_default_options() entry"
 )
-expect(
+expect_true(
   length(new_r_only) == 0L,
-  "no key in get_default_options() without a config_defaults.yml entry"
+  info = "no key in get_default_options() without a config_defaults.yml entry"
 )
 
 # --- 2. Values agree -----------------------------------------------------------
@@ -186,13 +184,16 @@ if (length(new_value_diff)) {
     ))
   }
 }
-expect(
+expect_true(
   length(new_value_diff) == 0L,
-  "every config_defaults.yml value equals its get_default_options() value"
+  info = "every config_defaults.yml value equals its get_default_options() value"
 )
-expect(
+expect_true(
   length(common) > 500L,
-  sprintf("the comparison covers the whole surface (%d leaves)", length(common))
+  info = sprintf(
+    "the comparison covers the whole surface (%d leaves)",
+    length(common)
+  )
 )
 
 # --- 3. Allowlists have not gone stale --------------------------------------
@@ -212,14 +213,17 @@ for (s in list(
     cat(paste0("          - ", s[[2]], "\n"), sep = "")
   }
 }
-expect(
+expect_true(
   length(stale_yaml) == 0L,
-  "KNOWN_YAML_ONLY carries no already-repaired path"
+  info = "KNOWN_YAML_ONLY carries no already-repaired path"
 )
-expect(length(stale_r) == 0L, "KNOWN_R_ONLY carries no already-repaired path")
-expect(
+expect_true(
+  length(stale_r) == 0L,
+  info = "KNOWN_R_ONLY carries no already-repaired path"
+)
+expect_true(
   length(stale_value) == 0L,
-  "KNOWN_VALUE_DIFF carries no already-equal leaf"
+  info = "KNOWN_VALUE_DIFF carries no already-equal leaf"
 )
 
 # --- 4. The population and simulator.filter blocks are fully defaulted --------
@@ -231,29 +235,38 @@ cat(
 
 for (blk in c("population", "simulator.filter")) {
   rx <- paste0("^", gsub(".", "\\.", blk, fixed = TRUE), "(\\.|$)")
-  expect(
+  expect_true(
     length(grep(rx, yaml_only)) == 0L,
-    sprintf("no %s path is documented-but-undefaulted", blk)
+    info = sprintf("no %s path is documented-but-undefaulted", blk)
   )
-  expect(
+  expect_true(
     length(grep(rx, r_only)) == 0L,
-    sprintf("no %s path is defaulted-but-undocumented", blk)
+    info = sprintf("no %s path is defaulted-but-undocumented", blk)
   )
 }
 
 # --- 5. The normalisation is not hiding a real difference ----------------------
 cat("\n[5] value normalisation\n")
-expect(identical(norm_value(5L), norm_value(5)), "integer 5 == double 5")
-expect(
-  identical(norm_value(list(1L, 2L, Inf)), norm_value(c(1, 2, Inf))),
-  "a YAML sequence == the same atomic vector"
+expect_true(
+  identical(norm_value(5L), norm_value(5)),
+  info = "integer 5 == double 5"
 )
-expect(!identical(norm_value("rds"), norm_value("qs")), "\"rds\" != \"qs\"")
-expect(!identical(norm_value(NULL), norm_value(list())), "NULL != empty list")
-expect(!identical(norm_value(TRUE), norm_value(1)), "TRUE != 1")
-expect(!identical(norm_value(c(1, 2)), norm_value(c(2, 1))), "order matters")
+expect_true(
+  identical(norm_value(list(1L, 2L, Inf)), norm_value(c(1, 2, Inf))),
+  info = "a YAML sequence == the same atomic vector"
+)
+expect_true(
+  !identical(norm_value("rds"), norm_value("qs")),
+  info = "\"rds\" != \"qs\""
+)
+expect_true(
+  !identical(norm_value(NULL), norm_value(list())),
+  info = "NULL != empty list"
+)
+expect_true(!identical(norm_value(TRUE), norm_value(1)), info = "TRUE != 1")
+expect_true(
+  !identical(norm_value(c(1, 2)), norm_value(c(2, 1))),
+  info = "order matters"
+)
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

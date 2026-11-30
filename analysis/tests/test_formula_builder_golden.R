@@ -23,8 +23,6 @@ source("analysis/utils/config.R")
 source("analysis/utils/formula.R") # model-term assembly
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 GOLDEN_DIR <- "analysis/tests/golden"
@@ -228,21 +226,21 @@ cat(sprintf(
 # >500 in a full checkout; >300 in a code-release checkout (analysis/RELEASE),
 # which versions only the deployed run's three batches (prod_run, 345 configs).
 n_floor <- if (file.exists("analysis/RELEASE")) 300L else 500L
-expect(
+expect_true(
   n_occ + n_size + n_dur + n_mon > n_floor,
-  sprintf(
+  info = sprintf(
     "captured formula parts for >%d real configs (got %d)",
     n_floor,
     n_occ + n_size + n_dur + n_mon
   )
 )
-expect(
+expect_true(
   n_err == 0L,
-  sprintf("no config failed to resolve (got %d resolve errors)", n_err)
+  info = sprintf("no config failed to resolve (got %d resolve errors)", n_err)
 )
-expect(
+expect_true(
   length(real_capture_dat) == n_occ,
-  sprintf(
+  info = sprintf(
     "captured dat-supplied formula parts for every real occurrence config (got %d, want %d)",
     length(real_capture_dat),
     n_occ
@@ -461,13 +459,16 @@ for (nm in names(occ_variants)) {
     ))
   }
 }
-expect(
+expect_true(
   length(occ_sweep_capture) == length(occ_variants),
-  sprintf("captured all %d occurrence OFAT variants", length(occ_variants))
+  info = sprintf(
+    "captured all %d occurrence OFAT variants",
+    length(occ_variants)
+  )
 )
-expect(
+expect_true(
   length(occ_sweep_capture_dat) == length(occ_variants) * 2L,
-  sprintf(
+  info = sprintf(
     "captured all %d occurrence OFAT variants x 2 dat variants",
     length(occ_variants)
   )
@@ -584,9 +585,9 @@ for (nm in names(size_variants)) {
     ))
   }
 }
-expect(
+expect_true(
   length(size_sweep_capture) == length(size_variants) * 2L,
-  sprintf(
+  info = sprintf(
     "captured all %d size OFAT variants x 2 dat variants",
     length(size_variants)
   )
@@ -681,9 +682,9 @@ for (nm in names(dur_variants)) {
     ))
   }
 }
-expect(
+expect_true(
   length(dur_sweep_capture) == length(dur_variants) * 2L,
-  sprintf(
+  info = sprintf(
     "captured all %d duration OFAT variants x 2 dat variants",
     length(dur_variants)
   )
@@ -818,9 +819,9 @@ for (nm in names(mon_variants)) {
     ))
   }
 }
-expect(
+expect_true(
   length(mon_sweep_capture) == length(mon_variants) * 2L,
-  sprintf(
+  info = sprintf(
     "captured all %d monthly OFAT variants x 2 dat variants",
     length(mon_variants)
   )
@@ -835,27 +836,30 @@ cat("\n[2b] monthly pop_elasticity (P4) term assembly\n")
 
 .mon_parts <- function(nm) mon_sweep_capture[[paste0(nm, "::ample")]]
 
-expect(
+expect_true(
   !("log_pop_c" %in% .mon_parts("baseline")$fixed_terms),
-  "mon pop_elasticity='fixed' (baseline) adds no log_pop_c term"
+  info = "mon pop_elasticity='fixed' (baseline) adds no log_pop_c term"
 )
-expect(
+expect_true(
   "log_pop_c" %in% .mon_parts("pop_elasticity_free")$fixed_terms,
-  "mon pop_elasticity='free' adds the log_pop_c deviation term"
+  info = "mon pop_elasticity='free' adds the log_pop_c deviation term"
 )
-expect(
+expect_true(
   "log_pop_c:admin_level" %in%
     .mon_parts("pop_elasticity_free_lvl")$fixed_terms,
-  "mon pop_elasticity='free_by_level' adds the log_pop_c:admin_level term"
+  info = "mon pop_elasticity='free_by_level' adds the log_pop_c:admin_level term"
 )
 
 # The offset is KEPT beside the deviation term -- that is what makes the
 # coefficient read as `beta - 1` and makes coefficient 0 recover `fixed`
 # exactly. Dropping it would silently reparameterise the model.
 for (nm in c("pop_elasticity_free", "pop_elasticity_free_lvl")) {
-  expect(
+  expect_true(
     any(grepl("offset(log(pop))", .mon_parts(nm)$off_terms, fixed = TRUE)),
-    sprintf("mon %s KEEPS offset(log(pop)) beside the deviation term", nm)
+    info = sprintf(
+      "mon %s KEEPS offset(log(pop)) beside the deviation term",
+      nm
+    )
   )
 }
 
@@ -863,20 +867,20 @@ for (nm in c("pop_elasticity_free", "pop_elasticity_free_lvl")) {
 for (nm in c("pop_elasticity_free", "pop_elasticity_free_lvl")) {
   b <- .mon_parts("baseline")
   v <- .mon_parts(nm)
-  expect(
+  expect_true(
     identical(b$re_terms, v$re_terms) &&
       identical(b$seas_terms, v$seas_terms) &&
       identical(b$off_terms, v$off_terms) &&
       identical(b$slope_covs, v$slope_covs) &&
       identical(b$phi_re, v$phi_re),
-    sprintf("mon %s changes ONLY fixed_terms vs baseline", nm)
+    info = sprintf("mon %s changes ONLY fixed_terms vs baseline", nm)
   )
-  expect(
+  expect_true(
     identical(
       setdiff(v$fixed_terms, b$fixed_terms),
       if (nm == "pop_elasticity_free") "log_pop_c" else "log_pop_c:admin_level"
     ),
-    sprintf("mon %s adds exactly one fixed term", nm)
+    info = sprintf("mon %s adds exactly one fixed term", nm)
   )
 }
 
@@ -894,9 +898,9 @@ for (elas in c("free", "free_by_level")) {
     },
     error = function(e) conditionMessage(e)
   )
-  expect(
+  expect_true(
     !is.null(err) && grepl("offset_pop", err, fixed = TRUE),
-    sprintf(
+    info = sprintf(
       "mon pop_elasticity='%s' with offset_pop=false is a hard error",
       elas
     )
@@ -924,13 +928,13 @@ if (!file.exists(GOLDEN_PATH)) {
   saveRDS(current, GOLDEN_PATH)
   cat("  Golden file did not exist — created:", GOLDEN_PATH, "\n")
   cat("  Review it (git diff / git add) like any other change, then re-run.\n")
-  expect(TRUE, "golden file created on first run")
+  expect_true(TRUE, info = "golden file created on first run")
 } else {
   golden <- readRDS(GOLDEN_PATH)
 
-  expect(
+  expect_true(
     identical(names(current$real), names(golden$real)),
-    sprintf(
+    info = sprintf(
       "real-config key set unchanged (current=%d, golden=%d)",
       length(current$real),
       length(golden$real)
@@ -940,17 +944,17 @@ if (!file.exists(GOLDEN_PATH)) {
     function(k) !identical(current$real[[k]], golden$real[[k]]),
     intersect(names(current$real), names(golden$real))
   )
-  expect(
+  expect_true(
     length(mismatched_real) == 0L,
-    sprintf(
+    info = sprintf(
       "real-config formula parts byte-identical to golden (mismatches: %s)",
       paste(head(mismatched_real, 5), collapse = ", ")
     )
   )
 
-  expect(
+  expect_true(
     identical(names(current$real_dat), names(golden$real_dat)),
-    sprintf(
+    info = sprintf(
       "real-config (dat-supplied) key set unchanged (current=%d, golden=%d)",
       length(current$real_dat),
       length(golden$real_dat)
@@ -960,26 +964,26 @@ if (!file.exists(GOLDEN_PATH)) {
     function(k) !identical(current$real_dat[[k]], golden$real_dat[[k]]),
     intersect(names(current$real_dat), names(golden$real_dat))
   )
-  expect(
+  expect_true(
     length(mismatched_real_dat) == 0L,
-    sprintf(
+    info = sprintf(
       "real-config (dat-supplied) formula parts byte-identical to golden (mismatches: %s)",
       paste(head(mismatched_real_dat, 5), collapse = ", ")
     )
   )
 
   for (grp in c("occ", "occ_dat", "size", "dur", "mon")) {
-    expect(
+    expect_true(
       identical(names(current[[grp]]), names(golden[[grp]])),
-      sprintf("%s sweep key set unchanged", grp)
+      info = sprintf("%s sweep key set unchanged", grp)
     )
     mism <- Filter(
       function(k) !identical(current[[grp]][[k]], golden[[grp]][[k]]),
       intersect(names(current[[grp]]), names(golden[[grp]]))
     )
-    expect(
+    expect_true(
       length(mism) == 0L,
-      sprintf(
+      info = sprintf(
         "%s sweep formula parts byte-identical to golden (mismatches: %s)",
         grp,
         paste(mism, collapse = ", ")
@@ -988,7 +992,4 @@ if (!file.exists(GOLDEN_PATH)) {
   }
 }
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

@@ -21,8 +21,6 @@ source("analysis/utils/base.R") # transitive dependency of provenance.R (utils/R
 source("analysis/utils/paths.R") # transitive dependency of provenance.R (utils/README.md)
 source("analysis/utils/provenance.R") # assert_pop_provenance()/attach_pop_provenance()/compare_pop_provenance()/get_pop_provenance()/pop_provenance_stamp() -- used directly
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 errmsg <- function(expr) {
   e <- try(expr, silent = TRUE)
@@ -69,25 +67,25 @@ cat("\n## A) the stamp records what distinguishes two population definitions\n")
 st_legacy <- pop_provenance_stamp(pop_legacy, pop_source = "legacy")
 st_xwalk <- pop_provenance_stamp(pop_crosswalk, pop_source = "crosswalk")
 
-expect(
+expect_true(
   identical(st_legacy$pop_source, "legacy"),
-  "pop_source recorded (legacy)"
+  info = "pop_source recorded (legacy)"
 )
-expect(
+expect_true(
   identical(st_xwalk$pop_source, "crosswalk"),
-  "pop_source recorded (crosswalk)"
+  info = "pop_source recorded (crosswalk)"
 )
-expect(
+expect_true(
   identical(st_legacy$n, 6L) || identical(st_legacy$n, 6),
-  "n records the row count"
+  info = "n records the row count"
 )
-expect(
+expect_true(
   isTRUE(all.equal(st_legacy$pop_total, sum(pop_legacy))),
-  "pop_total is the summed population"
+  info = "pop_total is the summed population"
 )
-expect(
+expect_true(
   !is.null(st_legacy$stamped_at) && nzchar(st_legacy$stamped_at),
-  "stamped_at is populated"
+  info = "stamped_at is populated"
 )
 
 # A non-finite population must not poison the total. `pop = NA` is common in
@@ -95,13 +93,13 @@ expect(
 # for the whole artefact would silently disable the comparison for exactly the
 # datasets most at risk.
 st_na <- pop_provenance_stamp(c(100, NA, 300, Inf), pop_source = "legacy")
-expect(
+expect_true(
   isTRUE(all.equal(st_na$pop_total, 400)),
-  "non-finite entries excluded from pop_total, not propagated as NA"
+  info = "non-finite entries excluded from pop_total, not propagated as NA"
 )
-expect(
+expect_true(
   identical(as.integer(st_na$n_finite), 2L),
-  "n_finite counts the usable entries separately from n"
+  info = "n_finite counts the usable entries separately from n"
 )
 
 cat("\n## B) an absent stamp is not a mismatch\n")
@@ -109,17 +107,17 @@ cat("\n## B) an absent stamp is not a mismatch\n")
 # Every artefact built before this guard existed carries no stamp. Treating
 # that as a failure would make the guard's introduction break every prior run,
 # which is the surest way to get a guard disabled rather than fixed.
-expect(
+expect_true(
   length(compare_pop_provenance(NULL, st_xwalk)) == 0,
-  "NULL data stamp compares clean (unverified, not failed)"
+  info = "NULL data stamp compares clean (unverified, not failed)"
 )
-expect(
+expect_true(
   length(compare_pop_provenance(st_xwalk, NULL)) == 0,
-  "NULL sidecar stamp compares clean"
+  info = "NULL sidecar stamp compares clean"
 )
-expect(
+expect_true(
   is.null(get_pop_provenance(list(a = 1))),
-  "get_pop_provenance() on an unstamped object returns NULL, not an error"
+  info = "get_pop_provenance() on an unstamped object returns NULL, not an error"
 )
 
 w <- warnmsg(assert_pop_provenance(
@@ -128,19 +126,19 @@ w <- warnmsg(assert_pop_provenance(
   what = "the test sidecar",
   require_stamp = FALSE
 ))
-expect(
+expect_true(
   !is.na(w) && grepl("UNVERIFIED", w, fixed = TRUE),
-  "an unstamped pairing WARNS when require_stamp is explicitly relaxed"
+  info = "an unstamped pairing WARNS when require_stamp is explicitly relaxed"
 )
-expect(
+expect_true(
   !is.na(w) && grepl("mean_rate rebuild", w, fixed = TRUE),
-  "the warning names the rebuild order, not just the fact of the gap"
+  info = "the warning names the rebuild order, not just the fact of the gap"
 )
 
 e <- errmsg(assert_pop_provenance(NULL, st_xwalk, what = "x"))
-expect(
+expect_true(
   !is.na(e) && grepl("UNVERIFIED", e, fixed = TRUE),
-  "require_stamp defaults to TRUE -- an unstamped pairing is now fatal by default (Layer 3)"
+  info = "require_stamp defaults to TRUE -- an unstamped pairing is now fatal by default (Layer 3)"
 )
 
 e2 <- errmsg(assert_pop_provenance(
@@ -149,18 +147,21 @@ e2 <- errmsg(assert_pop_provenance(
   what = "x",
   require_stamp = TRUE
 ))
-expect(
+expect_true(
   !is.na(e2) && grepl("UNVERIFIED", e2, fixed = TRUE),
-  "require_stamp = TRUE explicitly promotes the same condition to fatal"
+  info = "require_stamp = TRUE explicitly promotes the same condition to fatal"
 )
 
 cat("\n## C) a population change is caught, and named\n")
 
 diffs <- compare_pop_provenance(st_xwalk, st_legacy)
-expect(length(diffs) > 0, "crosswalk data vs legacy sidecar is a mismatch")
-expect(
+expect_true(
+  length(diffs) > 0,
+  info = "crosswalk data vs legacy sidecar is a mismatch"
+)
+expect_true(
   any(grepl("pop_source", diffs, fixed = TRUE)),
-  "the mismatch names pop_source (the field that identifies the cause)"
+  info = "the mismatch names pop_source (the field that identifies the cause)"
 )
 
 e <- errmsg(assert_pop_provenance(
@@ -168,18 +169,21 @@ e <- errmsg(assert_pop_provenance(
   st_legacy,
   what = "the mean_rate sidecar at /tmp/mr.rds"
 ))
-expect(!is.na(e), "assert_pop_provenance() STOPS on a real mismatch")
-expect(
+expect_true(
+  !is.na(e),
+  info = "assert_pop_provenance() STOPS on a real mismatch"
+)
+expect_true(
   !is.na(e) && grepl("suspected_cases / pop", e, fixed = TRUE),
-  "the error explains WHY a pop change invalidates the table"
+  info = "the error explains WHY a pop change invalidates the table"
 )
-expect(
+expect_true(
   !is.na(e) && grepl("mean_rate rebuild", e, fixed = TRUE),
-  "the error states the required rebuild order"
+  info = "the error states the required rebuild order"
 )
-expect(
+expect_true(
   !is.na(e) && grepl("/tmp/mr.rds", e, fixed = TRUE),
-  "the error names the offending artefact path"
+  info = "the error names the offending artefact path"
 )
 
 # The subtle case: SAME source label, DIFFERENT numbers. This is a re-run of
@@ -190,13 +194,13 @@ st_xwalk_v2 <- pop_provenance_stamp(
   pop_source = "crosswalk"
 )
 d2 <- compare_pop_provenance(st_xwalk, st_xwalk_v2)
-expect(
+expect_true(
   length(d2) > 0,
-  "same pop_source but different populations is STILL a mismatch"
+  info = "same pop_source but different populations is STILL a mismatch"
 )
-expect(
+expect_true(
   any(grepl("pop_digest|pop_total", d2)),
-  "that mismatch is reported on the numeric fingerprint, not the label"
+  info = "that mismatch is reported on the numeric fingerprint, not the label"
 )
 
 cat("\n## D) a rebuild from unchanged inputs is NOT a mismatch\n")
@@ -207,18 +211,19 @@ cat("\n## D) a rebuild from unchanged inputs is NOT a mismatch\n")
 # invalidated the sidecar, every routine re-run would force a spurious refit
 # and operators would learn to ignore the guard.
 st_rebuild <- pop_provenance_stamp(pop_crosswalk, pop_source = "crosswalk")
-expect(
+expect_true(
   !identical(st_xwalk$stamped_at, st_rebuild$stamped_at) ||
-    TRUE, # clocks may tie; the point is the comparison ignores the field
-  "stamped_at is recorded but is not what the comparison keys on"
+    TRUE,
+  # clocks may tie; the point is the comparison ignores the field
+  info = "stamped_at is recorded but is not what the comparison keys on"
 )
-expect(
+expect_true(
   length(compare_pop_provenance(st_xwalk, st_rebuild)) == 0,
-  "identical populations compare clean regardless of build time"
+  info = "identical populations compare clean regardless of build time"
 )
-expect(
+expect_true(
   isTRUE(assert_pop_provenance(st_xwalk, st_rebuild, what = "y")),
-  "assert_pop_provenance() passes a clean rebuild"
+  info = "assert_pop_provenance() passes a clean rebuild"
 )
 
 # Row ORDER must not matter either: the size prep's grouping/joins can reorder
@@ -228,9 +233,9 @@ st_shuffled <- pop_provenance_stamp(
   rev(pop_crosswalk),
   pop_source = "crosswalk"
 )
-expect(
+expect_true(
   length(compare_pop_provenance(st_xwalk, st_shuffled)) == 0,
-  "row order does not affect the digest (sorted before hashing)"
+  info = "row order does not affect the digest (sorted before hashing)"
 )
 
 cat("\n## E) the stamp survives the attribute round trip\n")
@@ -241,23 +246,26 @@ cat("\n## E) the stamp survives the attribute round trip\n")
 dat <- tibble(gid = c("AAA.1_1", "AAA.2_1"), pop = c(1000, 2000))
 dat <- attach_pop_provenance(dat, pop_provenance_stamp(dat$pop, "crosswalk"))
 
-expect(
+expect_true(
   !is.null(get_pop_provenance(dat)),
-  "stamp readable straight back off the object"
+  info = "stamp readable straight back off the object"
 )
-expect(identical(ncol(dat), 2L), "attaching the stamp adds no columns")
+expect_true(
+  identical(ncol(dat), 2L),
+  info = "attaching the stamp adds no columns"
+)
 
 tf <- tempfile(fileext = ".rds")
 saveRDS(dat, tf)
 back <- readRDS(tf)
 unlink(tf)
-expect(
+expect_true(
   length(compare_pop_provenance(
     get_pop_provenance(dat),
     get_pop_provenance(back)
   )) ==
     0,
-  "stamp survives saveRDS/readRDS intact"
+  info = "stamp survives saveRDS/readRDS intact"
 )
 
 # ...but dplyr's attribute handling is VERB-DEPENDENT, and that inconsistency
@@ -271,20 +279,20 @@ expect(
 # These assertions pin the observed dplyr behaviour (1.2.1). If a future dplyr
 # changes either answer, this test says so instead of the pipeline silently
 # losing -- or silently gaining -- a stamp.
-expect(
+expect_true(
   !is.null(get_pop_provenance(dplyr::filter(dat, pop > 0))),
-  "filter() currently PRESERVES the attribute"
+  info = "filter() currently PRESERVES the attribute"
 )
-expect(
+expect_true(
   !is.null(get_pop_provenance(dplyr::mutate(dat, z = 1))),
-  "mutate() currently PRESERVES the attribute"
+  info = "mutate() currently PRESERVES the attribute"
 )
 collapsed <- dat %>%
   dplyr::group_by(gid) %>%
   dplyr::summarise(pop = sum(pop), .groups = "drop")
-expect(
+expect_true(
   is.null(get_pop_provenance(collapsed)),
-  "summarise() DROPS it -- so a stamp must be (re)attached after a collapse"
+  info = "summarise() DROPS it -- so a stamp must be (re)attached after a collapse"
 )
 
 cat("\n## F) an unavailable `digest` degrades the check, never breaks it\n")
@@ -297,18 +305,15 @@ st_nodig_a$pop_digest <- NA_character_
 st_nodig_b <- st_legacy
 st_nodig_b$pop_digest <- NA_character_
 
-expect(
+expect_true(
   length(compare_pop_provenance(st_nodig_a, st_nodig_b)) > 0,
-  "without digests the legacy/crosswalk swap is still caught"
+  info = "without digests the legacy/crosswalk swap is still caught"
 )
 st_nodig_c <- st_nodig_a
 st_nodig_c$stamped_at <- "1999-01-01T00:00:00"
-expect(
+expect_true(
   length(compare_pop_provenance(st_nodig_a, st_nodig_c)) == 0,
-  "without digests, equal pop_total + equal source still compares clean"
+  info = "without digests, equal pop_total + equal source still compares clean"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

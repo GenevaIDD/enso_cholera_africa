@@ -10,8 +10,6 @@
 #   cheap regex checks catch that (the first comment line names the file;
 #   every `Rscript analysis/NN*.R` command resolves).
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 cat("# numbered-script headers name their own file; Rscript commands resolve\n")
@@ -21,9 +19,9 @@ numbered <- list.files(
   pattern = "^[0-9][0-9].*\\.R$",
   full.names = TRUE
 )
-expect(
+expect_true(
   length(numbered) > 40L,
-  sprintf("scanned %d numbered scripts", length(numbered))
+  info = sprintf("scanned %d numbered scripts", length(numbered))
 )
 
 # 1. the first comment line of every analysis/[0-9][0-9]*.R -- skipping a
@@ -47,9 +45,9 @@ for (f in numbered) {
     startsWith(fc, paste0("# analysis/", own))
   if (!ok) bad <- c(bad, sprintf("%s (%s)", own, fc))
 }
-expect(
+expect_true(
   length(bad) == 0L,
-  sprintf(
+  info = sprintf(
     "first header line names the script itself (offenders: %s)",
     if (length(bad)) paste(bad, collapse = "; ") else "none"
   )
@@ -85,15 +83,12 @@ for (f in scan_files) {
     }
   }
 }
-expect(
+expect_true(
   length(dangling) == 0L,
-  sprintf(
+  info = sprintf(
     "every `Rscript analysis/NN*.R` names an existing script (dangling: %s)",
     if (length(dangling)) paste(dangling, collapse = "; ") else "none"
   )
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

@@ -20,8 +20,6 @@ source("analysis/utils/paths.R")
 source("analysis/utils/gid.R")
 source("analysis/utils/spatial_contagion.R")
 source("analysis/tests/helpers.R")
-PASS <- 0L
-FAIL <- 0L
 
 NO_GPKG <- file.path(tempdir(), "does_not_exist.gpkg")
 
@@ -71,32 +69,35 @@ got <- try(
   build_adm1_dist_km(c("KEN", "GHA"), gadm_path = NO_GPKG, cache_dir = c1$dir),
   silent = TRUE
 )
-expect(
+expect_true(
   !inherits(got, "try-error"),
-  "KEN+GHA served from cache (no rebuild, no sf)"
+  info = "KEN+GHA served from cache (no rebuild, no sf)"
 )
-expect(identical(got, c1$D), "returns the cached matrix unchanged")
+expect_true(identical(got, c1$D), info = "returns the cached matrix unchanged")
 got <- try(
   build_adm1_dist_km(c("TZA"), gadm_path = NO_GPKG, cache_dir = c1$dir),
   silent = TRUE
 )
-expect(identical(got, c1$D), "a subset of the built set is served from cache")
+expect_true(
+  identical(got, c1$D),
+  info = "a subset of the built set is served from cache"
+)
 
 cat(
   "# [2] a country neither in the matrix nor in the sidecar still forces a rebuild\n"
 )
-expect(
+expect_true(
   rebuilds(build_adm1_dist_km(
     c("KEN", "RWA"),
     gadm_path = NO_GPKG,
     cache_dir = c1$dir
   )),
-  "RWA (never requested) -> rebuild attempted"
+  info = "RWA (never requested) -> rebuild attempted"
 )
 
 cat("# [3] no sidecar: coverage falls back to matrix rows (old behaviour)\n")
 c3 <- mk_cache(NULL)
-expect(
+expect_true(
   identical(
     build_adm1_dist_km(
       c("KEN", "TZA"),
@@ -105,22 +106,22 @@ expect(
     ),
     c3$D
   ),
-  "matrix-row coverage still served from cache"
+  info = "matrix-row coverage still served from cache"
 )
-expect(
+expect_true(
   rebuilds(build_adm1_dist_km(
     c("KEN", "GHA"),
     gadm_path = NO_GPKG,
     cache_dir = c3$dir
   )),
-  "GHA without a sidecar -> rebuild attempted (no false coverage)"
+  info = "GHA without a sidecar -> rebuild attempted (no false coverage)"
 )
 
 cat(
   "# [3b] a sidecar written before gid_to_adm1() is not trusted for coverage\n"
 )
 c3b <- mk_cache(c("GHA", "KEN", "TZA"), gid_adm1 = NULL)
-expect(
+expect_true(
   identical(
     build_adm1_dist_km(
       c("KEN", "TZA"),
@@ -129,29 +130,26 @@ expect(
     ),
     c3b$D
   ),
-  "countries with matrix rows still served from cache"
+  info = "countries with matrix rows still served from cache"
 )
-expect(
+expect_true(
   rebuilds(build_adm1_dist_km(
     c("KEN", "GHA"),
     gadm_path = NO_GPKG,
     cache_dir = c3b$dir
   )),
-  "GHA listed only by a pre-gid_to_adm1 sidecar -> rebuild attempted"
+  info = "GHA listed only by a pre-gid_to_adm1 sidecar -> rebuild attempted"
 )
 
 cat("# [4] refresh = TRUE always rebuilds\n")
-expect(
+expect_true(
   rebuilds(build_adm1_dist_km(
     c("KEN"),
     gadm_path = NO_GPKG,
     cache_dir = c1$dir,
     refresh = TRUE
   )),
-  "refresh bypasses the cache"
+  info = "refresh bypasses the cache"
 )
 
-cat(sprintf("\n%d passed, %d failed\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

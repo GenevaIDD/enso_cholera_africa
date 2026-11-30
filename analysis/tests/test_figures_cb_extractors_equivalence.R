@@ -20,8 +20,6 @@ suppressPackageStartupMessages({
 source("analysis/utils/results_core.R") # + figures_cb, gid, enso, paths, provenance, config
 source("analysis/utils/deploy_core.R") # resolve_results_inputs_from_deploy(): best_lag_dir may come from the deploy
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 cat("# figures_cb extractors == 09's stored enso_relation artefact\n")
@@ -46,28 +44,23 @@ ARCH <- RES$inputs$best_lag_dir
 CONDS <- as.numeric(unlist(RES$derivation$enso_conds %||% COMPOSITE_CONDS))
 GRP <- "enso_west"
 
-skip <- function(why) {
-  cat("  SKIP  ", why, "\n")
-  cat("\n0 pass, 0 fail (skipped)\n")
-  quit(status = 0)
-}
 if (!file.exists(ART)) {
-  skip(paste("artefact absent:", ART))
+  test_skip(paste("artefact absent:", ART))
 }
 if (!file.exists(file.path(ARCH, "MANIFEST.csv"))) {
-  skip(paste("deployed-fit archive absent:", ARCH))
+  test_skip(paste("deployed-fit archive absent:", ARCH))
 }
 
 n_draws <- as.integer(RES$derivation$n_irr_draws %||% 400L)
 art <- qs2::qs_read(ART)
 if (!GRP %in% art$adm1_irr$enso_group) {
-  skip(paste("group", GRP, "not in the artefact"))
+  test_skip(paste("group", GRP, "not in the artefact"))
 }
 
 mnf <- load_best_lag_manifest(ARCH)
 ff <- track_fit_files(mnf, "occurrence", GRP)
 if (!file.exists(ff$fit) || !file.exists(ff$meta)) {
-  skip("deployed fit/meta file missing")
+  test_skip("deployed fit/meta file missing")
 }
 
 fit <- readRDS(ff$fit)
@@ -83,17 +76,17 @@ new_adm1 <- extract_adm1_irr(
   n_draws = n_draws
 )
 old_adm1 <- dplyr::filter(art$adm1_irr, enso_group == GRP)
-expect(
+expect_true(
   nrow(new_adm1) == nrow(old_adm1) && nrow(new_adm1) > 0L,
-  sprintf("ADM1 IRR row count matches (%d)", nrow(old_adm1))
+  info = sprintf("ADM1 IRR row count matches (%d)", nrow(old_adm1))
 )
-expect(
+expect_true(
   isTRUE(all.equal(
     as.data.frame(new_adm1),
     as.data.frame(old_adm1)[names(new_adm1)],
     tolerance = 1e-9
   )),
-  "extract_adm1_irr() == stored adm1_irr (all columns, tol 1e-9)"
+  info = "extract_adm1_irr() == stored adm1_irr (all columns, tol 1e-9)"
 )
 
 new_cerf <- extract_country_erf(
@@ -104,17 +97,17 @@ new_cerf <- extract_country_erf(
   n_draws = n_draws
 )
 old_cerf <- dplyr::filter(art$country_erf, enso_group == GRP)
-expect(
+expect_true(
   nrow(new_cerf) == nrow(old_cerf) && nrow(new_cerf) > 0L,
-  sprintf("country ERF row count matches (%d)", nrow(old_cerf))
+  info = sprintf("country ERF row count matches (%d)", nrow(old_cerf))
 )
-expect(
+expect_true(
   isTRUE(all.equal(
     as.data.frame(new_cerf),
     as.data.frame(old_cerf)[names(new_cerf)],
     tolerance = 1e-9
   )),
-  "extract_country_erf() == stored country_erf (all columns, tol 1e-9)"
+  info = "extract_country_erf() == stored country_erf (all columns, tol 1e-9)"
 )
 
 # the country-tier IRR extractor shares the scaffold: same countries, same draw subsample
@@ -125,16 +118,13 @@ new_cirr <- extract_country_irr(
   group_label = GRP,
   n_draws = n_draws
 )
-expect(
+expect_true(
   setequal(unique(new_cirr$country), unique(new_cerf$country)),
-  "extract_country_irr() covers the same countries as extract_country_erf()"
+  info = "extract_country_irr() covers the same countries as extract_country_erf()"
 )
-expect(
+expect_true(
   all(is.finite(new_cirr$IRR)) && all(new_cirr$lo <= new_cirr$hi),
-  "extract_country_irr(): finite IRR, lo <= hi"
+  info = "extract_country_irr(): finite IRR, lo <= hi"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

@@ -16,8 +16,6 @@ source("analysis/utils/base.R")
 source("analysis/utils/gid.R")
 source("analysis/utils/paths.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 # Minimal resolved-option shape; make_monthly_run_file() reads nothing else.
@@ -61,54 +59,54 @@ cat("== test_mon_filename_roundtrip ==\n")
 cat("\n-- shape\n")
 
 p <- make_monthly_run_file(base_opt, "mon_fit")
-expect(grepl("^generated_data/", p), "path is rooted at opt$outdir")
-expect(grepl("\\.rds$", p), "path carries the .rds extension")
-expect(
+expect_true(grepl("^generated_data/", p), info = "path is rooted at opt$outdir")
+expect_true(grepl("\\.rds$", p), info = "path carries the .rds extension")
+expect_true(
   identical(
     nm(base_opt),
     "outbreak_monthly_brms_cb_fit_base-1990_2019_ctry-all_fam-negbinomial_seas-harmonic2_adm-ADM1-ADM2.rds"
   ),
-  "default config resolves to the documented canonical name"
+  info = "default config resolves to the documented canonical name"
 )
 
-expect(
+expect_true(
   identical(
     make_monthly_run_file(mk_opt(), "mon_fit"),
     file.path("generated_data/", nm(base_opt))
   ),
-  "opt$outdir is honoured verbatim"
+  info = "opt$outdir is honoured verbatim"
 )
 
 opt_outdir <- base_opt
 opt_outdir$outdir <- "/tmp/x"
-expect(
+expect_true(
   identical(
     make_monthly_run_file(opt_outdir, "mon_fit"),
     file.path("/tmp/x", nm(base_opt))
   ),
-  "opt$outdir override is honoured verbatim"
+  info = "opt$outdir override is honoured verbatim"
 )
 
-expect(
+expect_true(
   inherits(
     try(make_monthly_run_file(base_opt, "size_fit"), silent = TRUE),
     "try-error"
   ),
-  "an unknown kind is rejected by match.arg rather than silently accepted"
+  info = "an unknown kind is rejected by match.arg rather than silently accepted"
 )
 
 # 05_fit_postprocess.R reaches every track through the one make_run_file() facade
 # with a per-track kind prefix. Without the `^mon_` arm, a monthly kind falls
 # through to make_occ_run_file() and silently yields an OCCURRENCE path -- which
 # exists, so the postprocessor would load the wrong fit rather than fail.
-expect(
+expect_true(
   identical(
     make_run_file(base_opt, "mon_fit"),
     make_monthly_run_file(base_opt, "mon_fit")
   ),
-  "make_run_file() routes mon_* kinds to make_monthly_run_file()"
+  info = "make_run_file() routes mon_* kinds to make_monthly_run_file()"
 )
-expect(
+expect_true(
   all(vapply(
     c(
       "mon_re_stats",
@@ -124,7 +122,7 @@ expect(
     },
     logical(1)
   )),
-  "... for every monthly kind, not just mon_fit"
+  info = "... for every monthly kind, not just mon_fit"
 )
 
 # ---------------------------------------------------------------------------
@@ -143,17 +141,17 @@ kinds <- c(
   "mon_cb_surfaces"
 )
 paths <- vapply(kinds, function(k) nm(base_opt, k), character(1))
-expect(
+expect_true(
   length(unique(paths)) == length(kinds),
-  "the eight artefact kinds resolve to eight distinct filenames"
+  info = "the eight artefact kinds resolve to eight distinct filenames"
 )
-expect(
+expect_true(
   all(mapply(
     function(k, f) grepl(sub("^mon_", "", k), f, fixed = TRUE),
     kinds,
     paths
   )),
-  "each filename contains its own kind label"
+  info = "each filename contains its own kind label"
 )
 
 # ---------------------------------------------------------------------------
@@ -193,53 +191,53 @@ variants <- list(
   phi_re = mk_opt(phi_re = "region_country_adm1")
 )
 for (v in names(variants)) {
-  expect(
+  expect_true(
     !identical(nm(variants[[v]]), nm(base_opt)),
-    sprintf("changing `%s` alone changes the filename", v)
+    info = sprintf("changing `%s` alone changes the filename", v)
   )
 }
 all_names <- c(nm(base_opt), vapply(variants, nm, character(1)))
-expect(
+expect_true(
   length(unique(all_names)) == length(all_names),
-  "no two single-field variants collide with each other"
+  info = "no two single-field variants collide with each other"
 )
 
 # The two fields specific to this track's collision history (mirrors size's
 # prev_cases / phi_re tokens) are called out separately so a regression names
 # itself rather than hiding in the loop above.
-expect(
+expect_true(
   grepl("_prevcases(_|\\.rds$)", nm(variants$prev_cases)),
-  "prev_cases = TRUE is encoded as _prevcases"
+  info = "prev_cases = TRUE is encoded as _prevcases"
 )
-expect(
+expect_true(
   !grepl("_prevcases", nm(base_opt)),
-  "the DEFAULT prev_cases = FALSE earns no token, so existing artefact names are stable"
+  info = "the DEFAULT prev_cases = FALSE earns no token, so existing artefact names are stable"
 )
 
-expect(
+expect_true(
   grepl("_phire-region-country-adm1", nm(variants$phi_re)),
-  "a non-constant phi_re is encoded as _phire-<level>"
+  info = "a non-constant phi_re is encoded as _phire-<level>"
 )
-expect(
+expect_true(
   !grepl("_phire-", nm(base_opt)),
-  "the DEFAULT phi_re = constant earns no token, so existing artefact names are stable"
+  info = "the DEFAULT phi_re = constant earns no token, so existing artefact names are stable"
 )
 
-expect(
+expect_true(
   grepl("_sl4\\.rds$", nm(variants$single_lag)),
-  "a DLNM single_lag is encoded as _sl<N> (mirrors size/duration)"
+  info = "a DLNM single_lag is encoded as _sl<N> (mirrors size/duration)"
 )
-expect(
+expect_true(
   !grepl("_sl[0-9]", nm(base_opt)),
-  "no single_lag configured (dlnm disabled) earns no _sl token"
+  info = "no single_lag configured (dlnm disabled) earns no _sl token"
 )
 
 # Grouping mode replaces the country token rather than appending to it -- the
 # grouped simulator discovers fits by the `grp-<source>-<group>` key.
-expect(
+expect_true(
   grepl("_grp-enso_grouping-enso_east_", nm(variants$grouped)) &&
     !grepl("ctry-", nm(variants$grouped)),
-  "grouping mode swaps ctry-<...> for grp-<source>-<group>"
+  info = "grouping mode swaps ctry-<...> for grp-<source>-<group>"
 )
 
 # ---------------------------------------------------------------------------
@@ -247,16 +245,9 @@ expect(
 # ---------------------------------------------------------------------------
 cat("\n-- determinism\n")
 
-expect(
+expect_true(
   identical(nm(mk_opt()), nm(mk_opt())),
-  "the same config resolves to the same path on repeated calls"
+  info = "the same config resolves to the same path on repeated calls"
 )
 
-cat(sprintf(
-  "\n== test_mon_filename_roundtrip: %d passed, %d failed ==\n",
-  PASS,
-  FAIL
-))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

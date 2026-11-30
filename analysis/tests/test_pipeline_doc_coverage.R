@@ -12,8 +12,6 @@
 #   the ordering an entry point would have enforced. Pure text/YAML -- no
 #   fit, no data, no network.
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/make_pipeline_docs.R") # functions only (CLI guarded by sys.nframe())
 
@@ -23,16 +21,19 @@ steps <- pipeline_steps_load()
 ids <- vapply(steps, `[[`, "", "id")
 files <- vapply(steps, `[[`, "", "file")
 kinds <- vapply(steps, `[[`, "", "kind")
-expect(length(steps) > 40L, sprintf("loaded %d entries", length(steps)))
+expect_true(
+  length(steps) > 40L,
+  info = sprintf("loaded %d entries", length(steps))
+)
 
 # 1. pipeline_steps.yml is structurally valid: unique ids, known enum values,
 #    every file / driver exists, and the list order is a valid run order
 #    (every `after` / `dispatched_by` entry appears earlier).
 # 1. structure ------------------------------------------------------------------
 probs <- pipeline_validate(steps)
-expect(
+expect_true(
   length(probs) == 0L,
-  sprintf(
+  info = sprintf(
     "pipeline_steps.yml is valid (problems: %s)",
     if (length(probs)) paste(probs, collapse = "; ") else "none"
   )
@@ -43,9 +44,9 @@ expect(
 # 2. numbered scripts <-> entries -----------------------------------------------
 numbered <- list.files("analysis", pattern = "^[0-9][0-9].*\\.(R|qmd)$")
 missing <- setdiff(numbered, files[kinds %in% c("step", "report")])
-expect(
+expect_true(
   length(missing) == 0L,
-  sprintf(
+  info = sprintf(
     "every numbered script/report has an entry (missing: %s)",
     if (length(missing)) paste(missing, collapse = ", ") else "none"
   )
@@ -53,15 +54,15 @@ expect(
 not_numbered <- files[
   kinds %in% c("step", "report") & !grepl("^[0-9][0-9]", files)
 ]
-expect(
+expect_true(
   length(not_numbered) == 0L,
-  sprintf(
+  info = sprintf(
     "every step/report entry is a numbered file (offenders: %s)",
     if (length(not_numbered)) paste(not_numbered, collapse = ", ") else "none"
   )
 )
 step_ids_ok <- all(ids[kinds != "tool"] == files[kinds != "tool"])
-expect(step_ids_ok, "a step/report entry's id is its filename")
+expect_true(step_ids_ok, info = "a step/report entry's id is its filename")
 
 # 3. every tier-1 stage driver (analysis/bash/stages/*.sh) drives some entry.
 # 3. tier-1 stage drivers -------------------------------------------------------
@@ -72,15 +73,15 @@ stage_drivers <- list.files(
 )
 stage_drivers <- stage_drivers[!nzchar(Sys.readlink(stage_drivers))]
 stage_drivers <- file.path("stages", basename(stage_drivers))
-expect(
+expect_true(
   length(stage_drivers) > 5L,
-  sprintf("found %d tier-1 stage drivers", length(stage_drivers))
+  info = sprintf("found %d tier-1 stage drivers", length(stage_drivers))
 )
 used_drivers <- unique(unlist(lapply(steps, `[[`, "drivers")))
 undriven <- setdiff(stage_drivers, used_drivers)
-expect(
+expect_true(
   length(undriven) == 0L,
-  sprintf(
+  info = sprintf(
     "every stages/*.sh drives some entry (missing: %s)",
     if (length(undriven)) paste(undriven, collapse = ", ") else "none"
   )
@@ -98,13 +99,16 @@ vs <- Filter(
   },
   as.list(pd)
 )
-expect(length(vs) == 1L, "deploy_prod_run.R defines VALID_STAGES once")
+expect_true(
+  length(vs) == 1L,
+  info = "deploy_prod_run.R defines VALID_STAGES once"
+)
 if (length(vs) == 1L) {
   deploy_stages <- setdiff(eval(vs[[1]][[3]]), c("all", "resolve"))
   missing_stage <- setdiff(paste0("deploy:", deploy_stages), ids)
-  expect(
+  expect_true(
     length(missing_stage) == 0L,
-    sprintf(
+    info = sprintf(
       "every deploy stage has an entry (missing: %s)",
       if (length(missing_stage)) {
         paste(missing_stage, collapse = ", ")
@@ -117,9 +121,9 @@ if (length(vs) == 1L) {
     grep("^deploy:", ids, value = TRUE),
     paste0("deploy:", deploy_stages)
   )
-  expect(
+  expect_true(
     length(unknown_stage) == 0L,
-    sprintf(
+    info = sprintf(
       "no deploy:<stage> entry for a stage the tool lacks (stale: %s)",
       if (length(unknown_stage)) {
         paste(unknown_stage, collapse = ", ")
@@ -140,9 +144,9 @@ unnamed <- c(numbered, stage_drivers)[
     TRUE
   )
 ]
-expect(
+expect_true(
   length(unnamed) == 0L,
-  sprintf(
+  info = sprintf(
     "PIPELINE.md names every numbered script and stage driver (missing: %s)",
     if (length(unnamed)) paste(unnamed, collapse = ", ") else "none"
   )
@@ -151,14 +155,14 @@ expect(
 # 6. the generated block of PIPELINE.md and the .dot are up to date.
 # 6. generated outputs are fresh ------------------------------------------------
 want <- pipeline_render_all(steps)
-expect(
+expect_true(
   identical(want$md, readLines(PIPELINE_MD_FILE, warn = FALSE)),
-  "PIPELINE.md's generated block is up to date (else: Rscript analysis/utils/make_pipeline_docs.R)"
+  info = "PIPELINE.md's generated block is up to date (else: Rscript analysis/utils/make_pipeline_docs.R)"
 )
-expect(
+expect_true(
   file.exists(PIPELINE_DOT_FILE) &&
     identical(want$dot, readLines(PIPELINE_DOT_FILE, warn = FALSE)),
-  "notebooks/pipeline_run_graph.dot is up to date (else: Rscript analysis/utils/make_pipeline_docs.R)"
+  info = "notebooks/pipeline_run_graph.dot is up to date (else: Rscript analysis/utils/make_pipeline_docs.R)"
 )
 
 # The validator itself catches an out-of-order dependency -----------------------
@@ -166,12 +170,9 @@ swapped <- steps
 i <- match("08a_smoothing_tasks.R", ids)
 j <- match("08b_smoothing_spatpomp.R", ids)
 swapped[c(i, j)] <- swapped[c(j, i)]
-expect(
+expect_true(
   any(grepl("comes later in the list", pipeline_validate(swapped))),
-  "pipeline_validate() flags a step listed before its dependency"
+  info = "pipeline_validate() flags a step listed before its dependency"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

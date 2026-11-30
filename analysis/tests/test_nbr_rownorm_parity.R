@@ -25,14 +25,11 @@ source("analysis/utils/config.R") # load_grouping()
 source("analysis/utils/gid.R")
 source("analysis/utils/spatial_contagion.R")
 source("analysis/tests/helpers.R")
-PASS <- 0L
-FAIL <- 0L
 TOL <- 1e-12
 
 dist_file <- make_adm1_dist_file()
 if (!file.exists(dist_file)) {
-  cat("SKIP: ", dist_file, " not found (run 03_prepare_occ.R once).\n")
-  quit(status = 0L)
+  test_skip(paste0(dist_file, " not found (run 03_prepare_occ.R once)."))
 }
 D <- readRDS(dist_file)
 reg <- load_grouping("enso_grouping")
@@ -55,19 +52,19 @@ fit_tbl <- build_contagion_table(active_long, D, rhos = 500L, partition = reg)
 
 cat("\n## 1. unpartitioned columns are unchanged by the partition argument\n")
 fit_tbl0 <- build_contagion_table(active_long, D, rhos = 500L)
-expect(
+expect_true(
   identical(fit_tbl0, fit_tbl[, names(fit_tbl0)]),
-  "raw/_rn columns byte-identical with and without `partition`"
+  info = "raw/_rn columns byte-identical with and without `partition`"
 )
-expect(
+expect_true(
   all(c("nbr_lag1_r500_pg", "nbr_lag1_r500_rn_pg") %in% names(fit_tbl)),
-  "partitioned siblings written"
+  info = "partitioned siblings written"
 )
-expect(
+expect_true(
   all(
     fit_tbl$nbr_lag1_r500_rn_pg >= 0 & fit_tbl$nbr_lag1_r500_rn_pg <= 1 + TOL
   ),
-  "_rn_pg bounded in [0, 1]"
+  info = "_rn_pg bounded in [0, 1]"
 )
 
 # Simulator frame: the group's ADM1s, minus a third of them (unseen_adm1: restrict).
@@ -100,9 +97,9 @@ for (sc in c("raw", "rownorm")) {
     )
     sim <- setNames(nbr_from_adm1_active(A_vec[rownames(K)], K), rownames(K))
     want <- setNames(ref[[col]], ref$ADM1)[names(sim)]
-    expect(
+    expect_true(
       max(abs(sim - want)) < TOL,
-      sprintf(
+      info = sprintf(
         "%s: max |sim - fit| < %g (got %.2e)",
         col,
         TOL,
@@ -116,9 +113,9 @@ cat("\n## 3. raw unpartitioned kernel is the pre-existing one\n")
 K_raw <- build_partition_nbr_kernel(frame_tu, 500L)
 K_old <- kernel_from_dist(D, 500L)[frame_adm1, frame_adm1]
 diag(K_old) <- 0
-expect(
+expect_true(
   identical(unname(K_raw), unname(K_old)),
-  "raw kernel identical to kernel_from_dist subset"
+  info = "raw kernel identical to kernel_from_dist subset"
 )
 
 cat("\n## 4. resolve_nbr_spec parses the fit's FE name\n")
@@ -126,24 +123,24 @@ mk <- function(nm) {
   list(fe = matrix(0, 2, 2, dimnames = list(NULL, c("b_Intercept", nm))))
 }
 s0 <- resolve_nbr_spec(list(enable = FALSE), mk("nbr_lag1_r500"))
-expect(!s0$use, "disabled flag -> use FALSE")
+expect_true(!s0$use, info = "disabled flag -> use FALSE")
 s1 <- resolve_nbr_spec(list(enable = TRUE, rho_km = 500L), mk("nbr_lag1_r500"))
-expect(
+expect_true(
   s1$use && s1$scale == "raw" && s1$partition == "none" && is.null(s1$registry),
-  "raw term -> raw/none spec"
+  info = "raw term -> raw/none spec"
 )
 s2 <- resolve_nbr_spec(
   list(enable = TRUE, grouping_source = "enso_grouping"),
   mk("nbr_lag1_r500_rn_pg")
 )
-expect(
+expect_true(
   s2$use &&
     s2$scale == "rownorm" &&
     s2$partition == "group" &&
     is.data.frame(s2$registry),
-  "rn_pg term -> rownorm/group spec with registry"
+  info = "rn_pg term -> rownorm/group spec with registry"
 )
-expect(
+expect_true(
   inherits(
     try(
       resolve_nbr_spec(list(enable = TRUE), mk("nbr_lag1_r500_rn_pg")),
@@ -151,9 +148,9 @@ expect(
     ),
     "try-error"
   ),
-  "partitioned term without grouping source -> error"
+  info = "partitioned term without grouping source -> error"
 )
-expect(
+expect_true(
   inherits(
     try(
       resolve_nbr_spec(list(enable = TRUE, rho_km = 200L), mk("nbr_lag1_r500")),
@@ -161,27 +158,24 @@ expect(
     ),
     "try-error"
   ),
-  "config rho disagreeing with the fit's term -> error"
+  info = "config rho disagreeing with the fit's term -> error"
 )
 grp_arg <- list(
   draws_occ_by_group = list(a = mk("nbr_lag1_r500"), b = mk("nbr_lag1_r500_rn"))
 )
-expect(
+expect_true(
   inherits(
     try(resolve_nbr_spec(list(enable = TRUE), NULL, grp_arg), silent = TRUE),
     "try-error"
   ),
-  "groups with different nbr terms -> error"
+  info = "groups with different nbr terms -> error"
 )
-expect(
+expect_true(
   identical(
     resolve_use_nbr(list(enable = TRUE), mk("nbr_lag1_r500_rn_pg")),
     TRUE
   ),
-  "resolve_use_nbr recognises the _pg term"
+  info = "resolve_use_nbr recognises the _pg term"
 )
 
-cat(sprintf("\n%d passed, %d failed\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

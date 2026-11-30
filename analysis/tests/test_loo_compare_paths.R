@@ -13,8 +13,6 @@ source("analysis/utils/base.R")
 source("analysis/utils/paths.R")
 source("analysis/utils/loo_lags.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 cat("# loo_compare paths + locator\n")
@@ -33,13 +31,13 @@ d_name <- make_loo_compare_run_file(
   "loo_compare_dir",
   batch = "x"
 )
-expect(
+expect_true(
   identical(d_path, d_name),
-  "batch dir path and bare batch name resolve to the same dir"
+  info = "batch dir path and bare batch name resolve to the same dir"
 )
-expect(
+expect_true(
   identical(unname(d_name), file.path("gd", "loo_compare", "x")),
-  "dir is <outdir>/loo_compare/<batch>"
+  info = "dir is <outdir>/loo_compare/<batch>"
 )
 kinds <- c(
   "loo_compare_dir",
@@ -61,13 +59,16 @@ paths <- vapply(
   },
   character(1)
 )
-expect(!anyDuplicated(paths), "the five kinds give pairwise distinct paths")
-expect(
+expect_true(
+  !anyDuplicated(paths),
+  info = "the five kinds give pairwise distinct paths"
+)
+expect_true(
   grepl(
     "lag_loo_sidecar_enso_east_20260102\\.rds$",
     paths[["loo_compare_lag_sidecar"]]
   ),
-  "sidecar filename = lag_loo_sidecar_<group>_<YYYYMMDD>.rds"
+  info = "sidecar filename = lag_loo_sidecar_<group>_<YYYYMMDD>.rds"
 )
 side_names <- basename(c(
   paths[["loo_compare_lag_sidecar"]],
@@ -78,24 +79,24 @@ side_names <- basename(c(
     date = as.Date("2026-01-02")
   )
 ))
-expect(
+expect_true(
   !any(grepl(LOO_COMPARE_RANKING_RE, side_names)) &&
     all(grepl(LAG_LOO_SIDECAR_RE, side_names)),
-  "sidecar filenames (grouped / ungrouped) never match the ranking regex"
+  info = "sidecar filenames (grouped / ungrouped) never match the ranking regex"
 )
-expect(
+expect_true(
   grepl(LOO_COMPARE_RANKING_RE, basename(paths[["loo_compare_ranking"]])) &&
     !grepl(LAG_LOO_SIDECAR_RE, basename(paths[["loo_compare_ranking"]])),
-  "and the ranking filename never matches the sidecar regex"
+  info = "and the ranking filename never matches the sidecar regex"
 )
-expect(
+expect_true(
   grepl(
     "loo_compare_lags_enso_east_20260102\\.rds$",
     paths[["loo_compare_ranking"]]
   ),
-  "ranking filename = loo_compare_lags_<group>_<YYYYMMDD>.rds"
+  info = "ranking filename = loo_compare_lags_<group>_<YYYYMMDD>.rds"
 )
-expect(
+expect_true(
   grepl(
     "/loo_compare_lags\\.rds$|loo_compare_lags_20260102\\.rds$",
     make_loo_compare_run_file(
@@ -105,7 +106,7 @@ expect(
       date = as.Date("2026-01-02")
     )
   ),
-  "ungrouped ranking filename omits the group token"
+  info = "ungrouped ranking filename omits the group token"
 )
 
 # [2] locator ---------------------------------------------------------------
@@ -128,16 +129,16 @@ touch <- function(dir, name, age_days = 0) {
 
 f_leg <- touch(batch, "loo_compare_lags_enso_east_20260901.rds")
 lf <- loo_compare_ranking_files(batch, "enso_east", opt = opt)
-expect(
+expect_true(
   nrow(lf) == 1L && lf$legacy && identical(lf$file, f_leg),
-  "new dir empty -> legacy fallback is read (flagged legacy = TRUE)"
+  info = "new dir empty -> legacy fallback is read (flagged legacy = TRUE)"
 )
 
 f_new <- touch(newdir, "loo_compare_lags_enso_east_20260101.rds")
 lf <- loo_compare_ranking_files(batch, "enso_east", opt = opt)
-expect(
+expect_true(
   nrow(lf) == 1L && !lf$legacy && identical(lf$file, f_new),
-  "new dir beats legacy even when the legacy file has a newer date"
+  info = "new dir beats legacy even when the legacy file has a newer date"
 )
 
 f_new2 <- touch(
@@ -147,14 +148,14 @@ f_new2 <- touch(
 )
 invisible(touch(newdir, "loo_compare_lags_enso_west_20260301.rds"))
 invisible(touch(newdir, "loo_compare_lags_20260301.rds")) # ungrouped
-expect(
+expect_true(
   identical(latest_ranking_file(batch, "enso_east", opt = opt), f_new2),
-  "latest = filename date descending (older mtime, newer date wins)"
+  info = "latest = filename date descending (older mtime, newer date wins)"
 )
 all_rows <- loo_compare_ranking_files(batch, opt = opt)
-expect(
+expect_true(
   nrow(all_rows) == 3L,
-  "group = NULL, latest_only: one row per group (east, west, ungrouped)"
+  info = "group = NULL, latest_only: one row per group (east, west, ungrouped)"
 )
 invisible(touch(
   newdir,
@@ -166,18 +167,18 @@ invisible(touch(
     date = as.Date("2026-12-31")
   ))
 ))
-expect(
+expect_true(
   identical(latest_ranking_file(batch, "enso_east", opt = opt), f_new2) &&
     nrow(loo_compare_ranking_files(batch, opt = opt, latest_only = FALSE)) ==
       4L,
-  "a (newer-dated) lag sidecar in the dir is invisible to the ranking locator"
+  info = "a (newer-dated) lag sidecar in the dir is invisible to the ranking locator"
 )
-expect(
+expect_true(
   nrow(loo_compare_ranking_files(batch, "", opt = opt)) == 1L &&
     is.na(loo_compare_ranking_files(batch, "", opt = opt)$group),
-  'group = "" matches the ungrouped file only'
+  info = 'group = "" matches the ungrouped file only'
 )
-expect(
+expect_true(
   nrow(loo_compare_ranking_files(
     batch,
     "enso_east",
@@ -185,27 +186,27 @@ expect(
     latest_only = FALSE
   )) ==
     2L,
-  "latest_only = FALSE returns every dated file for the group"
+  info = "latest_only = FALSE returns every dated file for the group"
 )
-expect(
+expect_true(
   is.null(latest_ranking_file(batch, "enso_nowhere", opt = opt)),
-  "no match -> NULL"
+  info = "no match -> NULL"
 )
-expect(
+expect_true(
   is.null(read_latest_ranking(
     batch,
     "enso_nowhere",
     opt = opt,
     required = FALSE
   )),
-  "read_latest_ranking(required = FALSE) -> NULL"
+  info = "read_latest_ranking(required = FALSE) -> NULL"
 )
-expect(
+expect_true(
   inherits(
     try(read_latest_ranking(batch, "enso_nowhere", opt = opt), silent = TRUE),
     "try-error"
   ),
-  "read_latest_ranking(required = TRUE) stops"
+  info = "read_latest_ranking(required = TRUE) stops"
 )
 
 # [3] static scan -------------------------------------------------------------
@@ -248,9 +249,9 @@ offenders <- Filter(
   function(f) any(grepl("loo_compare_lags_", code_lines(f), fixed = TRUE)),
   files
 )
-expect(
+expect_true(
   !length(offenders),
-  if (length(offenders)) {
+  info = if (length(offenders)) {
     paste(
       "loo_compare_lags_ pattern re-implemented in:",
       paste(offenders, collapse = ", ")
@@ -260,7 +261,4 @@ expect(
   }
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

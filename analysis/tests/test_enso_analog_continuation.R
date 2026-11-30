@@ -13,8 +13,6 @@ suppressPackageStartupMessages({
   library(lubridate)
   library(dplyr)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/base.R")
 source("analysis/utils/config.R")
@@ -29,8 +27,7 @@ err_of <- function(expr) {
   )
 }
 if (!requireNamespace("qs2", quietly = TRUE)) {
-  cat("[SKIP] qs2 not available\n")
-  quit(status = 0)
+  test_skip("qs2 not available")
 }
 
 # Previous sampler: the newest commit whose enso.R has no analog continuation.
@@ -99,16 +96,19 @@ qs2::qs_save(lib_raw, lib_path)
 # exclude_models.
 cat("\n[1] library + neighbours\n")
 lib <- load_enso_continuation_library(lib_path)
-expect(
+expect_true(
   identical(names(lib$by_month), as.character(1:12)) &&
     all(lib$by_month[["12"]]$mon == 12L),
-  "library indexed by calendar month"
+  info = "library indexed by calendar month"
 )
 st <- list(mon = 12L, v = 2.6, tend = 2.6 - 2.2, phase = 2.9)
 nn <- enso_analog_neighbours(lib, st, k = 8L, min_sep = 24L)
-expect(nn$model[1] == "B" && nn$i[1] == i0, "planted analog ranked first")
-expect(nrow(nn) == 8L, "k neighbours returned")
-expect(
+expect_true(
+  nn$model[1] == "B" && nn$i[1] == i0,
+  info = "planted analog ranked first"
+)
+expect_true(nrow(nn) == 8L, info = "k neighbours returned")
+expect_true(
   all(
     lib_raw$features$mon[match(
       paste(nn$model, nn$i),
@@ -116,14 +116,17 @@ expect(
     )] ==
       12L
   ),
-  "neighbours share the seam calendar month"
+  info = "neighbours share the seam calendar month"
 )
 sep_ok <- all(vapply(
   split(nn$i, nn$model),
   function(v) length(v) < 2L || min(diff(sort(v))) >= 24L,
   logical(1)
 ))
-expect(sep_ok, "at most one analog per min_sep months within a model")
+expect_true(
+  sep_ok,
+  info = "at most one analog per min_sep months within a model"
+)
 nn_cap <- enso_analog_neighbours(
   lib,
   st,
@@ -131,9 +134,9 @@ nn_cap <- enso_analog_neighbours(
   min_sep = 24L,
   max_per_model = 2
 )
-expect(
+expect_true(
   all(table(nn_cap$model) <= 2L) && nn_cap$model[1] == "B" && nn_cap$i[1] == i0,
-  "max_per_model caps each model; nearest still first"
+  info = "max_per_model caps each model; nearest still first"
 )
 nn_ex <- enso_analog_neighbours(
   lib,
@@ -142,11 +145,11 @@ nn_ex <- enso_analog_neighbours(
   min_sep = 24L,
   exclude_models = "B"
 )
-expect(
+expect_true(
   all(nn_ex$model == "A") && nrow(nn_ex) == 8L,
-  "exclude_models drops a model"
+  info = "exclude_models drops a model"
 )
-expect(
+expect_true(
   identical(
     enso_analog_neighbours(
       lib,
@@ -158,19 +161,19 @@ expect(
     ),
     nn
   ),
-  "max_per_model = Inf, no exclusion: unchanged"
+  info = "max_per_model = Inf, no exclusion: unchanged"
 )
-expect(
+expect_true(
   !is.null(err_of(enso_analog_neighbours(
     lib,
     st,
     exclude_models = "CM2.1-NMME"
   ))),
-  "excluding a model the library lacks is refused"
+  info = "excluding a model the library lacks is refused"
 )
-expect(
+expect_true(
   !is.null(err_of(enso_analog_neighbours(lib, st, max_per_model = 0))),
-  "max_per_model < 1 refused"
+  info = "max_per_model < 1 refused"
 )
 
 # continue_enso_analog(): path(j) = analog(i + j) + (seam - analog(i)) * rho^j
@@ -190,9 +193,9 @@ p <- continue_enso_analog(
   blend_months = 3
 )
 want <- xb[i0 + 1:10] + (seam - xb[i0]) * exp(-(1:10) / 3)
-expect(
+expect_true(
   isTRUE(all.equal(as.numeric(p), want)),
-  "faded join: analog(i+j) + (seam - analog(i)) * rho^j"
+  info = "faded join: analog(i+j) + (seam - analog(i)) * rho^j"
 )
 pc <- continue_enso_analog(
   lib,
@@ -204,9 +207,9 @@ pc <- continue_enso_analog(
   k = 1L,
   blend_months = Inf
 )
-expect(
+expect_true(
   isTRUE(all.equal(as.numeric(pc), xb[i0 + 1:10] + (seam - xb[i0]))),
-  "blend_months = Inf: constant offset"
+  info = "blend_months = Inf: constant offset"
 )
 set.seed(5)
 r1 <- continue_enso_analog(
@@ -228,9 +231,9 @@ r2 <- continue_enso_analog(
   10L,
   k = 5L
 )
-expect(
+expect_true(
   identical(r1, r2) && identical(dim(r1), c(10L, 6L)),
-  "seed-reproducible, [n_months x n_rep]"
+  info = "seed-reproducible, [n_months x n_rep]"
 )
 
 # --- synthetic sampler inputs (as test_enso_ar1_continuation.R) ------------------
@@ -288,9 +291,9 @@ for (lead in c(0L, 3L)) {
       run,
       c(list(beyond_cfsv2 = m, ar1_phi = 0.8, max_lead = lead), analog_args)
     )
-    expect(
+    expect_true(
       identical(base, with_args),
-      sprintf("%s, max_lead %d: analog args ignored", m, lead)
+      info = sprintf("%s, max_lead %d: analog args ignored", m, lead)
     )
     if (have_old) {
       old <- run(
@@ -299,9 +302,13 @@ for (lead in c(0L, 3L)) {
         ar1_phi = 0.8,
         max_lead = lead
       )
-      expect(
+      expect_true(
         identical(base, old),
-        sprintf("%s, max_lead %d: identical to the pre-analog sampler", m, lead)
+        info = sprintf(
+          "%s, max_lead %d: identical to the pre-analog sampler",
+          m,
+          lead
+        )
       )
     }
   }
@@ -321,28 +328,28 @@ ana <- do.call(
 )
 last <- which(sim_m == as.Date("2026-12-01"))
 after <- which(sim_m > as.Date("2026-12-01"))
-expect(
+expect_true(
   identical(ana$enso_lag0[seq_len(last), ], neu$enso_lag0[seq_len(last), ]),
-  "lag0 up to the last span month identical to neutral"
+  info = "lag0 up to the last span month identical to neutral"
 )
-expect(
+expect_true(
   all(is.finite(ana$enso_lag0[after, ])) && any(ana$enso_lag0[after, ] != 0),
-  "continued months finite and not neutral"
+  info = "continued months finite and not neutral"
 )
-expect(
+expect_true(
   identical(ana$enso_lag3[last + 3L, ], ana$enso_lag0[last, ]),
-  "lag3 at span end + 3 reads the last-span ONI"
+  info = "lag3 at span end + 3 reads the last-span ONI"
 )
-expect(all(is.finite(ana$enso_lead3)), "leads past the span filled")
-expect(
+expect_true(all(is.finite(ana$enso_lead3)), info = "leads past the span filled")
+expect_true(
   identical(ana$enso_lead1[-length(sim_m), ], ana$enso_lag0[-1L, ]),
-  "lead1(t) = lag0(t + 1) per replicate"
+  info = "lead1(t) = lag0(t + 1) per replicate"
 )
 ana2 <- do.call(
   run,
   c(list(beyond_cfsv2 = "analog", max_lead = 3L), analog_args)
 )
-expect(identical(ana, ana2), "seed-reproducible")
+expect_true(identical(ana, ana2), info = "seed-reproducible")
 lib_obj <- do.call(
   run,
   c(
@@ -350,9 +357,9 @@ lib_obj <- do.call(
     modifyList(analog_args, list(analog_library = lib))
   )
 )
-expect(
+expect_true(
   identical(ana, lib_obj),
-  "library passed as path or as a loaded object: same output"
+  info = "library passed as path or as a loaded object: same output"
 )
 ex_a <- do.call(
   run,
@@ -368,10 +375,10 @@ ex_b <- do.call(
     analog_args
   )
 )
-expect(
+expect_true(
   identical(ex_a$enso_lag0[seq_len(last), ], neu$enso_lag0[seq_len(last), ]) &&
     !identical(ex_a$enso_lag0[after, ], ex_b$enso_lag0[after, ]),
-  "sampler passes exclude_models through (only model A vs only model B differ past the span)"
+  info = "sampler passes exclude_models through (only model A vs only model B differ past the span)"
 )
 
 # Missing library (names the build command), horizon too short, legacy_seam
@@ -381,32 +388,32 @@ e <- err_of(load_enso_continuation_library(file.path(
   tempdir(),
   "no_such_library.qs"
 )))
-expect(
+expect_true(
   !is.null(e) &&
     grepl("03_prepare_enso_continuation_library.R", e, fixed = TRUE),
-  "missing library names the build command"
+  info = "missing library names the build command"
 )
 e <- err_of(continue_enso_analog(lib, 1, 0, 0, 12L, n_months = H + 1L))
-expect(
+expect_true(
   !is.null(e) && grepl("horizon_months", e, fixed = TRUE),
-  "continuation longer than the library horizon refused"
+  info = "continuation longer than the library horizon refused"
 )
-expect(
+expect_true(
   !is.null(err_of(do.call(
     run,
     c(list(beyond_cfsv2 = "analog", legacy_seam = TRUE), analog_args)
   ))),
-  "legacy_seam with analog refused"
+  info = "legacy_seam with analog refused"
 )
-expect(
+expect_true(
   !is.null(err_of(continue_enso_analog(lib, NA_real_, 0, 0, 12L, 5L))),
-  "non-finite seam refused"
+  info = "non-finite seam refused"
 )
 
 # enso_continuation_provenance(): method only for neutral / ar1; analog adds
 # the library path and digest.
 cat("\n[6] provenance\n")
-expect(
+expect_true(
   identical(
     enso_continuation_provenance(list(
       method = "neutral",
@@ -414,25 +421,22 @@ expect(
     )),
     list(method = "neutral")
   ),
-  "neutral: method only, library not read"
+  info = "neutral: method only, library not read"
 )
-expect(
+expect_true(
   identical(enso_continuation_provenance(NULL), list(method = "neutral")),
-  "absent block = neutral"
+  info = "absent block = neutral"
 )
 pv <- enso_continuation_provenance(list(
   method = "analog",
   library = lib_path,
   k = 3L
 ))
-expect(
+expect_true(
   identical(pv$library_digest, lib_raw$meta$digest) &&
     pv$library == lib_path &&
     pv$k == 3L,
-  "analog: library path + digest + knobs"
+  info = "analog: library path + digest + knobs"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

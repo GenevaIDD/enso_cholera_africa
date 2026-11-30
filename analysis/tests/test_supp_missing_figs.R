@@ -13,8 +13,6 @@ suppressPackageStartupMessages({
   library(dplyr)
   library(tibble)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/figures_supp.R")
 ok <- function(p) {
@@ -61,7 +59,7 @@ ob <- tibble(
   cases = c(100, 50, 10, 5, 1000, 3, 7)
 )
 fr <- data_coverage_frames(ob)
-expect(
+expect_true(
   identical(
     fr$country$n_episodes[
       fr$country$country == "NGA" & fr$country$year_seas == 2010L
@@ -76,11 +74,11 @@ expect(
     ) &&
     !anyNA(fr$country$year_seas) &&
     sum(fr$country$n_episodes) == 6L,
-  "DC: episodes / cases per country x season year, no-season rows dropped"
+  info = "DC: episodes / cases per country x season year, no-season rows dropped"
 )
-expect(
+expect_true(
   identical(sum(fr$level$n_episodes[fr$level$admin_level == "ADM2"]), 2L),
-  "DC: episodes per admin level x season year"
+  info = "DC: episodes per admin level x season year"
 )
 p <- build_figS_data_coverage(
   fr,
@@ -91,16 +89,16 @@ p <- build_figS_data_coverage(
 )
 pa <- p[[1]]
 ba <- ggplot2::ggplot_build(pa)
-expect(
+expect_true(
   ok_patch(p) &&
     identical(
       levels(pa$data$enso_group),
       c("enso_west", "enso_south", "(ungrouped)")
     ) &&
     all(c("Nigeria", "Ghana", "ZZZ") %in% levels(pa$data$cname)),
-  "DC: builds; blocks in display order (ungrouped last), country names (ISO3 fallback)"
+  info = "DC: builds; blocks in display order (ungrouped last), country names (ISO3 fallback)"
 )
-expect(
+expect_true(
   ok(build_figS_data_coverage(
     fr,
     c("enso_west", "enso_south"),
@@ -108,7 +106,7 @@ expect(
     TH,
     fill = "cases"
   )[[1]]),
-  "DC: case fill builds"
+  info = "DC: case fill builds"
 )
 
 # [2] SV: 09's smoothing_validation_tables() (smoothing v4; v5 onsets per
@@ -168,55 +166,55 @@ v <- .md$smoothing_validation_tables(
   scopes
 )
 du <- filter(v$duration, scope == "Africa")
-expect(
+expect_true(
   isTRUE(all.equal(du$q50[du$duration %in% 1:2], c(0.5, 0.5))) &&
     identical(du$obs[du$duration == 3], 1) &&
     identical(du$n_obs[du$duration == 3], 1),
-  "SV: episode durations (runs of active months): replicate shares, observed run of 3"
+  info = "SV: episode durations (runs of active months): replicate shares, observed run of 3"
 )
 ac <- filter(v$active, scope == "Africa")
-expect(
+expect_true(
   isTRUE(all.equal(c(ac$obs, ac$q50, ac$n_cells), c(3 / 30, 1.5 / 30, 30))),
-  "SV: fraction of covered unit-months active, observed and across replicates (zeros counted)"
+  info = "SV: fraction of covered unit-months active, observed and across replicates (zeros counted)"
 )
 co <- filter(v$contagion, scope == "Africa")
 g <- function(i, s, col) co[[col]][co$indicator == i & co$state == s]
 # Replicate 1, same ADM1: only AAA_1_2 in Feb is free (AAA_1_1 was active
 # itself) -> 1 onset / 1 cell; replicate 2 has no such cell (NaN, dropped).
 # Observed: AAA_1_1 active Jan-Mar -> AAA_1_2 Feb-Apr, 3 cells, no onset.
-expect(
+expect_true(
   identical(g("adm1", "ongoing", "q50"), 1) &&
     identical(g("adm1", "ongoing", "obs"), 0) &&
     identical(g("adm1", "ongoing", "n_obs"), 3),
-  "SV: onset given an ongoing outbreak in the same ADM1 (unit itself active last month excluded)"
+  info = "SV: onset given an ongoing outbreak in the same ADM1 (unit itself active last month excluded)"
 )
 # TU "none": 25 cells after January, minus CCC (no TU, 5), AAA_1_1 Feb-Apr
 # (active itself, 3) and BBB_1_1 Feb-Apr (ongoing, 3) = 14.
-expect(
+expect_true(
   identical(g("country", "ongoing", "q50"), 0) &&
     identical(g("country", "ongoing", "n_obs"), 3) &&
     identical(g("tu", "ongoing", "n_obs"), 3) &&
     identical(g("tu", "none", "n_obs"), 14) &&
     identical(g("adm1", "none", "n_obs"), 19),
-  "SV: other ADM1 of the country / other country of the TU; no-TU units left out"
+  info = "SV: other ADM1 of the country / other country of the TU; no-TU units left out"
 )
 ph <- filter(v$pit_hist, scope == "Africa")
-expect(
+expect_true(
   identical(sum(ph$n[ph$metric == "onsets"]), v$n_at_risk) &&
     v$n_at_risk == 30L &&
     identical(sum(ph$n[ph$metric == "cases"]), 29L) &&
     max(ph$bin) == 100L,
-  "SV: PIT counts every at-risk cell (onsets) and every cell with known cases"
+  info = "SV: PIT counts every at-risk cell (onsets) and every cell with known cases"
 )
 on_jan <- filter(v$seasonal, scope == "Africa", month == 1)
-expect(
+expect_true(
   isTRUE(all.equal(c(on_jan$obs, on_jan$q50), c(1 / 5, 0.5 / 5))) &&
     all(is.na(filter(v$seasonal, month > 6)$obs)),
-  "SV: onset frequency by calendar month; months without cells NA"
+  info = "SV: onset frequency by calendar month; months without cells NA"
 )
-expect(
+expect_true(
   is.null(v$season_onsets) && is.na(v$max_season_onsets),
-  "SV: no onsets-per-unit-season table without min_seas"
+  info = "SV: no onsets-per-unit-season table without min_seas"
 )
 # Onsets per unit-season (smoothing v5). Seasons from min_seas: AAA_1_1
 # starts in March (Jan-Feb 2015 belong to the 2014 season), the rest in January.
@@ -249,20 +247,20 @@ so <- filter(v2$season_onsets, scope == "Africa")
 # Unit-seasons: AAA_1_1 x {2014, 2015}, the others x 2015 -> 6.
 # Rep 1: 2014/AAA_1_1 = 2, AAA_1_2 = 2, BBB_1_1 = 1, three with 0 -> 0: 3/6, 1: 1/6, 2: 2/6.
 # Rep 2: 2014/AAA_1_1 = 1, 2015/AAA_1_1 = 1 -> 0: 4/6, 1: 2/6, 2: 0.
-expect(
+expect_true(
   identical(v2$n_unit_seasons, 6L) &&
     identical(v2$max_season_onsets, 2L) &&
     isTRUE(all.equal(so$q50, c(3.5, 1.5, 1, 0) / 6)) &&
     isTRUE(all.equal(so$obs, c(5, 1, 0, 0) / 6)) &&
     identical(so$n_obs, c(5, 1, 0, 0)) &&
     all(so$n_unit_seasons == 6),
-  "SV: onsets per unit-season from min_seas, observed and across replicates"
+  info = "SV: onsets per unit-season from min_seas, observed and across replicates"
 )
-expect(
+expect_true(
   identical(filter(v2$season_onsets, scope == "GW")$n_unit_seasons[1], 4),
-  "SV: unit-seasons counted per scope"
+  info = "SV: unit-seasons counted per scope"
 )
-expect(
+expect_true(
   identical(
     v2[setdiff(
       names(v),
@@ -278,16 +276,16 @@ expect(
       scopes
     )[c("pit_hist", "active", "contagion", "duration")]
   ),
-  "SV: min_seas changes only the unit-season elements"
+  info = "SV: min_seas changes only the unit-season elements"
 )
 rb <- pit_hist_rebin(v$pit_hist, 20L)
-expect(
+expect_true(
   all(abs(tapply(rb$density, paste(rb$scope, rb$metric), mean) - 1) < 1e-9) &&
     inherits(try(pit_hist_rebin(v$pit_hist, 30L), silent = TRUE), "try-error"),
-  "SV: PIT re-binned to densities averaging 1; a non-dividing bin count refused"
+  info = "SV: PIT re-binned to densities averaging 1; a non-dividing bin count refused"
 )
 sv <- build_figS_smoothing_validation(v, c("Africa", "GW"), TH)
-expect(ok_patch(sv), "SV: figure builds")
+expect_true(ok_patch(sv), info = "SV: figure builds")
 
 # [3] FA: forecast_analogue_frame() (attribution factual vs per-set
 #     counterfactual, window) and the builder.
@@ -349,7 +347,7 @@ d <- forecast_analogue_frame(
   c("enso_west", "enso_south"),
   c("nina", "elnino")
 )
-expect(
+expect_true(
   setequal(unique(d$analog_set), c("nina", "elnino")) &&
     min(d$month) == mo[2] &&
     nrow(d) == 2 * 2 * 3 * 7 * 2 &&
@@ -359,7 +357,7 @@ expect(
       ]),
       300
     ),
-  "FA: factual repeated under each set, counterfactual per set, from the attribution start, both metrics"
+  info = "FA: factual repeated under each set, counterfactual per set, from the attribution start, both metrics"
 )
 f23a <- c(
   f23,
@@ -371,7 +369,7 @@ f23a <- c(
 )
 f23a$attrib_factual <- "attrib"
 da <- forecast_analogue_frame(f23a, "enso_west", "all", end = mo[5])
-expect(
+expect_true(
   identical(
     unique(da$q50[
       da$arm == "factual" & da$scope == "Africa" & da$metric == "onsets"
@@ -380,7 +378,7 @@ expect(
   ) &&
     max(da$month) == mo[5] &&
     !"enso_south" %in% da$scope,
-  "FA: the attribution factual's ribbons when the artefact has one; window end and groups honoured"
+  info = "FA: the attribution factual's ribbons when the artefact has one; window end and groups honoured"
 )
 fa <- build_figS_forecast_analogues(
   d,
@@ -388,7 +386,7 @@ fa <- build_figS_forecast_analogues(
   c(nina = "La Niña analogues", elnino = "El Niño analogues"),
   TH
 )
-expect(ok_patch(fa), "FA: figure builds")
+expect_true(ok_patch(fa), info = "FA: figure builds")
 
 # [4] AA: attribution_analogue_map_sf() (headlined cell, magnitudes collapsed,
 #     0-vs-0 out) and the builder (infinite ratio at the cap).
@@ -431,12 +429,12 @@ mm <- attribution_analogue_map_sf(
   window = "attribution",
   guard = TRUE
 )
-expect(
+expect_true(
   nrow(mm) == 4L &&
     setequal(mm$analog_set, c("nina", "elnino")) &&
     !"BBB.1_1" %in% mm$GID_1 &&
     identical(sort(unique(mm$p_sign)), c(0.4, 0.9)),
-  "AA: one row per ADM1 x set at the headlined cell (magnitudes collapsed), 0-vs-0 ADM1s out"
+  info = "AA: one row per ADM1 x set at the headlined cell (magnitudes collapsed), 0-vs-0 ADM1s out"
 )
 afro <- sf::st_sf(
   ISO3_CODE = c("AAA", "BBB"),
@@ -464,11 +462,11 @@ aa <- build_figS_attribution_analogues(
   overlay_layers = list(ggplot2::geom_sf(data = afro, fill = NA))
 )
 v1 <- aa[[1]]$layers[[1]]$data$value
-expect(
+expect_true(
   ok_patch(aa) &&
     length(aa$patches$plots) + 1L == 4L &&
     isTRUE(all.equal(max(v1), log10(3))),
-  "AA: four map columns (ratio + probability per metric); an infinite ratio drawn at the cap"
+  info = "AA: four map columns (ratio + probability per metric); an infinite ratio drawn at the cap"
 )
 
 # [5] PC: processing_cascade_frames() (stamps, nested differences, missing
@@ -494,7 +492,7 @@ cas <- tibble(
   value = c(1000, 990, 50, 45, 30, 1234567, 12, 7)
 )
 pc <- processing_cascade_frames(cas)
-expect(
+expect_true(
   nrow(pc$main) == 6L &&
     nrow(pc$term) == 3L &&
     grepl(
@@ -513,11 +511,11 @@ expect(
       pc$main$label[6],
       fixed = TRUE
     ),
-  "PC: spine, side and dataset boxes from the stamps; nested differences; a missing stamp prints --"
+  info = "PC: spine, side and dataset boxes from the stamps; nested differences; a missing stamp prints --"
 )
-expect(ok(build_figS_processing_cascade(pc)), "PC: the flow diagram builds")
+expect_true(
+  ok(build_figS_processing_cascade(pc)),
+  info = "PC: the flow diagram builds"
+)
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

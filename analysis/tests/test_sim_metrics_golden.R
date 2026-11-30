@@ -34,8 +34,6 @@ cli <- parse_args(OptionParser(
   )
 ))
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 # The 07c closure (07c's own source() calls sit behind its sys.nframe() guard).
@@ -308,19 +306,23 @@ for (basis in c("exact_gid", "region_key")) {
     metric_set = "hindcast"
   ))
   fullm <- out[[paste0("validation_", basis)]]
-  expect(
+  expect_true(
     identical(names(hc), names(fullm)),
-    sprintf("hindcast set keeps the metrics list shape (%s)", basis)
+    info = sprintf("hindcast set keeps the metrics list shape (%s)", basis)
   )
   for (k in hc_read) {
-    expect(
+    expect_true(
       identical(hc[[k]], fullm[[k]]),
-      sprintf("hindcast set: %s identical to the full set (%s)", k, basis)
+      info = sprintf(
+        "hindcast set: %s identical to the full set (%s)",
+        k,
+        basis
+      )
     )
   }
-  expect(
+  expect_true(
     all(vapply(hc[hc_skip], is.null, logical(1))),
-    sprintf("hindcast set: unread metrics NULL (%s)", basis)
+    info = sprintf("hindcast set: unread metrics NULL (%s)", basis)
   )
 }
 # no observed metadata (the clusters' case): no total-case CRPS, event table not read
@@ -333,7 +335,7 @@ hc_nometa <- quiet(run_validation(
   obs_metadata_path = file.path(tmp, "absent_meta.rds"),
   metric_set = "hindcast"
 ))
-expect(
+expect_true(
   is.null(hc_nometa$crps_total_cases) &&
     all(vapply(
       c("pit", "monthly_freq", "crps"),
@@ -342,7 +344,7 @@ expect(
       },
       logical(1)
     )),
-  "hindcast set without metadata: pit / monthly_freq / crps unchanged, no total-case CRPS"
+  info = "hindcast set without metadata: pit / monthly_freq / crps unchanged, no total-case CRPS"
 )
 
 # Partition tree: 3 TUs x 2 chunks, one partition without a sentinel (skipped).
@@ -428,13 +430,13 @@ strip_paths <- function(x) {
 }
 out <- strip_paths(out)
 
-expect(
+expect_true(
   length(out) >= 12L &&
     !is.null(out$validation_exact_gid$crps_total_cases) &&
     !is.null(out$validation_region_key$crps_total_cases) &&
     !is.null(out$validation_exact_gid$duration_dist) &&
     !is.null(out$validation_exact_gid$active_fraction),
-  "fixture exercises every metric family (total-case CRPS, duration, active fraction)"
+  info = "fixture exercises every metric family (total-case CRPS, duration, active fraction)"
 )
 
 if (cli$capture) {
@@ -442,9 +444,9 @@ if (cli$capture) {
   saveRDS(out, GOLDEN_PATH)
   cat("  captured", length(out), "entries ->", GOLDEN_PATH, "\n")
 } else {
-  expect(
+  expect_true(
     file.exists(GOLDEN_PATH),
-    paste(
+    info = paste(
       "golden file exists:",
       GOLDEN_PATH,
       "(run once with --capture on the pre-refactor code)"
@@ -452,20 +454,18 @@ if (cli$capture) {
   )
   if (file.exists(GOLDEN_PATH)) {
     gold <- readRDS(GOLDEN_PATH)
-    expect(
+    expect_true(
       identical(sort(names(gold)), sort(names(out))),
-      "same captured entries as the golden"
+      info = "same captured entries as the golden"
     )
     for (nm in intersect(names(gold), names(out))) {
       ok <- identical(gold[[nm]], out[[nm]])
-      expect(ok, sprintf("identical to golden: %s", nm))
+      expect_true(ok, info = sprintf("identical to golden: %s", nm))
       if (!ok) print(all.equal(gold[[nm]], out[[nm]]))
     }
   }
 }
 
 unlink(tmp, recursive = TRUE)
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+
+test_done()

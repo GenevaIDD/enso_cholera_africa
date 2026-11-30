@@ -18,21 +18,7 @@ suppressPackageStartupMessages({
 source("analysis/utils/config.R")
 source("analysis/utils/formula.R") # model-term assembly
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
-
-# Local micro-harness — avoid external test framework dep.
-PASS <- 0L
-FAIL <- 0L
-FAILS <- character(0)
-expect <- function(cond, label) {
-  if (isTRUE(cond)) {
-    PASS <<- PASS + 1L
-    cat(sprintf("  PASS  %s\n", label))
-  } else {
-    FAIL <<- FAIL + 1L
-    FAILS <<- c(FAILS, label)
-    cat(sprintf("  FAIL  %s\n", label))
-  }
-}
+source("analysis/tests/helpers.R")
 
 # Helper — extract the RHS of the brms formula as a single string.
 # deparse() inserts line-continuation padding; squish multiple spaces to one
@@ -119,38 +105,38 @@ opt <- make_opt(list(
   re_adm1_ttlo_slope = TRUE
 ))
 slopes <- size_slopes(opt)
-expect(
+expect_true(
   identical(
     sort(names(slopes)),
     sort(c("mean_precip", "ongoing", "time_to_last_outbreak"))
   ),
-  "covariate names: re_adm1_* and re_region_country_* both detected, ttlo aliased"
+  info = "covariate names: re_adm1_* and re_region_country_* both detected, ttlo aliased"
 )
-expect(
+expect_true(
   isTRUE(slopes$mean_precip$region) &&
     isTRUE(slopes$mean_precip$country) &&
     isTRUE(slopes$mean_precip$adm1) &&
     !isTRUE(slopes$mean_precip$adm2),
-  "re_adm1_mean_precip_slope -> region+country+adm1 (no adm2 at admin_level=ADM1)"
+  info = "re_adm1_mean_precip_slope -> region+country+adm1 (no adm2 at admin_level=ADM1)"
 )
-expect(
+expect_true(
   isTRUE(slopes$ongoing$region) &&
     isTRUE(slopes$ongoing$country) &&
     !isTRUE(slopes$ongoing$adm1) &&
     !isTRUE(slopes$ongoing$adm2),
-  "re_region_country_ongoing_slope -> region+country only (shallow)"
+  info = "re_region_country_ongoing_slope -> region+country only (shallow)"
 )
-expect(
+expect_true(
   isTRUE(slopes$time_to_last_outbreak$adm1),
-  "ttlo alias under re_adm1_ttlo_slope resolves to time_to_last_outbreak"
+  info = "ttlo alias under re_adm1_ttlo_slope resolves to time_to_last_outbreak"
 )
 
 # admin_level == "ADM2" promotes re_adm1_* to add adm2
 opt2 <- make_opt(list(re_adm1_mean_precip_slope = TRUE), admin_level = "ADM2")
 sl2 <- size_slopes(opt2)
-expect(
+expect_true(
   isTRUE(sl2$mean_precip$adm2),
-  "admin_level=ADM2: re_adm1_mean_precip_slope adds adm2 level"
+  info = "admin_level=ADM2: re_adm1_mean_precip_slope adds adm2 level"
 )
 
 # ============================================================================
@@ -166,17 +152,17 @@ opt <- make_opt(list(
   )
 ))
 slopes <- size_slopes(opt)
-expect(
+expect_true(
   !isTRUE(slopes$mean_precip$region) &&
     !isTRUE(slopes$mean_precip$country) &&
     isTRUE(slopes$mean_precip$adm1),
-  "slopes.mean_precip overrides legacy flag at level granularity"
+  info = "slopes.mean_precip overrides legacy flag at level granularity"
 )
-expect(
+expect_true(
   !isTRUE(slopes$mean_precip_lag1$region) &&
     isTRUE(slopes$mean_precip_lag1$country) &&
     isTRUE(slopes$mean_precip_lag1$adm1),
-  "slopes.mean_precip_lag1 enables a covariate the prefix flags don't cover"
+  info = "slopes.mean_precip_lag1 enables a covariate the prefix flags don't cover"
 )
 
 # A slopes entry with all FALSE drops out.
@@ -185,7 +171,10 @@ opt <- make_opt(list(
     mean_precip = list(region = FALSE, country = FALSE, adm1 = FALSE)
   )
 ))
-expect(length(size_slopes(opt)) == 0L, "all-FALSE slopes entry is dropped")
+expect_true(
+  length(size_slopes(opt)) == 0L,
+  info = "all-FALSE slopes entry is dropped"
+)
 
 # ============================================================================
 # 3. brms cascade: each active (cov, level) pair appears as its own RE term.
@@ -199,21 +188,21 @@ opt <- make_opt(list(
 ))
 bf <- build_size_formula(opt, mk_dat())
 rhs <- brms_rhs(bf)
-expect(
+expect_true(
   grepl("(1 | AFRO_region/country/ADM1)", rhs, fixed = TRUE),
-  "intercept RE preserves nested-slash form"
+  info = "intercept RE preserves nested-slash form"
 )
-expect(
+expect_true(
   grepl("(mean_precip - 1 | AFRO_region)", rhs, fixed = TRUE),
-  "brms: region-level slope on mean_precip"
+  info = "brms: region-level slope on mean_precip"
 )
-expect(
+expect_true(
   grepl("(mean_precip - 1 | AFRO_region:country)", rhs, fixed = TRUE),
-  "brms: country-level slope on mean_precip"
+  info = "brms: country-level slope on mean_precip"
 )
-expect(
+expect_true(
   grepl("(mean_precip - 1 | AFRO_region:country:ADM1)", rhs, fixed = TRUE),
-  "brms: adm1-level slope on mean_precip"
+  info = "brms: adm1-level slope on mean_precip"
 )
 
 # 3b. Shallow family stops at country.
@@ -221,15 +210,15 @@ opt <- make_opt(list(
   re_region_country_ongoing_slope = TRUE
 ))
 rhs <- brms_rhs(build_size_formula(opt, mk_dat()))
-expect(
+expect_true(
   grepl("(ongoing_outbreak_lag1 - 1 | AFRO_region)", rhs, fixed = TRUE) ||
     # In our test opt, the cov name from `re_region_country_ongoing_slope` is "ongoing".
     grepl("(ongoing - 1 | AFRO_region)", rhs, fixed = TRUE),
-  "brms: shallow-family region-level slope emitted"
+  info = "brms: shallow-family region-level slope emitted"
 )
-expect(
+expect_true(
   !grepl(":ADM1", rhs, fixed = TRUE),
-  "brms: shallow-family does NOT emit an ADM1-level slope"
+  info = "brms: shallow-family does NOT emit an ADM1-level slope"
 )
 
 # 3c. Granular slopes: country-only emits one term, no region, no adm1.
@@ -239,11 +228,11 @@ opt <- make_opt(list(
   )
 ))
 rhs <- brms_rhs(build_size_formula(opt, mk_dat()))
-expect(
+expect_true(
   grepl("(mean_precip_lag1 - 1 | AFRO_region:country)", rhs, fixed = TRUE),
-  "brms: granular country-only slope emitted"
+  info = "brms: granular country-only slope emitted"
 )
-expect(
+expect_true(
   !grepl("(mean_precip_lag1 - 1 | AFRO_region)", rhs, fixed = TRUE) &&
     !grepl(
       "ADM1",
@@ -253,15 +242,15 @@ expect(
       ),
       fixed = TRUE
     ),
-  "brms: granular country-only slope does NOT emit region or adm1 terms"
+  info = "brms: granular country-only slope does NOT emit region or adm1 terms"
 )
 
 # 3d. ADM2 admin level: re_adm1_* additionally produces the adm2 group.
 opt <- make_opt(list(re_adm1_dev_precip_slope = TRUE), admin_level = "ADM2")
 rhs <- brms_rhs(build_size_formula(opt, mk_dat()))
-expect(
+expect_true(
   grepl("(dev_precip - 1 | AFRO_region:country:ADM1:ADM2)", rhs, fixed = TRUE),
-  "brms: admin_level=ADM2 emits the adm2-level slope"
+  info = "brms: admin_level=ADM2 emits the adm2-level slope"
 )
 
 # ============================================================================
@@ -280,9 +269,9 @@ opt <- make_opt(
   enso_lag = 11L
 )
 rhs <- brms_rhs(build_size_formula(opt, mk_dat()))
-expect(
+expect_true(
   !grepl("enso", rhs, fixed = TRUE),
-  "brms: enso slope ignored when covariates$enso is FALSE (with console message)"
+  info = "brms: enso slope ignored when covariates$enso is FALSE (with console message)"
 )
 
 # 4b. covariates$enso TRUE, lag_months = 11: emits enso_lag11 as fixed effect AND
@@ -293,27 +282,27 @@ opt <- make_opt(
   enso_lag = 11L
 )
 rhs <- brms_rhs(build_size_formula(opt, mk_dat()))
-expect(
+expect_true(
   grepl("enso_lag11", rhs, fixed = TRUE),
-  "brms: ENSO active -> enso_lag11 column in fixed effects"
+  info = "brms: ENSO active -> enso_lag11 column in fixed effects"
 )
-expect(
+expect_true(
   grepl("(enso_lag11 - 1 | AFRO_region)", rhs, fixed = TRUE) &&
     grepl("(enso_lag11 - 1 | AFRO_region:country)", rhs, fixed = TRUE),
-  "brms: ENSO slope cascades to region + country (shallow scope)"
+  info = "brms: ENSO slope cascades to region + country (shallow scope)"
 )
-expect(
+expect_true(
   !grepl("(enso_lag11 - 1 | AFRO_region:country:ADM1)", rhs, fixed = TRUE),
-  "brms: ENSO shallow-scope slope does NOT cascade to ADM1"
+  info = "brms: ENSO shallow-scope slope does NOT cascade to ADM1"
 )
 
 # 4c. covariates$enso TRUE alone (no slope flag): only fixed effect, no slope RE.
 opt <- make_opt(list(), covariates_enso = TRUE, enso_lag = 6L)
 rhs <- brms_rhs(build_size_formula(opt, mk_dat()))
-expect(
+expect_true(
   grepl("enso_lag6", rhs, fixed = TRUE) &&
     !grepl("(enso_lag6 - 1 |", rhs, fixed = TRUE),
-  "brms: ENSO as fixed effect only when no slope flag set"
+  info = "brms: ENSO as fixed effect only when no slope flag set"
 )
 
 # ============================================================================
@@ -344,9 +333,9 @@ withCallingHandlers(validate_size_options(opt), warning = function(w) {
   ws <<- c(ws, conditionMessage(w))
   invokeRestart("muffleWarning")
 })
-expect(
+expect_true(
   any(grepl("mean_precip", ws)),
-  "validate_size_options warns when slope cov is FALSE"
+  info = "validate_size_options warns when slope cov is FALSE"
 )
 
 # 6b. ENSO slope requested but covariates$enso FALSE -> warn.
@@ -360,19 +349,9 @@ withCallingHandlers(validate_size_options(opt), warning = function(w) {
   ws <<- c(ws, conditionMessage(w))
   invokeRestart("muffleWarning")
 })
-expect(
+expect_true(
   any(grepl("enso", ws)),
-  "validate_size_options warns when enso slope requested but enso.use FALSE"
+  info = "validate_size_options warns when enso slope requested but enso.use FALSE"
 )
 
-# ============================================================================
-# Summary
-# ============================================================================
-cat(sprintf("\n=== %d passed, %d failed ===\n", PASS, FAIL))
-if (FAIL > 0) {
-  cat("Failures:\n")
-  for (m in FAILS) {
-    cat("  - ", m, "\n", sep = "")
-  }
-  quit(save = "no", status = 1)
-}
+test_done()

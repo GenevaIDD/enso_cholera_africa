@@ -33,8 +33,6 @@ source("analysis/utils/anchor.R")
 # Test harness ------------------------------------------------------------
 # --------------------------------------------------------------------------
 
-.fails <- 0L
-.passes <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat("# 09a_simulator_core kernel tests\n\n")
@@ -67,12 +65,12 @@ fixture_frame <- function() {
 cat("## 1) build_location_frame derives adm1_unit + TU\n")
 {
   frame <- fixture_frame()
-  expect_equal(length(unique(frame$adm1_unit)), 8, "8 adm1 units")
-  expect_equal(length(unique(frame$country)), 4, "4 countries")
-  expect_equal(length(unique(frame$tu)), 2, "2 TUs")
+  expect_equal(length(unique(frame$adm1_unit)), 8, info = "8 adm1 units")
+  expect_equal(length(unique(frame$country)), 4, info = "4 countries")
+  expect_equal(length(unique(frame$tu)), 2, info = "2 TUs")
   expect_true(
     all(grepl("^[A-Z]{3}[A-Z]_[0-9]+$", frame$adm1_unit)),
-    "adm1_unit matches expected regex"
+    info = "adm1_unit matches expected regex"
   )
 }
 
@@ -90,9 +88,9 @@ cat(sprintf(
   # All zero -> all zero
   Y0 <- rep(0L, N)
   L0 <- update_lags(Y0, frame_tu)
-  expect_true(all(L0$o == 0), "o all 0 when Y all 0")
-  expect_true(all(L0$o_ct == 0), "o_ct all 0 when Y all 0")
-  expect_true(all(L0$o_tu == 0), "o_tu all 0 when Y all 0")
+  expect_true(all(L0$o == 0), info = "o all 0 when Y all 0")
+  expect_true(all(L0$o_ct == 0), info = "o_ct all 0 when Y all 0")
+  expect_true(all(L0$o_tu == 0), info = "o_tu all 0 when Y all 0")
 
   # Trigger one location in country AAAW, ADM1 #1
   Y1 <- Y0
@@ -101,18 +99,22 @@ cat(sprintf(
   L1 <- update_lags(Y1, frame_tu)
   # o = 1 for both ADM2 in AAAW_1, 0 elsewhere
   exp_o <- as.integer(frame_tu$adm1_unit == "AAAW_1")
-  expect_equal(L1$o, exp_o, "o = 1 for both ADM2 in triggered ADM1")
+  expect_equal(L1$o, exp_o, info = "o = 1 for both ADM2 in triggered ADM1")
   # o_ct: leave-one-ADM1-out. Locations in AAAW_1 see other-ADM1 in AAAW (none active)
   #       => o_ct = 0. Locations in AAAW_2 see AAAW_1 active => o_ct = 1.
   #       Locations in BBBW see no AAAW-active in their own country => 0.
   exp_o_ct <- as.integer(
     frame_tu$country == "AAAW" & frame_tu$adm1_unit != "AAAW_1"
   )
-  expect_equal(L1$o_ct, exp_o_ct, "o_ct leave-one-ADM1-out within country")
+  expect_equal(
+    L1$o_ct,
+    exp_o_ct,
+    info = "o_ct leave-one-ADM1-out within country"
+  )
   # o_tu: leave-one-country-out. AAAW is active in TU, so BBBW locations see o_tu=1.
   #       AAAW locations see "other countries of TU active" — BBBW not active => 0.
   exp_o_tu <- as.integer(frame_tu$country == "BBBW")
-  expect_equal(L1$o_tu, exp_o_tu, "o_tu leave-one-country-out within TU")
+  expect_equal(L1$o_tu, exp_o_tu, info = "o_tu leave-one-country-out within TU")
 }
 
 # --------------------------------------------------------------------------
@@ -125,11 +127,15 @@ cat("\n## 3) advance_ttlo: reset on Y=1, advance by step_days otherwise\n")
   expect_equal(
     u_next,
     c(0.0 + step, 0.0, 1095.0 + step),
-    "TTLO resets to 0 on Y=1, advances by step_days otherwise"
+    info = "TTLO resets to 0 on Y=1, advances by step_days otherwise"
   )
   # Default step_days = 365.25/12
   u2 <- advance_ttlo(c(100, 200), c(1L, 0L))
-  expect_equal(u2, c(0.0, 200 + 365.25 / 12), "default step_days = 365.25/12")
+  expect_equal(
+    u2,
+    c(0.0, 200 + 365.25 / 12),
+    info = "default step_days = 365.25/12"
+  )
 }
 
 # --------------------------------------------------------------------------
@@ -159,7 +165,7 @@ cat("\n## 4) evaluate_lp with zero coefs -> zero LP\n")
     frame_tu = frame_tu,
     basehaz_val = basehaz_eval(draws, 0, N)
   )
-  expect_true(all(lp == 0), "LP = 0 with zero coefs and zero covars")
+  expect_true(all(lp == 0), info = "LP = 0 with zero coefs and zero covars")
 }
 
 # --------------------------------------------------------------------------
@@ -198,8 +204,12 @@ cat("\n## 5) evaluate_lp: spillover slope amplifies o\n")
     u = rep(NA_integer_, N),
     frame_tu = frame_tu
   )
-  expect_equal(lp_off, rep(-3, N), "LP = intercept when o=0")
-  expect_equal(lp_on - lp_off, rep(2, N), "LP gap = ongoing slope when o=1")
+  expect_equal(lp_off, rep(-3, N), info = "LP = intercept when o=0")
+  expect_equal(
+    lp_on - lp_off,
+    rep(2, N),
+    info = "LP gap = ongoing slope when o=1"
+  )
 }
 
 # --------------------------------------------------------------------------
@@ -247,19 +257,19 @@ cat(
   expect_equal(
     nrow(res_lo$event_table),
     0L,
-    "no events fire when LP very negative"
+    info = "no events fire when LP very negative"
   )
   expect_true(
     file.exists(file.path(outdir, "lo", "_SUCCESS")),
-    "_SUCCESS sentinel written"
+    info = "_SUCCESS sentinel written"
   )
   expect_true(
     file.exists(file.path(outdir, "lo", "event_table.qs")),
-    "event_table.qs written"
+    info = "event_table.qs written"
   )
   expect_true(
     file.exists(file.path(outdir, "lo", "monthly_summary.qs")),
-    "monthly_summary.qs written"
+    info = "monthly_summary.qs written"
   )
 
   ## 6b) huge hazard (LP = +20) -> nearly every (loc, month) fires
@@ -282,23 +292,23 @@ cat(
   expect_equal(
     nrow(res_hi$event_table),
     192L,
-    "events fire in every cell with very high hazard"
+    info = "events fire in every cell with very high hazard"
   )
   # Size track retired: no episode-level size draw, no size
   # columns on the event table or the monthly summary.
   expect_true(
     !any(c("size_cases", "posterior_draw_s") %in% names(res_hi$event_table)),
-    "event_table carries no size_cases / posterior_draw_s"
+    info = "event_table carries no size_cases / posterior_draw_s"
   )
   expect_equal(
     names(res_hi$monthly_summary),
     c("replicate_id", "gid", "month", "Y"),
-    "legacy monthly_summary columns are exactly replicate_id/gid/month/Y"
+    info = "legacy monthly_summary columns are exactly replicate_id/gid/month/Y"
   )
   ass <- qs2::qs_read(file.path(outdir, "hi", "assignment.qs"))
   expect_true(
     is.null(ass$posterior_idx_size) && !is.null(ass$posterior_idx_occ),
-    "assignment.qs carries posterior_idx_occ and no posterior_idx_size"
+    info = "assignment.qs carries posterior_idx_occ and no posterior_idx_size"
   )
 }
 
@@ -350,12 +360,12 @@ cat("\n## 7) simulate_one_tu reproducibility: same seed -> identical outputs\n")
   expect_equal(
     r1$event_table,
     r2$event_table,
-    "identical event_table for same seed"
+    info = "identical event_table for same seed"
   )
   expect_equal(
     r1$monthly_summary,
     r2$monthly_summary,
-    "identical monthly_summary for same seed"
+    info = "identical monthly_summary for same seed"
   )
 }
 
@@ -383,7 +393,7 @@ cat("\n## 8) step-3 panel adapter: counterfactual scenario errors out\n")
   )
   expect_true(
     grepl("v2 feature", err),
-    "counterfactual scenario raises a v2-deferral error"
+    info = "counterfactual scenario raises a v2-deferral error"
   )
 }
 
@@ -409,7 +419,7 @@ cat("\n## 9) step-3 panel adapter: horizon past panel coverage errors\n")
   )
   expect_true(
     grepl("panel ends|gap > 1 month", err),
-    "horizon end past panel coverage raises a clear error"
+    info = "horizon end past panel coverage raises a clear error"
   )
 }
 
@@ -438,11 +448,11 @@ cat(
   )
   expect_true(
     min(out$t_start) < as.Date("2024-01-01"),
-    "warm-up months land in the returned slice"
+    info = "warm-up months land in the returned slice"
   )
   expect_true(
     min(out$t_start) >= as.Date("2023-09-01"),
-    "warm-up trim respects warmup_months"
+    info = "warm-up trim respects warmup_months"
   )
 }
 
@@ -466,11 +476,23 @@ cat("\n## 11) derive_min_seas_from_panel inverts the seasonal offset\n")
   expect_equal(
     sort(ms$gid),
     c("AAA_1", "BBB_1", "CCC_1"),
-    "all 3 gids returned"
+    info = "all 3 gids returned"
   )
-  expect_equal(ms$min_seas[ms$gid == "AAA_1"], 1L, "min_seas = 1 recovered")
-  expect_equal(ms$min_seas[ms$gid == "BBB_1"], 4L, "min_seas = 4 recovered")
-  expect_equal(ms$min_seas[ms$gid == "CCC_1"], 7L, "min_seas = 7 recovered")
+  expect_equal(
+    ms$min_seas[ms$gid == "AAA_1"],
+    1L,
+    info = "min_seas = 1 recovered"
+  )
+  expect_equal(
+    ms$min_seas[ms$gid == "BBB_1"],
+    4L,
+    info = "min_seas = 4 recovered"
+  )
+  expect_equal(
+    ms$min_seas[ms$gid == "CCC_1"],
+    7L,
+    info = "min_seas = 7 recovered"
+  )
 }
 
 cat("\n## 12) load_hmm_tu_mapping reads a CSV with iso3 + cluster columns\n")
@@ -487,16 +509,16 @@ cat("\n## 12) load_hmm_tu_mapping reads a CSV with iso3 + cluster columns\n")
     tmp
   )
   m <- load_hmm_tu_mapping(tmp)
-  expect_equal(sort(m$iso3), c("AAA", "BBB", "CCC", "DDD"), "iso3 list")
-  expect_equal(m$tu[m$iso3 == "AAA"], "hmmW", "AAA → hmmW")
-  expect_equal(m$tu[m$iso3 == "CCC"], "hmmCE", "CCC → hmmCE")
+  expect_equal(sort(m$iso3), c("AAA", "BBB", "CCC", "DDD"), info = "iso3 list")
+  expect_equal(m$tu[m$iso3 == "AAA"], "hmmW", info = "AAA → hmmW")
+  expect_equal(m$tu[m$iso3 == "CCC"], "hmmCE", info = "CCC → hmmCE")
   # missing file -> informative error
   err <- tryCatch(load_hmm_tu_mapping("/nonexistent.csv"), error = function(e) {
     conditionMessage(e)
   })
   expect_true(
     grepl("HMM clusters file not found", err),
-    "missing HMM file raises a clear error"
+    info = "missing HMM file raises a clear error"
   )
 }
 
@@ -519,17 +541,21 @@ cat(
   saveRDS(size_dat, tmp)
 
   pop_map <- load_population_per_location(tmp)
-  expect_equal(sort(pop_map$gid), c("AAA_1_1", "BBB_2_1", "CCC_3_1"), "3 gids")
+  expect_equal(
+    sort(pop_map$gid),
+    c("AAA_1_1", "BBB_2_1", "CCC_3_1"),
+    info = "3 gids"
+  )
   expect_equal(
     pop_map$pop[pop_map$gid == "AAA_1_1"],
     mean(c(1e5, 1.1e5)),
-    "AAA_1_1 pop = mean over two rows"
+    info = "AAA_1_1 pop = mean over two rows"
   )
 
   # Size track retired downstream: the frozen mean_rate loader is not defined.
   expect_true(
     !exists("load_mean_rate_frozen"),
-    "load_mean_rate_frozen() no longer defined"
+    info = "load_mean_rate_frozen() no longer defined"
   )
 
   # negative path
@@ -539,7 +565,7 @@ cat(
   )
   expect_true(
     grepl("size data file not found", err),
-    "missing size data file raises a clear error"
+    info = "missing size data file raises a clear error"
   )
 }
 
@@ -579,27 +605,34 @@ cat(
     hmm_clusters_path = hmm_csv,
     size_data_path = size_rds
   )
-  expect_equal(nrow(frame), 2L, "2 locations in frame")
-  expect_true(all(!is.na(frame$min_seas)), "min_seas joined for every location")
+  expect_equal(nrow(frame), 2L, info = "2 locations in frame")
+  expect_true(
+    all(!is.na(frame$min_seas)),
+    info = "min_seas joined for every location"
+  )
   expect_true(
     all(frame$min_seas == 1L),
-    "min_seas derived as 1 (calendar season)"
+    info = "min_seas derived as 1 (calendar season)"
   )
-  expect_equal(sort(frame$tu), c("hmmCE", "hmmW"), "tu joined from HMM CSV")
+  expect_equal(
+    sort(frame$tu),
+    c("hmmCE", "hmmW"),
+    info = "tu joined from HMM CSV"
+  )
   expect_equal(
     frame$pop[frame$gid == "AAA_1_1"],
     2e5,
-    "pop joined from size RDS"
+    info = "pop joined from size RDS"
   )
   expect_equal(
     unique(frame$admin_level),
     "ADM2",
-    "admin_level joined from size RDS (mode per gid)"
+    info = "admin_level joined from size RDS (mode per gid)"
   )
 
   expect_true(
     !any(c("mean_rate", "mr_tier") %in% names(frame)),
-    "no mean_rate / mr_tier column on the frame (size track retired)"
+    info = "no mean_rate / mr_tier column on the frame (size track retired)"
   )
   err <- tryCatch(
     {
@@ -614,7 +647,7 @@ cat(
   )
   expect_true(
     !is.null(err) && grepl("unused argument", err),
-    "mean_rate_table_path is no longer an argument"
+    info = "mean_rate_table_path is no longer an argument"
   )
 }
 
@@ -650,10 +683,10 @@ cat(
     hmm_clusters_path = hmm_csv,
     size_data_path = size_rds
   )
-  expect_equal(frame$tu[frame$gid == "AAA_1_1"], "hmmW", "AAA mapped")
+  expect_equal(frame$tu[frame$gid == "AAA_1_1"], "hmmW", info = "AAA mapped")
   expect_true(
     is.na(frame$tu[frame$gid == "CCC_9_1"]),
-    "CCC NA (absent from HMM file)"
+    info = "CCC NA (absent from HMM file)"
   )
 }
 
@@ -684,15 +717,15 @@ cat(
   )
   expect_true(
     !is.null(err),
-    "no population source -> hard error, not a silent pop = 1.0 default (D4)"
+    info = "no population source -> hard error, not a silent pop = 1.0 default (D4)"
   )
   expect_true(
     !is.null(err) && grepl("gid_pop_path", err, fixed = TRUE),
-    "error message names gid_pop_path -- it says what to pass, not just what is missing"
+    info = "error message names gid_pop_path -- it says what to pass, not just what is missing"
   )
   expect_true(
     !is.null(err) && grepl("one person", err, fixed = TRUE),
-    "error message states the consequence the default used to have"
+    info = "error message states the consequence the default used to have"
   )
 
   # (b) A canonical Q_g table, so the population requirement is met. With the
@@ -719,7 +752,7 @@ cat(
   )
   expect_true(
     is.null(err2),
-    "with population resolved, no admin_level and no anchors is not an error"
+    info = "with population resolved, no admin_level and no anchors is not an error"
   )
   # ...but an anchor table with no admin_level source still hard-errors.
   err2b <- tryCatch(
@@ -735,7 +768,7 @@ cat(
   )
   expect_true(
     !is.null(err2b) && grepl("admin_level", err2b),
-    "an anchor table without any admin_level source still names admin_level"
+    info = "an anchor table without any admin_level source still names admin_level"
   )
 
   # (c) An EXPLICITLY configured path that does not exist is fatal -- a config
@@ -749,7 +782,7 @@ cat(
   )
   expect_true(
     !is.null(err3) && grepl("not found", err3),
-    "an explicit but missing gid_pop_path is fatal, never silently skipped"
+    info = "an explicit but missing gid_pop_path is fatal, never silently skipped"
   )
 
   # (d) Everything supplied: population comes from Q_g, tagged with its tier.
@@ -763,30 +796,34 @@ cat(
     ),
     type = "message"
   )
-  expect_equal(nrow(frame2), 1L, "single-row frame returned")
-  expect_true(is.na(frame2$tu), "tu default NA when no HMM path")
+  expect_equal(nrow(frame2), 1L, info = "single-row frame returned")
+  expect_true(is.na(frame2$tu), info = "tu default NA when no HMM path")
   expect_equal(
     frame2$pop,
     250000,
-    "pop resolved from the canonical Q_g table, not defaulted"
+    info = "pop resolved from the canonical Q_g table, not defaulted"
   )
-  expect_equal(frame2$pop_tier, "direct", "pop_tier recorded on the frame")
+  expect_equal(
+    frame2$pop_tier,
+    "direct",
+    info = "pop_tier recorded on the frame"
+  )
   expect_equal(
     frame2$admin_level,
     "ADM2",
-    "admin_level joined from admin_level_data"
+    info = "admin_level joined from admin_level_data"
   )
   expect_true(
     !("mean_rate" %in% names(frame2)),
-    "no mean_rate column (size track retired)"
+    info = "no mean_rate column (size track retired)"
   )
   expect_true(
     any(grepl("rehydration", out)),
-    "single-summary rehydration log emitted"
+    info = "single-summary rehydration log emitted"
   )
   expect_true(
     any(grepl("tiers: direct=1", out, fixed = TRUE)),
-    "the pop tier table is emitted into the rehydration log"
+    info = "the pop tier table is emitted into the rehydration log"
   )
 }
 
@@ -797,17 +834,17 @@ cat(
 cat("\n## 17) bin_ttlo: boundary correctness\n")
 {
   # 0 days → (0+1)/365 = 0.00274 → [0,1)
-  expect_equal(bin_ttlo(0), "[0,1)", "0 days → [0,1)")
+  expect_equal(bin_ttlo(0), "[0,1)", info = "0 days → [0,1)")
   # 363 days → (363+1)/365 = 0.9973 → [0,1); 364 days = 365/365 = 1.0 → [1,2)
-  expect_equal(bin_ttlo(363), "[0,1)", "363 days → [0,1)")
+  expect_equal(bin_ttlo(363), "[0,1)", info = "363 days → [0,1)")
   # 365 days → (365+1)/365 = 1.0027 → [1,2)
-  expect_equal(bin_ttlo(365), "[1,2)", "365 days → [1,2)")
+  expect_equal(bin_ttlo(365), "[1,2)", info = "365 days → [1,2)")
   # 6*365=2190 days → (2190+1)/365 = 6.003 → [6,Inf]
-  expect_equal(bin_ttlo(2190), "[6,Inf]", "2190 days → [6,Inf]")
+  expect_equal(bin_ttlo(2190), "[6,Inf]", info = "2190 days → [6,Inf]")
   # 1000 years → [6,Inf]
-  expect_equal(bin_ttlo(1e6), "[6,Inf]", "very large days → [6,Inf]")
+  expect_equal(bin_ttlo(1e6), "[6,Inf]", info = "very large days → [6,Inf]")
   # NA input → NA output
-  expect_true(is.na(bin_ttlo(NA_real_)), "NA days → NA bin")
+  expect_true(is.na(bin_ttlo(NA_real_)), info = "NA days → NA bin")
 }
 
 cat("\n## 18) ttlo_init_from_panel: factor level → days roundtrip\n")
@@ -819,11 +856,11 @@ cat("\n## 18) ttlo_init_from_panel: factor level → days roundtrip\n")
   expect_equal(
     recovered,
     levels,
-    "all 7 levels round-trip bin_ttlo ∘ ttlo_init"
+    info = "all 7 levels round-trip bin_ttlo ∘ ttlo_init"
   )
   # NA input → top bin (6*365.25 days)
   na_days <- ttlo_init_from_panel(NA_character_)
-  expect_equal(na_days, 6 * 365.25, "NA label → 6*365.25 days (top bin)")
+  expect_equal(na_days, 6 * 365.25, info = "NA label → 6*365.25 days (top bin)")
 }
 
 cat("\n## 19) ttlo_col_to_level: brms column name → factor level\n")
@@ -831,17 +868,17 @@ cat("\n## 19) ttlo_col_to_level: brms column name → factor level\n")
   expect_equal(
     ttlo_col_to_level("time_to_last_outbreak12"),
     "[1,2)",
-    "12 → [1,2)"
+    info = "12 → [1,2)"
   )
   expect_equal(
     ttlo_col_to_level("time_to_last_outbreak23"),
     "[2,3)",
-    "23 → [2,3)"
+    info = "23 → [2,3)"
   )
   expect_equal(
     ttlo_col_to_level("time_to_last_outbreak6Inf"),
     "[6,Inf]",
-    "6Inf → [6,Inf]"
+    info = "6Inf → [6,Inf]"
   )
 }
 
@@ -892,7 +929,7 @@ cat("\n## 20) evaluate_lp: TTLO factor-level FE contributes correctly\n")
     u_days = u_ref,
     frame_tu = frame_tu
   )
-  expect_equal(lp_ref, rep(0, N), "reference bin [0,1) → LP = 0")
+  expect_equal(lp_ref, rep(0, N), info = "reference bin [0,1) → LP = 0")
 
   # All locations in [1,2) → LP = 1.5
   u_12 <- rep(ttlo_init_from_panel("[1,2)"), N)
@@ -906,7 +943,7 @@ cat("\n## 20) evaluate_lp: TTLO factor-level FE contributes correctly\n")
     u_days = u_12,
     frame_tu = frame_tu
   )
-  expect_equal(lp_12, rep(1.5, N), "[1,2) bin → LP = fe[12] = 1.5")
+  expect_equal(lp_12, rep(1.5, N), info = "[1,2) bin → LP = fe[12] = 1.5")
 
   # All locations in [6,Inf] → LP = 3.0
   u_top <- rep(ttlo_init_from_panel("[6,Inf]"), N)
@@ -920,7 +957,7 @@ cat("\n## 20) evaluate_lp: TTLO factor-level FE contributes correctly\n")
     u_days = u_top,
     frame_tu = frame_tu
   )
-  expect_equal(lp_top, rep(3.0, N), "[6,Inf] bin → LP = fe[6Inf] = 3.0")
+  expect_equal(lp_top, rep(3.0, N), info = "[6,Inf] bin → LP = fe[6Inf] = 3.0")
 
   # NA u_days → 0 contribution (warm-up not available)
   lp_na <- evaluate_lp(
@@ -933,7 +970,7 @@ cat("\n## 20) evaluate_lp: TTLO factor-level FE contributes correctly\n")
     u_days = rep(NA_real_, N),
     frame_tu = frame_tu
   )
-  expect_equal(lp_na, rep(0, N), "NA u_days → 0 TTLO contribution")
+  expect_equal(lp_na, rep(0, N), info = "NA u_days → 0 TTLO contribution")
 }
 
 cat("\n## 21) update_lags: NA-TU locations get o_tu = NA\n")
@@ -951,20 +988,27 @@ cat("\n## 21) update_lags: NA-TU locations get o_tu = NA\n")
 
   Y0 <- rep(0L, 4)
   L0 <- update_lags(Y0, frame_mix)
-  expect_true(all(L0$o == 0), "o all 0 when Y all 0")
-  expect_true(all(L0$o_ct == 0), "o_ct all 0 when Y all 0")
+  expect_true(all(L0$o == 0), info = "o all 0 when Y all 0")
+  expect_true(all(L0$o_ct == 0), info = "o_ct all 0 when Y all 0")
   # NA-TU locations have NA o_tu; TU-assigned locations have 0 o_tu
-  expect_true(all(L0$o_tu[1:2] == 0), "TU locations get o_tu = 0")
-  expect_true(all(is.na(L0$o_tu[3:4])), "NA-TU locations get o_tu = NA")
+  expect_true(all(L0$o_tu[1:2] == 0), info = "TU locations get o_tu = 0")
+  expect_true(all(is.na(L0$o_tu[3:4])), info = "NA-TU locations get o_tu = NA")
 
   # Trigger AAA → TU location BBBW would see o_tu=1 (leave-one-out)
   # But in this frame, AAA is in hmmW and ZZZ is NA-TU, so no leave-one-out
   Y1 <- c(1L, 0L, 0L, 0L)
   L1 <- update_lags(Y1, frame_mix)
   # AAA active → o_tu for AAA = 0 (no other country in hmmW)
-  expect_equal(L1$o_tu[1:2], c(0L, 0L), "AAA o_tu = 0 (only country in TU)")
+  expect_equal(
+    L1$o_tu[1:2],
+    c(0L, 0L),
+    info = "AAA o_tu = 0 (only country in TU)"
+  )
   # ZZZ is NA-TU → o_tu stays NA
-  expect_true(all(is.na(L1$o_tu[3:4])), "ZZZ NA-TU preserved after trigger")
+  expect_true(
+    all(is.na(L1$o_tu[3:4])),
+    info = "ZZZ NA-TU preserved after trigger"
+  )
 }
 
 cat("\n## 22) evaluate_lp: NA o_tu contributes 0 not NA to LP\n")
@@ -993,8 +1037,12 @@ cat("\n## 22) evaluate_lp: NA o_tu contributes 0 not NA to LP\n")
     u_days = rep(0, N),
     frame_tu = frame_tu
   )
-  expect_true(all(!is.na(lp_na_tu)), "NA o_tu produces no NA in LP")
-  expect_equal(lp_na_tu, rep(-2.0, N), "NA o_tu contributes 0 (only intercept)")
+  expect_true(all(!is.na(lp_na_tu)), info = "NA o_tu produces no NA in LP")
+  expect_equal(
+    lp_na_tu,
+    rep(-2.0, N),
+    info = "NA o_tu contributes 0 (only intercept)"
+  )
 }
 
 cat(
@@ -1030,12 +1078,16 @@ cat(
   expect_equal(
     tus_na,
     c("hmmCE", "hmmW", "_NA_TU_"),
-    "NA-TU adds _NA_TU_ bucket after sorted real TUs"
+    info = "NA-TU adds _NA_TU_ bucket after sorted real TUs"
   )
 
   plan_no_na <- build_task_plan(mk_opt(), frame = frame_with_na[1:2, ])
   tus_no_na <- unique(vapply(plan_no_na, function(r) r$tu, character(1)))
-  expect_equal(tus_no_na, c("hmmCE", "hmmW"), "no NA-TU → no _NA_TU_ bucket")
+  expect_equal(
+    tus_no_na,
+    c("hmmCE", "hmmW"),
+    info = "no NA-TU → no _NA_TU_ bucket"
+  )
 
   # --- Bug A: seed disjointness across (TU, chunk) tasks ---------------------
   # The kernel runs set.seed(task$seed + rep_id) for rep_id in replicate_ids;
@@ -1044,14 +1096,14 @@ cat(
   expect_equal(
     length(eff_seeds),
     length(unique(eff_seeds)),
-    "effective per-replicate seeds are disjoint across tasks (stride = R)"
+    info = "effective per-replicate seeds are disjoint across tasks (stride = R)"
   )
   # Sanity: base seeds stride by exactly R = n_replicates per task.
   base_seeds <- vapply(plan_na, function(r) r$seed, numeric(1))
   expect_equal(
     diff(base_seeds),
     rep(4, length(base_seeds) - 1L),
-    "base seed strides by R (=n_replicates) per task"
+    info = "base seed strides by R (=n_replicates) per task"
   )
 
   # --- Bug B: posterior_strategy ---------------------------------------------
@@ -1066,14 +1118,17 @@ cat(
     },
     logical(1)
   ))
-  expect_true(ok_paired, "paired: occ and dur indices equal the replicate ids")
+  expect_true(
+    ok_paired,
+    info = "paired: occ and dur indices equal the replicate ids"
+  )
   expect_true(
     all(vapply(
       plan_paired,
       function(r) is.null(r$posterior_idx_size),
       logical(1)
     )),
-    "no task carries posterior_idx_size"
+    info = "no task carries posterior_idx_size"
   )
 
   # independent: refused (it permuted the retired size track's draws).
@@ -1086,7 +1141,7 @@ cat(
   )
   expect_true(
     !is.null(err) && grepl("paired", err),
-    "posterior_strategy = 'independent' is refused"
+    info = "posterior_strategy = 'independent' is refused"
   )
 }
 
@@ -1129,15 +1184,15 @@ cat("\n## 24) simulate_one_tu: NA-TU bucket runs without NA LP contamination\n")
     horizon = horizon,
     dry_run = TRUE
   )
-  expect_true(!is.null(res), "_NA_TU_ bucket returns a result")
+  expect_true(!is.null(res), info = "_NA_TU_ bucket returns a result")
   expect_true(
     !is.null(res$monthly_summary),
-    "monthly_summary present for NA-TU run"
+    info = "monthly_summary present for NA-TU run"
   )
   # No NA in the Y column — LP should have been finite
   expect_true(
     all(!is.na(res$monthly_summary$Y)),
-    "no NA Y values with NA-TU bucket (LP was finite)"
+    info = "no NA Y values with NA-TU bucket (LP was finite)"
   )
 }
 
@@ -1189,38 +1244,41 @@ cat(
 
   expect_true(
     "ongoing_outbreak_lag1" %in% colnames(bundle$fe),
-    "FE TRUE-suffix stripped: ongoing_outbreak_lag1"
+    info = "FE TRUE-suffix stripped: ongoing_outbreak_lag1"
   )
   expect_true(
     "ongoing_outbreak_country_lag1" %in% colnames(bundle$fe),
-    "FE TRUE-suffix stripped: ongoing_outbreak_country_lag1"
+    info = "FE TRUE-suffix stripped: ongoing_outbreak_country_lag1"
   )
-  expect_true("enso_lag5" %in% colnames(bundle$fe), "enso_lag5 FE retained")
+  expect_true(
+    "enso_lag5" %in% colnames(bundle$fe),
+    info = "enso_lag5 FE retained"
+  )
   expect_true(
     !("ongoing_outbreak_lag1TRUE" %in% colnames(bundle$fe)),
-    "no residual TRUE-suffixed FE column"
+    info = "no residual TRUE-suffixed FE column"
   )
   # ENSO slope present at all three nested buckets
   expect_true(
     !is.null(bundle$re_slope$enso_lag5$region),
-    "enso slope: region bucket"
+    info = "enso slope: region bucket"
   )
   expect_true(
     !is.null(bundle$re_slope$enso_lag5$country),
-    "enso slope: country bucket"
+    info = "enso slope: country bucket"
   )
   expect_true(
     !is.null(bundle$re_slope$enso_lag5$adm1),
-    "enso slope: adm1 bucket"
+    info = "enso slope: adm1 bucket"
   )
   # Spillover slope key normalised (TRUE stripped) in re_slope
   expect_true(
     !is.null(bundle$re_slope$ongoing_outbreak_lag1$country),
-    "spillover slope key normalised in re_slope"
+    info = "spillover slope key normalised in re_slope"
   )
   expect_true(
     !is.null(bundle$re_intercept$adm2),
-    "ADM2 (gid) intercept RE parsed"
+    info = "ADM2 (gid) intercept RE parsed"
   )
 }
 
@@ -1282,7 +1340,7 @@ cat("\n## 26) evaluate_lp: enso FE + nested adm1 slope enters the LP\n")
   expect_equal(
     lp,
     exp_lp,
-    "enso FE + adm1 slope contribute (3.0 in AAAW_1, 1.0 elsewhere)"
+    info = "enso FE + adm1 slope contribute (3.0 in AAAW_1, 1.0 elsewhere)"
   )
 }
 
@@ -1319,23 +1377,26 @@ cat(
   parsed <- .parse_brms_re_draws(draws_df)
   expect_true(
     !is.null(parsed$re_intercept$region),
-    "mon: region intercept parsed"
+    info = "mon: region intercept parsed"
   )
   expect_true(
     !is.null(parsed$re_intercept$country),
-    "mon: country intercept parsed"
+    info = "mon: country intercept parsed"
   )
-  expect_true(!is.null(parsed$re_intercept$adm1), "mon: adm1 intercept parsed")
+  expect_true(
+    !is.null(parsed$re_intercept$adm1),
+    info = "mon: adm1 intercept parsed"
+  )
   expect_true(
     !is.null(parsed$re_intercept$adm2),
-    "mon: ADM2-group intercept parsed into adm2 bucket (was dropped before)"
+    info = "mon: ADM2-group intercept parsed into adm2 bucket (was dropped before)"
   )
   expect_equal(
     colnames(parsed$re_intercept$adm2),
     "REG_W_AAAW_AAAW_1_AAAW_1_1",
-    "mon: adm2 colname is the composite re_level_key key"
+    info = "mon: adm2 colname is the composite re_level_key key"
   )
-  expect_true("mean_precip" %in% colnames(parsed$fe), "mon: FE parsed")
+  expect_true("mean_precip" %in% colnames(parsed$fe), info = "mon: FE parsed")
 }
 
 cat(
@@ -1389,7 +1450,7 @@ cat(
   expect_equal(
     lp,
     exp_lp,
-    "ADM2 intercept RE adds to the mon LP for its gid only"
+    info = "ADM2 intercept RE adds to the mon LP for its gid only"
   )
 }
 
@@ -1450,7 +1511,7 @@ cat("       o_ct/o_tu contributions (own-o unaffected)\n")
   expect_equal(
     lp_keep,
     rep(-2 + 100 + 5.0 + 7, N),
-    "drop_ct_tu=FALSE: own-o, o_ct FALSE-branch RE, and o_tu TRUE-branch FE all contribute"
+    info = "drop_ct_tu=FALSE: own-o, o_ct FALSE-branch RE, and o_tu TRUE-branch FE all contribute"
   )
 
   lp_drop <- evaluate_lp(
@@ -1467,7 +1528,7 @@ cat("       o_ct/o_tu contributions (own-o unaffected)\n")
   expect_equal(
     lp_drop,
     rep(-2 + 100, N),
-    "drop_ct_tu=TRUE: o_ct/o_tu contribution fully suppressed (own-o untouched)"
+    info = "drop_ct_tu=TRUE: o_ct/o_tu contribution fully suppressed (own-o untouched)"
   )
 }
 
@@ -1534,7 +1595,7 @@ cat("       AND every step's LP contribution (end-to-end kernel test)\n")
   expect_equal(
     nrow(res_keep$event_table),
     N * 2L,
-    "drop_country_tu_spillover=FALSE: warm o_ct/o_tu=1 fires every cell"
+    info = "drop_country_tu_spillover=FALSE: warm o_ct/o_tu=1 fires every cell"
   )
 
   out_drop <- tempfile("sim_dropct_drop_")
@@ -1552,7 +1613,7 @@ cat("       AND every step's LP contribution (end-to-end kernel test)\n")
   expect_equal(
     nrow(res_drop$event_table),
     0L,
-    "drop_country_tu_spillover=TRUE: warm o_ct/o_tu zeroed -> intercept-only LP never fires"
+    info = "drop_country_tu_spillover=TRUE: warm o_ct/o_tu zeroed -> intercept-only LP never fires"
   )
 }
 
@@ -1605,19 +1666,13 @@ cat("       byte-identical output to the pre-existing call signature\n")
   expect_equal(
     r_implicit$event_table,
     r_explicit$event_table,
-    "omitting drop_country_tu_spillover == passing FALSE explicitly"
+    info = "omitting drop_country_tu_spillover == passing FALSE explicitly"
   )
   expect_equal(
     r_implicit$monthly_summary,
     r_explicit$monthly_summary,
-    "omitting drop_country_tu_spillover == passing FALSE explicitly (monthly_summary)"
+    info = "omitting drop_country_tu_spillover == passing FALSE explicitly (monthly_summary)"
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(status = 1L)
-}
-if (.fails > 0L) {
-  quit(save = "no", status = 1L)
-}
+test_done()

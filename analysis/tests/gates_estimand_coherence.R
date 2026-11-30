@@ -36,6 +36,7 @@ source("analysis/utils/formula.R") # model-term assembly
 source("analysis/utils/anchor.R") # transitive dependency of siz_data.R (utils/README.md); anchor_enabled() -- used directly
 source("analysis/utils/dur_data.R") # transitive dependency of mon_data.R (the monthly panel is the duration panel + monthly cases)
 source("analysis/utils/mon_data.R") # load_monthly_data() -- used directly by the MONTHLY TRACK section below
+source("analysis/tests/helpers.R")
 
 # NOTE two prefix hazards, both hit while writing this file:
 #   * `--frame_path` is not called `--frame` because optparse rejects a long flag
@@ -95,20 +96,8 @@ opt_cli <- parse_args(OptionParser(
   )
 ))
 
-PASS <- 0L
-FAIL <- 0L
 SKIP <- 0L
-gate <- function(cond, label, detail = NULL) {
-  if (isTRUE(cond)) {
-    PASS <<- PASS + 1L
-    cat(sprintf("  PASS  %s\n", label))
-  } else {
-    FAIL <<- FAIL + 1L
-    cat(sprintf("  FAIL  %s\n", label))
-  }
-  if (!is.null(detail)) cat(sprintf("        %s\n", detail))
-}
-skip <- function(label, why) {
+skip_check <- function(label, why) {
   SKIP <<- SKIP + 1L
   cat(sprintf("  SKIP  %s\n        (%s)\n", label, why))
 }
@@ -166,9 +155,9 @@ cat("\n== (2) dimensional: offset denominator == rate denominator ==\n")
 # resolve_size_estimand() already hard-errors on a mismatch, so reaching here IS
 # the pass. Asserted again rather than assumed: this file must fail loudly if
 # that validation is ever relaxed, not silently stop covering it.
-gate(
+expect_true(
   identical(es$denominator, es$rate_denominator),
-  sprintf(
+  info = sprintf(
     "declaration is dimensionally consistent (%s x %s)",
     es$denominator,
     es$rate_denominator
@@ -179,13 +168,13 @@ gate(
 # Gates (1), (4), (5), (6) — against the built artefacts
 # ---------------------------------------------------------------------------
 if (!file.exists(opt_cli[["size_data"]])) {
-  skip(
+  skip_check(
     "(1) estimand identity",
     sprintf("size data absent: %s", opt_cli[["size_data"]])
   )
-  skip("(4) no silent defaults", "size data absent")
-  skip("(5) phantom levels", "size data absent")
-  skip("(6) elasticity column", "size data absent")
+  skip_check("(4) no silent defaults", "size data absent")
+  skip_check("(5) phantom levels", "size data absent")
+  skip_check("(6) elasticity column", "size data absent")
   sd <- NULL
   mrt <- NULL
 } else {
@@ -196,14 +185,19 @@ if (!file.exists(opt_cli[["size_data"]])) {
   s_fit <- size_estimand_of(sd)
   s_mrt <- size_estimand_of(mrt)
   diffs <- compare_size_estimand(s_fit, s_mrt)
-  gate(
+  expect_true(
     length(diffs) == 0L,
-    "fit-data stamp == mean_rate-table stamp",
-    if (length(diffs)) {
-      paste(diffs, collapse = " ; ")
-    } else {
-      sprintf("both: %s x %s", s_fit$denominator, s_fit$rate_denominator)
-    }
+    info = paste(
+      c(
+        "fit-data stamp == mean_rate-table stamp",
+        if (length(diffs)) {
+          paste(diffs, collapse = " ; ")
+        } else {
+          sprintf("both: %s x %s", s_fit$denominator, s_fit$rate_denominator)
+        }
+      ),
+      collapse = "\n"
+    )
   )
 
   cat("\n== (4) no silent defaults ==\n")
@@ -212,15 +206,25 @@ if (!file.exists(opt_cli[["size_data"]])) {
   # columns feed log() offsets, so NA/0/Inf are all fatal, not merely untidy.
   bad_pop <- sum(!is.finite(sd$pop) | sd$pop <= 0)
   bad_mr <- sum(!is.finite(sd$mean_rate) | sd$mean_rate <= 0)
-  gate(
+  expect_true(
     bad_pop == 0L,
-    "every fitted row has a finite positive pop",
-    sprintf("%d offending row(s)", bad_pop)
+    info = paste(
+      c(
+        "every fitted row has a finite positive pop",
+        sprintf("%d offending row(s)", bad_pop)
+      ),
+      collapse = "\n"
+    )
   )
-  gate(
+  expect_true(
     bad_mr == 0L,
-    "every fitted row has a finite positive mean_rate",
-    sprintf("%d offending row(s)", bad_mr)
+    info = paste(
+      c(
+        "every fitted row has a finite positive mean_rate",
+        sprintf("%d offending row(s)", bad_mr)
+      ),
+      collapse = "\n"
+    )
   )
   if ("mr_tier" %in% names(sd)) {
     tt <- table(sd$mr_tier)
@@ -230,30 +234,38 @@ if (!file.exists(opt_cli[["size_data"]])) {
     ))
     # T5 means "nothing resolved". T4 is the global mean -- not a default, but a
     # borrow so distant it should never carry real mass silently.
-    gate(!any(names(tt) == "T5"), "no row falls through to T5 (unresolved)")
+    expect_true(
+      !any(names(tt) == "T5"),
+      info = "no row falls through to T5 (unresolved)"
+    )
   }
 
   cat("\n== (5) phantom levels: no mean_rate cell at an unpopulated level ==\n")
   if (is.null(gid_pop_path) || !file.exists(gid_pop_path)) {
-    skip("(5) phantom levels", "canonical gid population table not found")
+    skip_check("(5) phantom levels", "canonical gid population table not found")
   } else {
     canon_lv <- sort(unique(
       canonical_admin_level_table(gid_pop_path)$admin_level_canonical
     ))
     cell_lv <- sort(unique(as.character(mrt$cell$admin_level)))
     phantom <- setdiff(cell_lv, canon_lv)
-    gate(
+    expect_true(
       length(phantom) == 0L,
-      "mean_rate cells exist only at levels the canonical table has",
-      sprintf(
-        "canonical: %s | cells: %s%s",
-        paste(canon_lv, collapse = "/"),
-        paste(cell_lv, collapse = "/"),
-        if (length(phantom)) {
-          sprintf(" | PHANTOM: %s", paste(phantom, collapse = "/"))
-        } else {
-          ""
-        }
+      info = paste(
+        c(
+          "mean_rate cells exist only at levels the canonical table has",
+          sprintf(
+            "canonical: %s | cells: %s%s",
+            paste(canon_lv, collapse = "/"),
+            paste(cell_lv, collapse = "/"),
+            if (length(phantom)) {
+              sprintf(" | PHANTOM: %s", paste(phantom, collapse = "/"))
+            } else {
+              ""
+            }
+          )
+        ),
+        collapse = "\n"
       )
     )
   }
@@ -261,12 +273,12 @@ if (!file.exists(opt_cli[["size_data"]])) {
   cat("\n== (6) elasticity column present and centred iff free ==\n")
   has_c <- "log_pop_c" %in% names(sd)
   if (identical(es$pop_elasticity, "fixed")) {
-    gate(
+    expect_true(
       !has_c,
-      "pop_elasticity=fixed => no log_pop_c column (beta == 1 imposed)"
+      info = "pop_elasticity=fixed => no log_pop_c column (beta == 1 imposed)"
     )
   } else {
-    gate(has_c, "pop_elasticity!=fixed => log_pop_c present")
+    expect_true(has_c, info = "pop_elasticity!=fixed => log_pop_c present")
     if (has_c) {
       # Centring is load-bearing, not cosmetic: uncentred, the deviation term
       # shifts the intercept as well as the slope and `beta = 1` no longer
@@ -276,10 +288,15 @@ if (!file.exists(opt_cli[["size_data"]])) {
       } else {
         mean(sd$log_pop_c)
       }
-      gate(
+      expect_true(
         max(abs(ctr)) < 1e-8,
-        "log_pop_c is centred within admin_level",
-        sprintf("max |mean| = %.2e", max(abs(ctr)))
+        info = paste(
+          c(
+            "log_pop_c is centred within admin_level",
+            sprintf("max |mean| = %.2e", max(abs(ctr)))
+          ),
+          collapse = "\n"
+        )
       )
     }
   }
@@ -290,7 +307,7 @@ if (!file.exists(opt_cli[["size_data"]])) {
 # ---------------------------------------------------------------------------
 cat("\n== (3) level keying: admin_level == canonical gadm_level ==\n")
 if (is.null(gid_pop_path) || !file.exists(gid_pop_path)) {
-  skip("(3) level keying", "canonical gid population table not found")
+  skip_check("(3) level keying", "canonical gid population table not found")
 } else {
   chk <- function(x, what) {
     y <- apply_canonical_admin_level(
@@ -300,37 +317,42 @@ if (is.null(gid_pop_path) || !file.exists(gid_pop_path)) {
       tag = "gate3"
     )
     r <- attr(y, "admin_level_recode")
-    gate(
+    expect_true(
       r$n_changed == 0L && r$n_unmatched == 0L,
-      sprintf("%s is canonically keyed", what),
-      sprintf(
-        "%d/%d row(s) mis-keyed, %d unmatched%s",
-        r$n_changed,
-        r$n_rows,
-        r$n_unmatched,
-        if (!is.null(r$crosstab)) {
+      info = paste(
+        c(
+          sprintf("%s is canonically keyed", what),
           sprintf(
-            " [%s]",
-            paste(
+            "%d/%d row(s) mis-keyed, %d unmatched%s",
+            r$n_changed,
+            r$n_rows,
+            r$n_unmatched,
+            if (!is.null(r$crosstab)) {
               sprintf(
-                "%s->%s:%d",
-                r$crosstab$corpus,
-                r$crosstab$canonical,
-                r$crosstab$Freq
-              ),
-              collapse = " "
-            )
+                " [%s]",
+                paste(
+                  sprintf(
+                    "%s->%s:%d",
+                    r$crosstab$corpus,
+                    r$crosstab$canonical,
+                    r$crosstab$Freq
+                  ),
+                  collapse = " "
+                )
+              )
+            } else {
+              ""
+            }
           )
-        } else {
-          ""
-        }
+        ),
+        collapse = "\n"
       )
     )
   }
   if (!is.null(sd)) {
     chk(sd, "fitted size data")
   } else {
-    skip("(3) level keying [size data]", "size data absent")
+    skip_check("(3) level keying [size data]", "size data absent")
   }
 
   if (
@@ -355,14 +377,19 @@ if (is.null(gid_pop_path) || !file.exists(gid_pop_path)) {
         by = "gid"
       )
       nd <- sum(j$lv_fit != j$lv_frame)
-      gate(
+      expect_true(
         nd == 0L,
-        "fit data and frame agree on every shared gid's level",
-        sprintf("%d of %d shared gid(s) disagree", nd, nrow(j))
+        info = paste(
+          c(
+            "fit data and frame agree on every shared gid's level",
+            sprintf("%d of %d shared gid(s) disagree", nd, nrow(j))
+          ),
+          collapse = "\n"
+        )
       )
     }
   } else {
-    skip(
+    skip_check(
       "(3) level keying [frame]",
       if (is.null(opt_cli[["frame_path"]])) {
         "--frame_path not given"
@@ -388,7 +415,7 @@ if (is.null(gid_pop_path) || !file.exists(gid_pop_path)) {
 # calibration gate would pass on a model that is broken everywhere.
 cat("\n== (7)/(8) calibration ==\n")
 if (is.na(opt_cli[["eta_target"]])) {
-  skip(
+  skip_check(
     "(7) training calibration (eta_fixed)",
     paste0(
       "no --eta_target. This threshold CANNOT be derived from the ",
@@ -396,7 +423,7 @@ if (is.na(opt_cli[["eta_target"]])) {
     )
   )
 } else if (is.null(sd)) {
-  skip("(7) training calibration (eta_fixed)", "size data absent")
+  skip_check("(7) training calibration (eta_fixed)", "size data absent")
 } else {
   # eta_fixed = case-weighted geometric mean of the offset multiplier relative
   # to the config the deployed fit used. A refit drives it to 1, so its
@@ -408,14 +435,19 @@ if (is.na(opt_cli[["eta_target"]])) {
   ))
   lo <- opt_cli[["eta_target"]] * (1 - opt_cli[["tol"]])
   hi <- opt_cli[["eta_target"]] * (1 + opt_cli[["tol"]])
-  gate(
+  expect_true(
     eta >= lo && eta <= hi,
-    sprintf("eta_fixed in [%.3f, %.3f]", lo, hi),
-    sprintf("eta_fixed = %.4f", eta)
+    info = paste(
+      c(
+        sprintf("eta_fixed in [%.3f, %.3f]", lo, hi),
+        sprintf("eta_fixed = %.4f", eta)
+      ),
+      collapse = "\n"
+    )
   )
 }
 if (is.na(opt_cli[["frame_target"]])) {
-  skip(
+  skip_check(
     "(8) frame extrapolation, PER COUNTRY",
     paste0(
       "no --frame_target. Needs a refit AND simulated output; and it ",
@@ -424,7 +456,7 @@ if (is.na(opt_cli[["frame_target"]])) {
     )
   )
 } else {
-  skip(
+  skip_check(
     "(8) frame extrapolation, PER COUNTRY",
     "requires a completed simulation run; wire in 07c --validate output"
   )
@@ -457,9 +489,9 @@ cat(sprintf(
 ))
 
 cat("\n== (2-mon) dimensional: offset denominator == rate denominator ==\n")
-gate(
+expect_true(
   identical(es_mon$denominator, es_mon$rate_denominator),
-  sprintf(
+  info = sprintf(
     "monthly declaration is dimensionally consistent (%s x %s)",
     es_mon$denominator,
     es_mon$rate_denominator
@@ -473,7 +505,10 @@ if (is.null(mon_path) || !file.exists(mon_path)) {
     "(4-mon) no silent defaults",
     "(6-mon) elasticity column"
   )) {
-    skip(g, sprintf("monthly panel absent: %s", mon_path %||% "<unresolved>"))
+    skip_check(
+      g,
+      sprintf("monthly panel absent: %s", mon_path %||% "<unresolved>")
+    )
   }
 } else {
   md <- suppressWarnings(suppressMessages(load_monthly_data(
@@ -485,7 +520,7 @@ if (is.null(mon_path) || !file.exists(mon_path)) {
   s_mon <- monthly_estimand_of(md)
   anchor_tbl <- attr(md, "base_rate_table") # attach_base_rate(), gated on monthly.offset_baserate
   if (is.null(anchor_tbl)) {
-    skip(
+    skip_check(
       "(1-mon) estimand identity",
       paste0(
         "monthly.offset_baserate is off, so there is no second ",
@@ -497,14 +532,19 @@ if (is.null(mon_path) || !file.exists(mon_path)) {
       s_mon,
       size_estimand_of(anchor_tbl, track = "monthly")
     )
-    gate(
+    expect_true(
       length(diffs) == 0L,
-      "monthly fit-data stamp == base-rate-anchor stamp",
-      if (length(diffs)) {
-        paste(diffs, collapse = " ; ")
-      } else {
-        sprintf("both: %s x %s", s_mon$denominator, s_mon$rate_denominator)
-      }
+      info = paste(
+        c(
+          "monthly fit-data stamp == base-rate-anchor stamp",
+          if (length(diffs)) {
+            paste(diffs, collapse = " ; ")
+          } else {
+            sprintf("both: %s x %s", s_mon$denominator, s_mon$rate_denominator)
+          }
+        ),
+        collapse = "\n"
+      )
     )
   }
 
@@ -514,46 +554,64 @@ if (is.null(mon_path) || !file.exists(mon_path)) {
   # and a single non-finite row is a log() of a non-number, not a rounding
   # nuisance.
   bad_pop <- sum(!is.finite(md$pop) | md$pop <= 0)
-  gate(
+  expect_true(
     bad_pop == 0L,
-    "every fitted monthly row has a finite positive pop",
-    sprintf("%d offending row(s) of %d", bad_pop, nrow(md))
+    info = paste(
+      c(
+        "every fitted monthly row has a finite positive pop",
+        sprintf("%d offending row(s) of %d", bad_pop, nrow(md))
+      ),
+      collapse = "\n"
+    )
   )
   # The response is rounded for family = negbinomial(); a negative or
   # non-finite count would be a hard brms error, so catch it here instead.
   bad_y <- sum(!is.finite(md$cases_month) | md$cases_month < 0)
-  gate(
+  expect_true(
     bad_y == 0L,
-    "every fitted monthly row has a finite non-negative cases_month",
-    sprintf("%d offending row(s)", bad_y)
+    info = paste(
+      c(
+        "every fitted monthly row has a finite non-negative cases_month",
+        sprintf("%d offending row(s)", bad_y)
+      ),
+      collapse = "\n"
+    )
   )
 
   cat("\n== (6-mon) elasticity column present and centred iff free ==\n")
   has_c <- "log_pop_c" %in% names(md)
   if (identical(es_mon$pop_elasticity, "fixed")) {
-    gate(
+    expect_true(
       !has_c,
-      "monthly pop_elasticity=fixed => no log_pop_c column (beta == 1 imposed)"
+      info = "monthly pop_elasticity=fixed => no log_pop_c column (beta == 1 imposed)"
     )
   } else {
-    gate(has_c, "monthly pop_elasticity!=fixed => log_pop_c present")
+    expect_true(
+      has_c,
+      info = "monthly pop_elasticity!=fixed => log_pop_c present"
+    )
     if (has_c) {
       ctr <- if ("admin_level" %in% names(md)) {
         tapply(md$log_pop_c, as.character(md$admin_level), mean)
       } else {
         mean(md$log_pop_c)
       }
-      gate(
+      expect_true(
         max(abs(ctr)) < 1e-8,
-        "monthly log_pop_c is centred within admin_level",
-        sprintf("max |mean| = %.2e", max(abs(ctr)))
+        info = paste(
+          c(
+            "monthly log_pop_c is centred within admin_level",
+            sprintf("max |mean| = %.2e", max(abs(ctr)))
+          ),
+          collapse = "\n"
+        )
       )
       # The centres must also have TRAVELLED, or the simulator re-centres frame
       # units on their own mean and applies the elasticity around the wrong
       # pivot -- silently rescaling every prediction by exp((beta-1)*shift).
-      gate(
+      expect_true(
         !is.null(monthly_estimand_of(md)[["log_pop_centres"]]),
-        "monthly stamp carries log_pop_centres for the simulator to re-centre on"
+        info = "monthly stamp carries log_pop_centres for the simulator to re-centre on"
       )
     }
   }
@@ -567,7 +625,10 @@ if (is.null(mon_path) || !file.exists(mon_path)) {
   # drops because apply_admin_level_filter() then partitions on canonical labels
   # instead of corpus ones -- which is exactly why P3 must run BEFORE it.)
   if (is.null(gid_pop_path) || !file.exists(gid_pop_path)) {
-    skip("(3-mon) level keying", "canonical gid population table not found")
+    skip_check(
+      "(3-mon) level keying",
+      "canonical gid population table not found"
+    )
   } else {
     y <- apply_canonical_admin_level(
       md,
@@ -576,41 +637,46 @@ if (is.null(mon_path) || !file.exists(mon_path)) {
       tag = "gate3-mon"
     )
     r <- attr(y, "admin_level_recode")
-    gate(
+    expect_true(
       r$n_changed == 0L && r$n_unmatched == 0L,
-      "fitted monthly data is canonically keyed",
-      sprintf(
-        "%d/%d row(s) mis-keyed, %d unmatched%s%s",
-        r$n_changed,
-        r$n_rows,
-        r$n_unmatched,
-        if (!is.null(r$crosstab)) {
+      info = paste(
+        c(
+          "fitted monthly data is canonically keyed",
           sprintf(
-            " [%s]",
-            paste(
+            "%d/%d row(s) mis-keyed, %d unmatched%s%s",
+            r$n_changed,
+            r$n_rows,
+            r$n_unmatched,
+            if (!is.null(r$crosstab)) {
               sprintf(
-                "%s->%s:%d",
-                r$crosstab$corpus,
-                r$crosstab$canonical,
-                r$crosstab$Freq
-              ),
-              collapse = " "
-            )
+                " [%s]",
+                paste(
+                  sprintf(
+                    "%s->%s:%d",
+                    r$crosstab$corpus,
+                    r$crosstab$canonical,
+                    r$crosstab$Freq
+                  ),
+                  collapse = " "
+                )
+              )
+            } else {
+              ""
+            },
+            if (
+              r$n_changed > 0L && !isTRUE(opt$monthly$canonical_admin_level)
+            ) {
+              " -- set monthly.canonical_admin_level: true"
+            } else {
+              ""
+            }
           )
-        } else {
-          ""
-        },
-        if (r$n_changed > 0L && !isTRUE(opt$monthly$canonical_admin_level)) {
-          " -- set monthly.canonical_admin_level: true"
-        } else {
-          ""
-        }
+        ),
+        collapse = "\n"
       )
     )
   }
 }
 
-cat(sprintf("\n%d pass, %d fail, %d skip\n", PASS, FAIL, SKIP))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+cat(sprintf("\n%d skip\n", SKIP))
+test_done()

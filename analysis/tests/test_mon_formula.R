@@ -21,8 +21,6 @@ source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() 
 source("analysis/utils/base.R")
 source("analysis/utils/dlnm.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat("# monthly formula builder wiring\n")
@@ -100,18 +98,18 @@ cat("\n[1] LHS is cases_month; offsets present; no mean_rate\n")
 opt <- mk_opt()
 bf <- build_monthly_formula(opt, mon_dat)
 form_txt <- paste(deparse(bf$formula), collapse = " ")
-expect(grepl("^cases_month\\s*~", form_txt), "LHS is cases_month")
-expect(
+expect_true(grepl("^cases_month\\s*~", form_txt), info = "LHS is cases_month")
+expect_true(
   grepl("offset(log(pop))", form_txt, fixed = TRUE),
-  "offset(log(pop)) present"
+  info = "offset(log(pop)) present"
 )
-expect(
+expect_true(
   grepl("offset(log_offset)", form_txt, fixed = TRUE),
-  "offset(log_offset) present (unconditional)"
+  info = "offset(log_offset) present (unconditional)"
 )
-expect(
+expect_true(
   !grepl("mean_rate", form_txt, fixed = TRUE),
-  "no mean_rate offset (size-track-only)"
+  info = "no mean_rate offset (size-track-only)"
 )
 
 opt_no_pop <- mk_opt(offset_pop = FALSE)
@@ -119,13 +117,13 @@ form_txt_no_pop <- paste(
   deparse(build_monthly_formula(opt_no_pop, mon_dat)$formula),
   collapse = " "
 )
-expect(
+expect_true(
   !grepl("offset(log(pop))", form_txt_no_pop, fixed = TRUE),
-  "offset_pop: false drops offset(log(pop))"
+  info = "offset_pop: false drops offset(log(pop))"
 )
-expect(
+expect_true(
   grepl("offset(log_offset)", form_txt_no_pop, fixed = TRUE),
-  "offset(log_offset) stays present even when offset_pop is off"
+  info = "offset(log_offset) stays present even when offset_pop is off"
 )
 
 # --- 2. Intercept RE nesting ---------------------------------------------------
@@ -138,22 +136,22 @@ parts_gid <- build_monthly_formula_parts(
   mk_opt(re_adm2_intercept = TRUE),
   mon_dat
 )
-expect(
+expect_true(
   any(grepl("AFRO_region/country/ADM1/gid", parts_gid$re_terms, fixed = TRUE)),
-  "re_adm2_intercept: true nests down to gid"
+  info = "re_adm2_intercept: true nests down to gid"
 )
 
 parts_no_gid <- build_monthly_formula_parts(
   mk_opt(re_adm2_intercept = FALSE),
   mon_dat
 )
-expect(
+expect_true(
   !any(grepl("/gid", parts_no_gid$re_terms, fixed = TRUE)),
-  "re_adm2_intercept: false stops at ADM1 (no /gid)"
+  info = "re_adm2_intercept: false stops at ADM1 (no /gid)"
 )
-expect(
+expect_true(
   any(grepl("AFRO_region/country/ADM1", parts_no_gid$re_terms, fixed = TRUE)),
-  "re_adm2_intercept: false still nests to ADM1"
+  info = "re_adm2_intercept: false still nests to ADM1"
 )
 
 # --- 3. phi sub-formula presence -----------------------------------------------
@@ -161,15 +159,18 @@ expect(
 cat("\n[3] lf(shape ~ ...) present iff phi_re != constant\n")
 
 bf_const <- build_monthly_formula(mk_opt(phi_re = "constant"), mon_dat)
-expect(
+expect_true(
   is.null(phi_formula_text(bf_const)),
-  "phi_re = constant: no phi sub-formula"
+  info = "phi_re = constant: no phi sub-formula"
 )
 
 for (pr in c("region", "region_country", "region_country_adm1")) {
   bf_pr <- build_monthly_formula(mk_opt(phi_re = pr), mon_dat)
   txt <- phi_formula_text(bf_pr)
-  expect(!is.null(txt), sprintf("phi_re = %s: phi sub-formula present", pr))
+  expect_true(
+    !is.null(txt),
+    info = sprintf("phi_re = %s: phi sub-formula present", pr)
+  )
 }
 
 # --- 4. cyclic seasonal_term + seasonal RE slope errors ------------------------
@@ -187,7 +188,10 @@ threw <- tryCatch(
   },
   error = function(e) TRUE
 )
-expect(isTRUE(threw), "cyclic + RE slope on a seasonal column raises an error")
+expect_true(
+  isTRUE(threw),
+  info = "cyclic + RE slope on a seasonal column raises an error"
+)
 
 opt_cyclic_ok <- mk_opt(seasonal_term = "cyclic")
 threw_ok <- tryCatch(
@@ -197,7 +201,10 @@ threw_ok <- tryCatch(
   },
   error = function(e) TRUE
 )
-expect(!isTRUE(threw_ok), "cyclic without a seasonal RE slope is fine")
+expect_true(
+  !isTRUE(threw_ok),
+  info = "cyclic without a seasonal RE slope is fine"
+)
 
 # --- 5. CB slope RE terms appear iff re_adm1_slope ------------------------------
 # (e) CB slope RE terms (04_fit_mon_brms_cb.R pattern) appear iff a
@@ -288,13 +295,13 @@ dlnm_off <- list(
   variables = list(mso = list(single_lag = 0L, re_adm1_slope = FALSE))
 )
 parts_off <- .assemble_cb_parts(mk_opt(dlnm = dlnm_off), mon_dat)
-expect(
+expect_true(
   !any(grepl("mso_cb", parts_off$re_terms)),
-  "re_adm1_slope: FALSE -> no CB slope RE terms"
+  info = "re_adm1_slope: FALSE -> no CB slope RE terms"
 )
-expect(
+expect_true(
   any(grepl("^mso_cb", parts_off$fixed_terms)),
-  "CB fixed-effect columns still appended"
+  info = "CB fixed-effect columns still appended"
 )
 
 dlnm_on <- list(
@@ -309,9 +316,9 @@ dlnm_on <- list(
   variables = list(mso = list(single_lag = 0L, re_adm1_slope = TRUE))
 )
 parts_on <- .assemble_cb_parts(mk_opt(dlnm = dlnm_on), mon_dat)
-expect(
+expect_true(
   any(grepl("mso_cb", parts_on$re_terms)),
-  "re_adm1_slope: TRUE -> CB slope RE terms appear"
+  info = "re_adm1_slope: TRUE -> CB slope RE terms appear"
 )
 
 # --- 6. re_slope_levels selects the CB slope nesting levels ---------------------
@@ -340,13 +347,13 @@ parts_lv_default <- .assemble_cb_parts(
   mon_dat
 )
 sl_default <- mso_slopes(parts_lv_default)
-expect(
+expect_true(
   any(grepl("| country)", sl_default, fixed = TRUE)),
-  "default levels -> country-level mso slopes present"
+  info = "default levels -> country-level mso slopes present"
 )
-expect(
+expect_true(
   any(grepl("| country:ADM1)", sl_default, fixed = TRUE)),
-  "default levels -> country:ADM1 mso slopes present (unchanged behaviour)"
+  info = "default levels -> country:ADM1 mso slopes present (unchanged behaviour)"
 )
 
 parts_lv_country <- .assemble_cb_parts(
@@ -360,20 +367,20 @@ parts_lv_country <- .assemble_cb_parts(
   mon_dat
 )
 sl_country <- mso_slopes(parts_lv_country)
-expect(
+expect_true(
   any(grepl("| country)", sl_country, fixed = TRUE)),
-  "re_slope_levels [region, country] -> country-level mso slopes kept"
+  info = "re_slope_levels [region, country] -> country-level mso slopes kept"
 )
-expect(
+expect_true(
   !any(grepl("| country:ADM1)", sl_country, fixed = TRUE)),
-  "re_slope_levels [region, country] -> no country:ADM1 mso slopes"
+  info = "re_slope_levels [region, country] -> no country:ADM1 mso slopes"
 )
-expect(
+expect_true(
   any(
     grepl("| country:ADM1)", parts_lv_country$re_terms, fixed = TRUE) &
       grepl("^\\(enso_cb", parts_lv_country$re_terms)
   ),
-  "enso keeps its country:ADM1 slopes (per-variable, not global)"
+  info = "enso keeps its country:ADM1 slopes (per-variable, not global)"
 )
 
 threw_lv <- tryCatch(
@@ -389,12 +396,9 @@ threw_lv <- tryCatch(
   },
   error = function(e) TRUE
 )
-expect(
+expect_true(
   isTRUE(threw_lv),
-  "an unknown re_slope_levels entry errors instead of silently dropping slopes"
+  info = "an unknown re_slope_levels entry errors instead of silently dropping slopes"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

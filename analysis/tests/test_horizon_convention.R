@@ -17,8 +17,6 @@ source("analysis/utils/base.R")
 source("analysis/utils/enso.R")
 source("analysis/utils/sim_io.R")
 source("analysis/utils/simulator_core.R")
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 errmsg <- function(expr) {
   tryCatch(
@@ -32,41 +30,41 @@ errmsg <- function(expr) {
 
 # [1] horizon_month_seq() / filter_window_months() semantics
 cat("# [1] month helpers\n")
-expect(
+expect_true(
   identical(
     horizon_month_seq("2026-09-01", "2026-11-01"),
     as.Date(c("2026-09-01", "2026-10-01", "2026-11-01"))
   ),
-  "closed horizon includes its end"
+  info = "closed horizon includes its end"
 )
-expect(
+expect_true(
   identical(
     horizon_month_seq("2026-09-01", "2026-09-01"),
     as.Date("2026-09-01")
   ),
-  "start == end: one month"
+  info = "start == end: one month"
 )
-expect(
+expect_true(
   !length(horizon_month_seq("2026-09-01", "2026-08-01")),
-  "end < start: empty"
+  info = "end < start: empty"
 )
-expect(
+expect_true(
   identical(
     filter_window_months("2026-09-01", "2026-11-01"),
     as.Date(c("2026-09-01", "2026-10-01"))
   ),
-  "half-open window excludes its end (the handoff)"
+  info = "half-open window excludes its end (the handoff)"
 )
-expect(
+expect_true(
   !length(filter_window_months("2026-09-01", "2026-09-01")),
-  "half-open, end == start: empty"
+  info = "half-open, end == start: empty"
 )
-expect(
+expect_true(
   identical(
     horizon_month_seq("2026-09-15", "2026-10-31"),
     as.Date(c("2026-09-01", "2026-10-01"))
   ),
-  "mid-month dates read as their months"
+  info = "mid-month dates read as their months"
 )
 
 # [2] build_climate_panel_for_tu(end_mode =): legacy identical to the frozen
@@ -107,9 +105,9 @@ for (mode in c("legacy", "closed", "open")) {
     hz,
     end_mode = mode
   ))
-  expect(
+  expect_true(
     identical(out, old_slice(full, frame$gid, hz$start, hz$end)),
-    sprintf("%s: slice identical to the frozen pre-item-16 slice", mode)
+    info = sprintf("%s: slice identical to the frozen pre-item-16 slice", mode)
   )
   out_s <- suppressWarnings(build_climate_panel_for_tu(
     short,
@@ -117,26 +115,26 @@ for (mode in c("legacy", "closed", "open")) {
     hz,
     end_mode = mode
   ))
-  expect(
+  expect_true(
     identical(out_s, old_slice(short, frame$gid, hz$start, hz$end)),
-    sprintf("%s: one-month shortfall, same slice as before", mode)
+    info = sprintf("%s: one-month shortfall, same slice as before", mode)
   )
-  expect(
+  expect_true(
     !is.null(errmsg(build_climate_panel_for_tu(
       gap,
       frame,
       hz,
       end_mode = mode
     ))),
-    sprintf("%s: a gap > 1 month stays a hard error", mode)
+    info = sprintf("%s: a gap > 1 month stays a hard error", mode)
   )
 }
-expect(
+expect_true(
   identical(
     build_climate_panel_for_tu(full, frame, hz),
     old_slice(full, frame$gid, hz$start, hz$end)
   ),
-  "default end_mode is legacy"
+  info = "default end_mode is legacy"
 )
 w <- NULL
 withCallingHandlers(
@@ -146,9 +144,9 @@ withCallingHandlers(
     invokeRestart("muffleWarning")
   }
 )
-expect(
+expect_true(
   !is.null(w) && grepl("2026-08-01", w, fixed = TRUE),
-  "closed: one-month shortfall warns, naming the lost month"
+  info = "closed: one-month shortfall warns, naming the lost month"
 )
 w <- NULL
 withCallingHandlers(
@@ -158,7 +156,7 @@ withCallingHandlers(
     invokeRestart("muffleWarning")
   }
 )
-expect(is.null(w), "legacy: no warning (unchanged behaviour)")
+expect_true(is.null(w), info = "legacy: no warning (unchanged behaviour)")
 w <- NULL
 withCallingHandlers(
   build_climate_panel_for_tu(short, frame, hz, end_mode = "open"),
@@ -167,13 +165,16 @@ withCallingHandlers(
     invokeRestart("muffleWarning")
   }
 )
-expect(is.null(w), "open: a window ending at the month after the panel is fine")
-expect(
+expect_true(
+  is.null(w),
+  info = "open: a window ending at the month after the panel is fine"
+)
+expect_true(
   max(
     build_climate_panel_for_tu(full, frame, hz, end_mode = "closed")$t_start
   ) ==
     as.Date("2026-08-01"),
-  "closed: the end month is in the slice"
+  info = "closed: the end month is in the slice"
 )
 
 # [3] spatpomp_core.R::.sp_filter_window_months() excludes the window end
@@ -187,7 +188,10 @@ def <- Filter(
   },
   as.list(exprs)
 )
-expect(length(def) == 1L, ".sp_filter_window_months found in spatpomp_core.R")
+expect_true(
+  length(def) == 1L,
+  info = ".sp_filter_window_months found in spatpomp_core.R"
+)
 eval(def[[1]])
 fm <- .sp_filter_window_months(
   full,
@@ -195,9 +199,9 @@ fm <- .sp_filter_window_months(
   data.frame(tu = "x"),
   "test"
 )
-expect(
+expect_true(
   identical(fm, filter_window_months("2026-01-01", "2026-05-01")),
-  "filter-window months == filter_window_months() (end = handoff excluded)"
+  info = "filter-window months == filter_window_months() (end = handoff excluded)"
 )
 
 # [4] censor_sim_by_country() keeps the month equal to the horizon
@@ -209,9 +213,9 @@ df <- data.frame(
   iso = "AAA"
 )
 cs <- censor_sim_by_country(df, list(AAA = "2026-08-01"), country_col = "iso")
-expect(
+expect_true(
   identical(as.Date(cs$month), as.Date(c("2026-07-01", "2026-08-01"))),
-  "the horizon month is kept, the month after it censored"
+  info = "the horizon month is kept, the month after it censored"
 )
 
 # [5] assert_arm_launch() refuses horizon.end != filter.forecast_window.end
@@ -222,52 +226,52 @@ sim <- list(
     forecast_window = list(start = "2026-09-01", end = "2027-12-01")
   )
 )
-expect(
+expect_true(
   identical(assert_arm_launch(sim, "ok"), as.Date("2026-09-01")),
-  "equal ends accepted"
+  info = "equal ends accepted"
 )
 sim_bad <- sim
 sim_bad$filter$forecast_window$end <- "2028-01-01"
 e <- errmsg(assert_arm_launch(sim_bad, "bad"))
-expect(
+expect_true(
   !is.null(e) && grepl("forecast_window.end", e, fixed = TRUE),
-  "differing ends refused"
+  info = "differing ends refused"
 )
 sim_noend <- sim
 sim_noend$filter$forecast_window$end <- NULL
-expect(
+expect_true(
   identical(assert_arm_launch(sim_noend, "noend"), as.Date("2026-09-01")),
-  "no forecast_window.end: nothing to compare (unchanged)"
+  info = "no forecast_window.end: nothing to compare (unchanged)"
 )
 
 # [6] assert_panel_covers_horizon(); enso_seam_month()
 cat("# [6] assert_panel_covers_horizon / enso_seam_month\n")
-expect(
+expect_true(
   isTRUE(assert_panel_covers_horizon(full, "2026-12-01", "t")),
-  "panel to its end month: covered"
+  info = "panel to its end month: covered"
 )
 e <- errmsg(assert_panel_covers_horizon(short, "2026-08-01", "t"))
-expect(
+expect_true(
   !is.null(e) && grepl("2026-08-01", e, fixed = TRUE),
-  "one-month shortfall: hard error at config time"
+  info = "one-month shortfall: hard error at config time"
 )
-expect(
+expect_true(
   is.na(suppressMessages(assert_panel_covers_horizon(
     tempfile(fileext = ".rds"),
     "2026-08-01",
     "t"
   ))),
-  "absent panel path: not checked"
+  info = "absent panel path: not checked"
 )
-expect(
+expect_true(
   identical(enso_seam_month(as.Date("2027-06-01")), as.Date("2027-06-01")) &&
     identical(
       enso_seam_month(as.Date("2027-06-01"), "last_cfsv2"),
       as.Date("2027-06-01")
     ),
-  "seam last_cfsv2 (default): the last CFSv2 month, unchanged"
+  info = "seam last_cfsv2 (default): the last CFSv2 month, unchanged"
 )
-expect(
+expect_true(
   identical(
     enso_seam_month("2027-06-01", "last_full_oni"),
     as.Date("2027-05-01")
@@ -276,14 +280,11 @@ expect(
       enso_seam_month("2027-01-01", "last_full_oni"),
       as.Date("2026-12-01")
     ),
-  "seam last_full_oni: the month before"
+  info = "seam last_full_oni: the month before"
 )
-expect(
+expect_true(
   !is.null(errmsg(enso_seam_month("2027-06-01", "bogus"))),
-  "unknown seam refused"
+  info = "unknown seam refused"
 )
 
-cat(sprintf("\n[test_horizon_convention] %d passed, %d failed\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

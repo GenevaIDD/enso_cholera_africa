@@ -17,13 +17,7 @@ suppressPackageStartupMessages({
 })
 source("analysis/utils/results_core.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
-# route expect_equal() through the PASS/FAIL counter this file uses
-expect_equal <- function(a, b, label, tol = 1e-9) {
-  expect(isTRUE(all.equal(a, b, tolerance = tol)), label)
-}
 
 cat(
   "# results_core simulator aggregates (load_sim_run_monthly / ADM1 stats / ribbons)\n"
@@ -84,34 +78,34 @@ got <- load_sim_run_monthly(root, tag, w0, w1)
 want <- fixture_old()
 # max_gid_cases (per-gid explosive cap) is the one column the
 # reference fixture does not have.
-expect(
+expect_true(
   isTRUE(all.equal(
     as.data.frame(dplyr::select(got$country_month, -max_gid_cases)),
     as.data.frame(want$country_month)
   )),
-  "country_month (cases_month) equals the original body"
+  info = "country_month (cases_month) equals the original body"
 )
-expect(
+expect_true(
   isTRUE(all.equal(
     as.data.frame(got$adm1_month),
     as.data.frame(want$adm1_month)
   )),
-  "adm1_month (cases_month) equals the original body"
+  info = "adm1_month (cases_month) equals the original body"
 )
-expect(
+expect_true(
   !"cases_col" %in% names(formals(load_sim_run_monthly)),
-  "load_sim_run_monthly() has no cases_col switch"
+  info = "load_sim_run_monthly() has no cases_col switch"
 )
-expect(
+expect_true(
   identical(names(got)[1:2], c("country_month", "adm1_month")),
-  "load_sim_run_monthly() keeps country_month / adm1_month first (07d indexes them)"
+  info = "load_sim_run_monthly() keeps country_month / adm1_month first (07d indexes them)"
 )
-expect(
+expect_true(
   identical(names(got$gids), c("gid", "country", "run")) &&
     setequal(got$gids$gid, unique(ms$gid)) &&
     !anyDuplicated(got$gids$gid) &&
     all(got$gids$country == "KEN"),
-  "gids = the distinct simulated gids with their ISO3 (population denominators)"
+  info = "gids = the distinct simulated gids with their ISO3 (population denominators)"
 )
 
 # ---- region-partitioned layout: tu=<enso group>, gids from several countries
@@ -132,17 +126,17 @@ ms_reg$Y <- 1L
 ms_reg$cases_month <- ifelse(grepl("^KEN", ms_reg$gid), 10, 1)
 qs2::qs_save(ms_reg, file.path(tu_reg, "monthly_summary.qs"))
 got_reg <- load_sim_run_monthly(root, tag_reg, w0, w1)$country_month
-expect(
+expect_true(
   setequal(unique(got_reg$country), c("KEN", "UGA")),
-  "region partition: country rows keyed by gid ISO3 (KEN, UGA), not 'tu=enso_east'"
+  info = "region partition: country rows keyed by gid ISO3 (KEN, UGA), not 'tu=enso_east'"
 )
-expect(
+expect_true(
   all(got_reg$n_cases[got_reg$country == "KEN"] == 10) &&
     all(got_reg$n_cases[got_reg$country == "UGA"] == 2) &&
     all(got_reg$n_outbreaks[got_reg$country == "UGA"] == 2),
-  "region partition: per-country sums are per country"
+  info = "region partition: per-country sums are per country"
 )
-expect(
+expect_true(
   identical(
     names(got_reg),
     c(
@@ -155,7 +149,7 @@ expect(
       "run"
     )
   ),
-  "country_month keeps its column order"
+  info = "country_month keeps its column order"
 )
 # A gid with no ISO3 prefix is refused, naming it.
 ms_bad <- ms_reg
@@ -166,9 +160,9 @@ dir.create(tu_bad, recursive = TRUE)
 invisible(file.create(file.path(tu_bad, "_SUCCESS")))
 qs2::qs_save(ms_bad, file.path(tu_bad, "monthly_summary.qs"))
 err_bad <- try(load_sim_run_monthly(root, tag_bad, w0, w1), silent = TRUE)
-expect(
+expect_true(
   inherits(err_bad, "try-error") && grepl("composite-1", err_bad),
-  "a gid without an ISO3 prefix stops, naming the gid"
+  info = "a gid without an ISO3 prefix stops, naming the gid"
 )
 # A run without cases_month (not configured with grouping.monthly_enable) stops.
 tag_nomon <- "fake_run_nomon"
@@ -180,11 +174,11 @@ qs2::qs_save(
   file.path(tu_nomon, "monthly_summary.qs")
 )
 err_nomon <- try(load_sim_run_monthly(root, tag_nomon, w0, w1), silent = TRUE)
-expect(
+expect_true(
   inherits(err_nomon, "try-error") && grepl("monthly_enable", err_nomon),
-  "a run without cases_month stops, naming grouping.monthly_enable"
+  info = "a run without cases_month stops, naming grouping.monthly_enable"
 )
-expect(
+expect_true(
   inherits(
     try(
       load_sim_run_monthly(root, tag, w0, w1, series = "detected"),
@@ -192,14 +186,14 @@ expect(
     ),
     "try-error"
   ),
-  "series = 'detected' on a run without a detected column stops"
+  info = "series = 'detected' on a run without a detected column stops"
 )
-expect(
+expect_true(
   inherits(
     try(load_sim_run_monthly(root, "nope", w0, w1), silent = TRUE),
     "try-error"
   ),
-  "missing run dir stops"
+  info = "missing run dir stops"
 )
 
 # adm1_prob_stats() against hand-computed outer() fractions, keep_means =
@@ -228,22 +222,22 @@ ps <- adm1_prob_stats(d, "cases", thr)
 expect_equal(
   ps$prob_larger,
   mean(outer(f, (1 + thr) * cc, `>`)),
-  "prob_larger == outer() fraction"
+  info = "prob_larger == outer() fraction"
 )
 expect_equal(
   ps$prob_smaller,
   mean(outer(f, (1 - thr) * cc, `<`)),
-  "prob_smaller == outer() fraction"
+  info = "prob_smaller == outer() fraction"
 )
 expect_equal(
   c(ps$mean_forecast, ps$mean_counterfactual),
   c(mean(f), mean(cc)),
-  "arm means"
+  info = "arm means"
 )
 slim <- adm1_prob_stats(d, "cases", thr, keep_means = FALSE)
-expect(
+expect_true(
   identical(names(slim), c("adm1_unit", "prob_larger", "prob_smaller")),
-  "keep_means = FALSE returns only the two probabilities"
+  info = "keep_means = FALSE returns only the two probabilities"
 )
 fin <- finish_adm1_prob(
   ps,
@@ -252,25 +246,25 @@ fin <- finish_adm1_prob(
   country_region = tibble(country = "KEN", region = "East"),
   adm1_group_horizon = tibble(adm1_unit = "KEN_1", horizon = 1)
 )
-expect(
+expect_true(
   fin$country == "KEN" && !fin$low_signal && fin$region == "East",
-  "finish_adm1_prob attaches country / low_signal / crosswalks"
+  info = "finish_adm1_prob attaches country / low_signal / crosswalks"
 )
-expect(
+expect_true(
   fin$signed_prob ==
     ifelse(ps$prob_larger >= ps$prob_smaller, ps$prob_larger, -ps$prob_smaller),
-  "signed_prob picks the dominant direction"
+  info = "signed_prob picks the dominant direction"
 )
 
 # paired_adm1_stats() / finish_adm1_ratio() / finish_adm1_prob() on a
 # hand-built case.
 # ---- paired stats / ratio ---------------------------------------------------
 pr <- paired_adm1_stats(d, "cases", ci_level = 0.5)
-expect_equal(pr$mean_diff, mean(f - cc), "paired mean_diff")
+expect_equal(pr$mean_diff, mean(f - cc), info = "paired mean_diff")
 expect_equal(
   pr$prob_forecast_higher,
   mean(f - cc > 0),
-  "paired prob_forecast_higher"
+  info = "paired prob_forecast_higher"
 )
 rt <- finish_adm1_ratio(
   pr,
@@ -282,7 +276,7 @@ rt <- finish_adm1_ratio(
 expect_equal(
   rt$ratio,
   (mean(f) + 0.25) / (mean(cc) + 0.25),
-  "ratio uses the pseudocount"
+  info = "ratio uses the pseudocount"
 )
 rt_pop <- finish_adm1_ratio(
   pr,
@@ -294,7 +288,7 @@ rt_pop <- finish_adm1_ratio(
 expect_equal(
   rt_pop$incidence_forecast,
   mean(f),
-  "adm1_pop adds per-1e5 incidence"
+  info = "adm1_pop adds per-1e5 incidence"
 )
 
 # summarise_reps() against stats::quantile().
@@ -309,19 +303,16 @@ sr <- summarise_reps(big, "run")
 expect_equal(
   sr$n_cases_q50[sr$run == "a"],
   unname(quantile(big$n_cases[big$run == "a"], 0.5)),
-  "q50"
+  info = "q50"
 )
 expect_equal(
   sr$n_outbreaks_q90[sr$run == "b"],
   unname(quantile(big$n_outbreaks[big$run == "b"], 0.9)),
-  "q90"
+  info = "q90"
 )
-expect(
+expect_true(
   identical(names(sr)[2:3], c("n_cases_q10", "n_cases_q25")),
-  "column naming n_cases_q10 ..."
+  info = "column naming n_cases_q10 ..."
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

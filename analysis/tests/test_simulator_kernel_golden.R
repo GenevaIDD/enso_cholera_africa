@@ -31,8 +31,6 @@ cli <- parse_args(OptionParser(
     )
   )
 ))
-.fails <- 0L
-.passes <- 0L
 source("analysis/tests/helpers.R")
 for (f in c(
   "base.R",
@@ -368,7 +366,7 @@ sim_both <- function(label, ...) {
   }
   expect_true(
     same,
-    sprintf("%s: kernel identical to simulate_one_tu_legacy()", label)
+    info = sprintf("%s: kernel identical to simulate_one_tu_legacy()", label)
   )
   a
 }
@@ -470,15 +468,15 @@ set.seed(101)
     incidence_cap = 0.02
   )
   cap$S1 <- res
-  expect_true(nrow(res$event_table) > 0L, "S1: events drawn")
+  expect_true(nrow(res$event_table) > 0L, info = "S1: events drawn")
   expect_true(
     any(!is.na(res$monthly_summary$cases_month)),
-    "S1: monthly cases drawn"
+    info = "S1: monthly cases drawn"
   )
   expect_true(
     any(res$event_table$censored %in% 0L) &&
       any(res$event_table$censored %in% 1L),
-    "S1: both closed and censored episodes"
+    info = "S1: both closed and censored episodes"
   )
   cap$S1_inputs <- list(fr = fr, grouping = grouping)
 }
@@ -597,7 +595,7 @@ set.seed(202)
   )
   cap$S2 <- res
   cap$S2_inputs <- list(fr = fr, d_occ = d_occ, pan = pan)
-  expect_true(nrow(res$event_table) > 0L, "S2: events drawn")
+  expect_true(nrow(res$event_table) > 0L, info = "S2: events drawn")
 }
 
 # ===========================================================================
@@ -647,7 +645,10 @@ set.seed(303)
     force_o_tu = TRUE
   )
   cap$S3 <- res
-  expect_true(any(res$monthly_summary$active == 1L), "S3: active episodes")
+  expect_true(
+    any(res$monthly_summary$active == 1L),
+    info = "S3: active episodes"
+  )
 }
 
 # ===========================================================================
@@ -692,7 +693,7 @@ set.seed(404)
   cap$S4 <- res
   expect_true(
     any(!is.na(res$monthly_summary$cases_month)),
-    "S4: monthly cases drawn"
+    info = "S4: monthly cases drawn"
   )
 }
 
@@ -827,7 +828,7 @@ set.seed(606)
     expect_true(
       identical(update_lags(Y, fr2, maps = mp), update_lags_legacy(Y, fr2)) &&
         identical(update_lags(Y, fr2), update_lags_legacy(Y, fr2)),
-      sprintf("update_lags coded == legacy (draw %d)", k)
+      info = sprintf("update_lags coded == legacy (draw %d)", k)
     )
   }
   for (Y in list(
@@ -837,7 +838,7 @@ set.seed(606)
   )) {
     expect_true(
       identical(update_lags(Y, fr2, maps = mp), update_lags_legacy(Y, fr2)),
-      "update_lags with NA / non-0/1 / double Y == legacy"
+      info = "update_lags with NA / non-0/1 / double Y == legacy"
     )
   }
   u <- c(NA, 0, 1e9, 31, 400.5)
@@ -848,19 +849,19 @@ set.seed(606)
         advance_ttlo(stats::setNames(u, letters[1:5]), Yt),
         advance_ttlo_legacy(stats::setNames(u, letters[1:5]), Yt)
       ),
-    "advance_ttlo == legacy (NA Y, NA days, named days)"
+    info = "advance_ttlo == legacy (NA Y, NA days, named days)"
   )
   d <- c(NA, -5, 0, 364, 365, 366, 2190, 2191, 5000, 1e9, Inf, NaN)
   expect_true(
     identical(bin_ttlo(d), bin_ttlo_legacy(d)) &&
       identical(bin_ttlo(d, TRUE), bin_ttlo_legacy(d, TRUE)),
-    "bin_ttlo == legacy"
+    info = "bin_ttlo == legacy"
   )
   ms <- c(NA, -1, 0, 1, 2, 3, 4, 5, 6, 8, 9, 50, Inf, 2.5)
   expect_true(
     identical(.dur_bin_mso(ms), .dur_bin_mso_legacy(ms)) &&
       identical(.onset_log_offset_adj(ms), .onset_log_offset_adj_legacy(ms)),
-    ".dur_bin_mso / .onset_log_offset_adj == legacy"
+    info = ".dur_bin_mso / .onset_log_offset_adj == legacy"
   )
   # warm-up row selection: ties at the latest pre-horizon month, a gid with
   # only post-horizon rows, a frame gid absent from the panel, an extra panel
@@ -888,7 +889,7 @@ set.seed(606)
         build_warmup_state(pp, fr2, hz),
         build_warmup_state_legacy(pp, fr2, hz)
       ),
-      "build_warmup_state == legacy (ties / post-only / absent / extra / empty)"
+      info = "build_warmup_state == legacy (ties / post-only / absent / extra / empty)"
     )
   }
 }
@@ -907,17 +908,15 @@ if (cli$capture) {
   gold <- readRDS(GOLDEN_PATH)
   expect_true(
     identical(sort(names(cap)), sort(names(gold))),
-    "same captured entries"
+    info = "same captured entries"
   )
   for (nm in names(gold)) {
     same <- identical(cap[[nm]], gold[[nm]])
     if (!same) {
       print(all.equal(cap[[nm]], gold[[nm]]))
     }
-    expect_true(same, sprintf("%s identical to golden", nm))
+    expect_true(same, info = sprintf("%s identical to golden", nm))
   }
 }
-cat(sprintf("\n%d passed, %d failed\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(status = 1)
-}
+
+test_done()

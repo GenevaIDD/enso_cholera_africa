@@ -11,21 +11,18 @@
 #
 # See: analysis/bash/tools/style.sh
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 cat("# R code formatted by air\n")
 
 air <- Sys.which("air")
 if (!nzchar(air)) {
-  cat("  SKIP  air is not on PATH (https://posit-dev.github.io/air/)\n")
-  quit(status = 0L)
+  test_skip("air is not on PATH (https://posit-dev.github.io/air/)")
 }
 ver <- suppressWarnings(system2(air, "--version", stdout = TRUE, stderr = TRUE))
 cat(sprintf("  %s\n", ver[1]))
 
-expect(file.exists("air.toml"), "air.toml at the repo root")
+expect_true(file.exists("air.toml"), info = "air.toml at the repo root")
 out <- suppressWarnings(system2(
   air,
   c("format", "--check", "."),
@@ -34,9 +31,9 @@ out <- suppressWarnings(system2(
 ))
 status <- attr(out, "status") %||% 0L
 offenders <- trimws(sub("^\\s*-\\s*", "", grep("^\\s*- ", out, value = TRUE)))
-expect(
+expect_true(
   identical(as.integer(status), 0L),
-  sprintf(
+  info = sprintf(
     "air format --check: every file formatted (%d to reformat%s)",
     length(offenders),
     if (length(offenders)) {
@@ -47,5 +44,4 @@ expect(
   )
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-quit(status = as.integer(FAIL > 0L))
+test_done()

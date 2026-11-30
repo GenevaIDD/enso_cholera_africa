@@ -20,8 +20,6 @@ source("analysis/utils/paths.R")
 source("analysis/utils/dlnm.R") # build_mso_basis() -- the mon path's mso cross-basis
 source("analysis/utils/spatpomp_core_c.R") # also sources spatpomp_core.R
 source("analysis/tests/helpers.R")
-.passes <- 0L
-.fails <- 0L
 
 cat("# test_spatpomp_detected_feed\n\n")
 
@@ -152,7 +150,7 @@ o_det <- build_c(
 expect_true(
   identical(o_def@unit_statenames, .SP_UNIT_STATENAMES) &&
     identical(o_lat@unit_statenames, .SP_UNIT_STATENAMES),
-  "T1: default / latent keep the 11-slot layout"
+  info = "T1: default / latent keep the 11-slot layout"
 )
 # The generated C lives in the object's compiled-library sources; drop the
 # per-build library name line so two builds of identical C compare equal.
@@ -166,15 +164,15 @@ rp <- function(o) {
 }
 expect_true(
   identical(rp(o_def), rp(o_lat)),
-  "T1: latent rprocess C identical to default"
+  info = "T1: latent rprocess C identical to default"
 )
 expect_true(
   !grepl("dn\\[", rp(o_lat)) && grepl("dn\\[", rp(o_det)),
-  "T1: detection block emitted only under the detected feed"
+  info = "T1: detection block emitted only under the detected feed"
 )
 expect_true(
   identical(o_det@unit_statenames, c(.SP_UNIT_STATENAMES, "det")),
-  "T2: detected feed appends exactly `det`"
+  info = "T2: detected feed appends exactly `det`"
 )
 
 # --------------------------------------------------------------------------
@@ -187,7 +185,7 @@ for (seed in c(11L, 2024L)) {
   d <- extract_state(sc, o_det, "det")
   expect_true(
     length(unique(as.vector(d))) == 2L,
-    sprintf("T3 seed %d: det non-degenerate", seed)
+    info = sprintf("T3 seed %d: det non-degenerate", seed)
   )
 }
 
@@ -206,10 +204,13 @@ o_never <- build_c(
 sc <- sim(o_never, 7L)
 act <- extract_state(sc, o_never, "active")
 det <- extract_state(sc, o_never, "det")
-expect_true(all(act == 1), "T4: never-cease fixture keeps every unit active")
+expect_true(
+  all(act == 1),
+  info = "T4: never-cease fixture keeps every unit active"
+)
 expect_true(
   all(apply(det, 2, function(x) length(unique(x)) == 1L)),
-  "T4: det is constant within an episode (drawn once at onset)"
+  info = "T4: det is constant within an episode (drawn once at onset)"
 )
 o_blind <- build_c(
   draws_occ_hi,
@@ -223,12 +224,12 @@ ob <- extract_state(sim(o_blind, 3L), o_blind, "o")
 ol <- extract_state(sim(o_lat2, 3L), o_lat2, "o")
 expect_true(
   all(ob == 0) && all(ol == 1),
-  "T4: undetected episodes leave o = 0 (detected feed); latent feed sees o = 1"
+  info = "T4: undetected episodes leave o = 0 (detected feed); latent feed sees o = 1"
 )
 ud <- extract_state(sim(o_blind, 3L), o_blind, "u_days")
 expect_true(
   all(diff(ud[, 1]) > 0),
-  "T4: TTLO keeps advancing when onsets go undetected"
+  info = "T4: TTLO keeps advancing when onsets go undetected"
 )
 
 # --------------------------------------------------------------------------
@@ -273,7 +274,7 @@ obj_act <- build_spatpomp_tu_c(
 )
 expect_true(
   all(c("obs_Y1", "obs_CM1") %in% rownames(obj_act@data)),
-  "T5: obs_CM carried"
+  info = "T5: obs_CM carried"
 )
 eval_d <- function(Yout, obs_Y, obs_CM, mu, phi = 8) {
   U <- length(obj_act@unit_names)
@@ -333,12 +334,12 @@ for (cs in cases) {
   want <- onset_ll(cs[[2]], cs[[3]]) + cs[[6]]()
   expect_true(
     abs(got - want) < 1e-9,
-    sprintf("T5 %-30s got %.6f want %.6f", cs[[1]], got, want)
+    info = sprintf("T5 %-30s got %.6f want %.6f", cs[[1]], got, want)
   )
 }
 expect_true(
   eval_d(1, 0, 0, 40) < eval_d(0, 0, 0, 0),
-  "T5: a still-active particle in an empty observed month is penalised"
+  info = "T5: a still-active particle in an empty observed month is penalised"
 )
 
 # T5b: the `_actn` sibling through the C builder: case_fp_rate /
@@ -385,7 +386,7 @@ for (cs in cases_n) {
   want <- onset_ll(cs[[2]], cs[[3]]) + cs[[6]]()
   expect_true(
     abs(got - want) < 1e-9,
-    sprintf("T5b %-30s got %.6f want %.6f", cs[[1]], got, want)
+    info = sprintf("T5b %-30s got %.6f want %.6f", cs[[1]], got, want)
   )
 }
 obj_act <- obj_act_keep
@@ -403,7 +404,7 @@ expect_true(
     ),
     "try-error"
   ),
-  "T6: _act without monthly_case_obs -> error"
+  info = "T6: _act without monthly_case_obs -> error"
 )
 fc <- resolve_filter_cfg(list(
   measurement = "occurrence_duration_mon_NB_state_detect_act",
@@ -412,17 +413,14 @@ fc <- resolve_filter_cfg(list(
 ))
 expect_true(
   identical(fc$mon_case_col, "cases_month") && fc$covariate_feed == "detected",
-  "T6: resolved config carries mon_case_col + feed"
+  info = "T6: resolved config carries mon_case_col + feed"
 )
 fc0 <- resolve_filter_cfg(list())
 expect_true(
   is.null(fc0$mon_case_col) &&
     fc0$covariate_feed == "latent" &&
     fc0$measurement == "occurrence_duration_mon_NB",
-  "T6: defaults unchanged"
+  info = "T6: defaults unchanged"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(status = 1L)
-}
+test_done()

@@ -24,6 +24,7 @@ source("analysis/utils/paths.R") # transitive dependency of provenance.R (utils/
 source("analysis/utils/population.R") # load_population_crosswalk() -- used directly
 source("analysis/utils/composite_lp.R") # transitive dependency of population.R (utils/README.md)
 source("analysis/utils/provenance.R") # get_pop_provenance()/read_prep_policy_stamp() -- used directly
+source("analysis/tests/helpers.R")
 
 opt <- parse_args(OptionParser(
   option_list = list(
@@ -60,19 +61,8 @@ opt <- parse_args(OptionParser(
   )
 ))
 
-PASS <- 0L
-FAIL <- 0L
 SKIP <- 0L
-gate <- function(cond, label) {
-  if (isTRUE(cond)) {
-    PASS <<- PASS + 1L
-    cat(sprintf("  PASS  %s\n", label))
-  } else {
-    FAIL <<- FAIL + 1L
-    cat(sprintf("  FAIL  %s\n", label))
-  }
-}
-skip <- function(label, why) {
+skip_check <- function(label, why) {
   SKIP <<- SKIP + 1L
   cat(sprintf("  SKIP  %s\n        (%s)\n", label, why))
 }
@@ -124,9 +114,9 @@ gw <- xw %>%
   group_by(lctn_pr, gadm_level, year) %>%
   summarise(sw = sum(w, na.rm = TRUE), .groups = "drop")
 worst_w <- max(abs(gw$sw - 1), na.rm = TRUE)
-gate(
+expect_true(
   worst_w <= opt$tol,
-  sprintf("%d groups, max |sum(w) - 1| = %.3e", nrow(gw), worst_w)
+  info = sprintf("%d groups, max |sum(w) - 1| = %.3e", nrow(gw), worst_w)
 )
 if (worst_w > opt$tol) {
   print(as.data.frame(head(gw %>% filter(abs(sw - 1) > opt$tol), 10)))
@@ -135,26 +125,26 @@ if (worst_w > opt$tol) {
 cat("\n## gate (v) — every row has a resolved population tier\n")
 tt <- table(xwy$pop_tier, useNA = "ifany")
 cat("  tiers: ", paste(sprintf("%s=%d", names(tt), tt), collapse = ", "), "\n")
-gate(
+expect_true(
   !any(names(tt) %in% "missing") && !any(is.na(names(tt))),
-  "no pop_tier == 'missing' and no NA tier"
+  info = "no pop_tier == 'missing' and no NA tier"
 )
 
 cat("\n## coverage: c = H/Q_g must not exceed 1\n")
 # c > 1 means an LP contains more people than the gid it sits in — a sign the
 # overlap and the canonical extraction disagree, which would break the
 # min(sum H, Q) saturation in reconcile_footprint_pop().
-gate(
+expect_true(
   sum(xw$c > 1 + opt$tol, na.rm = TRUE) == 0,
-  sprintf(
+  info = sprintf(
     "max c = %.6f, rows over 1: %d",
     max(xw$c, na.rm = TRUE),
     sum(xw$c > 1 + opt$tol, na.rm = TRUE)
   )
 )
-gate(
+expect_true(
   sum(!is.finite(xw$H) | xw$H <= 0, na.rm = TRUE) == 0,
-  sprintf(
+  info = sprintf(
     "all H finite and > 0 (violations: %d)",
     sum(!is.finite(xw$H) | xw$H <= 0, na.rm = TRUE)
   )
@@ -217,7 +207,7 @@ if (file.exists(opt$centroid_gids)) {
 # ---------------------------------------------------------------------------
 cat("\n## gates (i)-(iii) — the expanded size dataset\n")
 if (!file.exists(opt$size_data)) {
-  skip("gates (i)-(iii)", paste0(opt$size_data, " not found"))
+  skip_check("gates (i)-(iii)", paste0(opt$size_data, " not found"))
 } else {
   sd_ <- readRDS(opt$size_data)
   prov <- get_pop_provenance(sd_)
@@ -243,15 +233,15 @@ if (!file.exists(opt$size_data)) {
     mem_path <- make_footprint_members_file(list(
       episodes = list(key = "gid_season")
     ))
-    gate(
+    expect_true(
       file.exists(mem_path),
-      sprintf("(e-0) canonical members map present: %s", mem_path)
+      info = sprintf("(e-0) canonical members map present: %s", mem_path)
     )
     if (file.exists(mem_path)) {
       dupg <- sd_ %>% count(gid, year_seas) %>% filter(n > 1L)
-      gate(
+      expect_true(
         nrow(dupg) == 0L,
-        sprintf(
+        info = sprintf(
           "(e-1) exactly one row per (gid, season) -- %d violation(s)",
           nrow(dupg)
         )
@@ -271,22 +261,22 @@ if (!file.exists(opt$size_data)) {
         mutate(
           rel = abs(suspected_cases - member_cases) / pmax(1, abs(member_cases))
         )
-      gate(
+      expect_true(
         all(is.finite(cmp$rel) & cmp$rel <= opt$tol),
-        sprintf(
+        info = sprintf(
           "(e-2) episode cases == sum of counted member cases (max rel err %.2e)",
           max(cmp$rel, na.rm = TRUE)
         )
       )
-      gate(
+      expect_true(
         identical(ep_st$digest, episode_stamp_of(mem_path)$digest),
-        "(e-3) members map and size frame carry the same episode digest"
+        info = "(e-3) members map and size frame carry the same episode digest"
       )
     }
   }
 
   if (!identical(prov$pop_source %||% "", "crosswalk")) {
-    skip(
+    skip_check(
       "gates (i)-(iii)",
       paste0(
         "size data was built with pop_source = '",
@@ -296,16 +286,16 @@ if (!file.exists(opt$size_data)) {
     )
   } else {
     # (iii) is checkable on its own and is the COD_4_6_1 regression.
-    gate(
+    expect_true(
       all(is.finite(sd_$pop) & sd_$pop > 0),
-      sprintf(
+      info = sprintf(
         "(iii) no row with pop <= 0 or non-finite (violations: %d)",
         sum(!is.finite(sd_$pop) | sd_$pop <= 0)
       )
     )
 
     if (!"apportion_w" %in% names(sd_)) {
-      skip(
+      skip_check(
         "(i)/(ii)",
         "size data lacks apportion_w — cannot invert the expansion"
       )
@@ -317,22 +307,22 @@ if (!file.exists(opt$size_data)) {
       # carrying the LP's own case count. That is a strictly stronger claim than
       # the conservation the expansion path can make, and it is the thing a
       # regression would break.
-      gate(
+      expect_true(
         all(abs(sd_$apportion_w - 1) < 1e-12, na.rm = TRUE),
-        sprintf(
+        info = sprintf(
           "(i-a) policy=%s: apportion_w == 1 on every row (violations: %d)",
           pol,
           sum(abs(sd_$apportion_w - 1) >= 1e-12, na.rm = TRUE)
         )
       )
-      gate(
+      expect_true(
         !any(sd_$apportioned, na.rm = TRUE),
-        sprintf("(i-b) policy=%s: no row is flagged `apportioned`", pol)
+        info = sprintf("(i-b) policy=%s: no row is flagged `apportioned`", pol)
       )
       dup <- sd_ %>% count(location_period_id, year_seas) %>% filter(n > 1L)
-      gate(
+      expect_true(
         nrow(dup) == 0L,
-        sprintf(
+        info = sprintf(
           "(i-c) policy=%s: exactly one row per (LP, season) — %d violation(s)",
           pol,
           nrow(dup)
@@ -344,9 +334,12 @@ if (!file.exists(opt$size_data)) {
       # Nothing was scaled, so cases must be whole numbers of the LP's own count
       # rather than a w-share — the failure mode is a silent re-introduction of
       # scaling somewhere between the collapse and the save.
-      gate(
+      expect_true(
         all(is.finite(sd_$suspected_cases) & sd_$suspected_cases >= 0),
-        sprintf("(i-d) policy=%s: all case counts finite and non-negative", pol)
+        info = sprintf(
+          "(i-d) policy=%s: all case counts finite and non-negative",
+          pol
+        )
       )
     } else {
       # (i) cases: the expansion multiplied by w, so dividing back out and
@@ -363,9 +356,9 @@ if (!file.exists(opt$size_data)) {
         summarise(after = sum(suspected_cases), .groups = "drop")
       cmp <- full_join(pre, post, by = "country") %>%
         mutate(rel = abs(after - before) / pmax(1, abs(before)))
-      gate(
+      expect_true(
         all(cmp$rel <= opt$tol, na.rm = TRUE),
-        sprintf(
+        info = sprintf(
           "(i) policy=%s: cases conserved per country among retained LPs (max rel err %.3e, %d countries)",
           pol,
           max(cmp$rel, na.rm = TRUE),
@@ -381,7 +374,7 @@ if (!file.exists(opt$size_data)) {
       # (ii) pop: sum of member H per (LP, year) must equal P_l. Only checkable
       # BEFORE the (gid, season) collapse saturates against Q_g, so it is
       # reported rather than gated when the collapse has already run.
-      skip(
+      skip_check(
         "(ii) sum(pop) per (lctn_pr, year) == P_l",
         "size_dat is post-collapse; H no longer separable per LP. Covered pre-collapse by the in-script gate in 03_prepare_siz.R"
       )
@@ -389,7 +382,5 @@ if (!file.exists(opt$size_data)) {
   }
 }
 
-cat(sprintf("\n%d pass, %d fail, %d skip\n", PASS, FAIL, SKIP))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+cat(sprintf("\n%d skip\n", SKIP))
+test_done()

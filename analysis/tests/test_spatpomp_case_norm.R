@@ -14,8 +14,6 @@
 source("analysis/utils/base.R")
 source("analysis/utils/spatpomp_core.R")
 source("analysis/tests/helpers.R")
-.passes <- 0L
-.fails <- 0L
 
 cat("# test_spatpomp_case_norm -- inactive-state case term\n\n")
 
@@ -45,22 +43,22 @@ who <- do.call(.sp_case_who_c, WHO_ARGS)
 expect_true(
   identical(.sp_case_actpen_zi_c(0.1), g$case_act) &&
     identical(.sp_case_actpen_zi_c(0.25), g$case_act_dfn25),
-  "N1: .sp_case_actpen_zi_c() emits the golden C"
+  info = "N1: .sp_case_actpen_zi_c() emits the golden C"
 )
 expect_true(
   identical(who, g$case_who),
-  "N1: .sp_case_who_c() emits the golden C"
+  info = "N1: .sp_case_who_c() emits the golden C"
 )
 expect_true(
   identical(as.character(.select_dunit(ACT, 0.1, 0.001)), g$dunit_act),
-  "N1: the `_act` dunit is byte-identical"
+  info = "N1: the `_act` dunit is byte-identical"
 )
 expect_true(
   identical(
     as.character(.select_dunit(ACTW, 0.1, 0.001, who_c = who)),
     g$dunit_act_who
   ),
-  "N1: the `_act_who` dunit is byte-identical"
+  info = "N1: the `_act_who` dunit is byte-identical"
 )
 expect_true(
   identical(
@@ -73,7 +71,7 @@ expect_true(
     )),
     g$dunit_act
   ),
-  "N1: case_fp_rate / case_fp_mean are inert for `_act`"
+  info = "N1: case_fp_rate / case_fp_mean are inert for `_act`"
 )
 
 # ---------------------------------------------------------------------------
@@ -167,7 +165,7 @@ for (phi in PHI) {
   m_old <- sum(exp(f("act", K, mu = 0, phi = phi)))
   expect_true(
     abs(m_old - (2 - nb0)) < 1e-6,
-    sprintf(
+    info = sprintf(
       "N2: `_act` mass at phi %.1f is 2 - NB(0) = %.6f (got %.6f)",
       phi,
       2 - nb0,
@@ -178,7 +176,7 @@ for (phi in PHI) {
     m <- sum(exp(f(sprintf("actn_%d", i), K, mu = 0, phi = phi)))
     expect_true(
       abs(m - 1) < 1e-6,
-      sprintf(
+      info = sprintf(
         "N2: `_actn` mass at phi %.1f, eps %.2f is 1 (got %.9f)",
         phi,
         EPS[i],
@@ -194,13 +192,13 @@ wu <- WHO_ARGS$who_w[1]
 m_who <- sum(exp(f("who", KW, ccm = 0) / wu))
 expect_true(
   abs(m_who - 1) < 1e-6,
-  sprintf("N2: `_who` floor branch already has mass 1 (got %.9f)", m_who)
+  info = sprintf("N2: `_who` floor branch already has mass 1 (got %.9f)", m_who)
 )
 for (i in seq_along(EPS)) {
   m <- sum(exp(f(sprintf("whon_%d", i), KW, ccm = 0) / wu))
   expect_true(
     abs(m - 1) < 1e-6,
-    sprintf(
+    info = sprintf(
       "N2: `_actn_who` country-inactive mass at fp_rate %.2f is 1 (got %.9f)",
       EPS[i],
       m
@@ -219,7 +217,10 @@ for (phi in PHI) {
       f("actn_1", kk, mu = 40, phi = phi) - f("act", kk, mu = 40, phi = phi)
     )) <
       1e-12,
-    sprintf("N3: active branches of `_actn` equal `_act` (phi %.1f)", phi)
+    info = sprintf(
+      "N3: active branches of `_actn` equal `_act` (phi %.1f)",
+      phi
+    )
   )
   ki <- c(0, 1, 3, 12)
   expect_true(
@@ -228,7 +229,10 @@ for (phi in PHI) {
         dnbinom(ki, size = phi, mu = MU0, log = TRUE)
     )) <
       1e-9,
-    sprintf("N3: eps = 1 is the plain floor NB at every count (phi %.1f)", phi)
+    info = sprintf(
+      "N3: eps = 1 is the plain floor NB at every count (phi %.1f)",
+      phi
+    )
   )
   e <- EPS[3]
   want <- c(
@@ -237,14 +241,14 @@ for (phi in PHI) {
   )
   expect_true(
     max(abs(f("actn_3", c(0, 1, 3, 12), mu = 0, phi = phi) - want)) < 1e-9,
-    sprintf("N3: eps = 0.01 mixture branches (phi %.1f)", phi)
+    info = sprintf("N3: eps = 0.01 mixture branches (phi %.1f)", phi)
   )
 }
 kw <- c(0, 1, 7, 300)
 expect_true(
   max(abs(f("whon_1", kw, ccm = 0) - f("who", kw, ccm = 0))) < 1e-12 &&
     max(abs(f("whon_3", kw, ccm = 12) - f("who", kw, ccm = 12))) < 1e-12,
-  "N3: `_actn_who` at fp_rate 1 = `_who`; ccm > 0 branch unchanged at any fp_rate"
+  info = "N3: `_actn_who` at fp_rate 1 = `_who`; ccm > 0 branch unchanged at any fp_rate"
 )
 
 # ---------------------------------------------------------------------------
@@ -258,11 +262,11 @@ expect_true(
     all(c(ACTN, ACTNW) %in% .SP_MON_MEAS) &&
     ACTNW %in% .SP_WHO_MEAS &&
     !(ACTN %in% .SP_WHO_MEAS),
-  "N4: `_actn` names registered in the act / detect / mon / who sets"
+  info = "N4: `_actn` names registered in the act / detect / mon / who sets"
 )
 expect_true(
   !any(c(ACT, ACTW) %in% .SP_ACTN_MEAS),
-  "N4: `_act` names are not `_actn`"
+  info = "N4: `_act` names are not `_actn`"
 )
 d_n <- as.character(.select_dunit(
   ACTN,
@@ -273,7 +277,7 @@ d_n <- as.character(.select_dunit(
 ))
 expect_true(
   grepl(.sp_case_actpen_zi_norm_c(0.1, 0.02, 0.3), d_n, fixed = TRUE),
-  "N4: `_actn` dispatches the norm case term with the configured eps / mu_0"
+  info = "N4: `_actn` dispatches the norm case term with the configured eps / mu_0"
 )
 whon <- do.call(.sp_case_who_norm_c, c(WHO_ARGS, fp_rate = 0.5))
 expect_true(
@@ -282,7 +286,7 @@ expect_true(
     as.character(.select_dunit(ACTNW, 0.1, 0.001, who_c = whon)),
     fixed = TRUE
   ),
-  "N4: `_actn_who` carries the WHO term it is given"
+  info = "N4: `_actn_who` carries the WHO term it is given"
 )
 fc <- resolve_filter_cfg(list(
   measurement = ACTN,
@@ -293,21 +297,21 @@ fc <- resolve_filter_cfg(list(
 ))
 expect_true(
   fc$case_fp_rate == 0.05 && fc$case_fp_mean == 0.2,
-  "N4: resolve_filter_cfg() carries case_fp_rate / case_fp_mean"
+  info = "N4: resolve_filter_cfg() carries case_fp_rate / case_fp_mean"
 )
 fc0 <- resolve_filter_cfg(list())
 expect_true(
   fc0$case_fp_rate == .SP_CASE_FP_RATE &&
     fc0$case_fp_mean == .SP_MON_MU_FLOOR &&
     fc0$who_obs$fp_rate == .SP_CASE_FP_RATE,
-  "N4: defaults are eps = 1, mu_0 = the `_act` floor, who fp_rate = 1"
+  info = "N4: defaults are eps = 1, mu_0 = the `_act` floor, who fp_rate = 1"
 )
 expect_true(
   inherits(
     try(resolve_filter_cfg(list(measurement = ACTN)), silent = TRUE),
     "try-error"
   ),
-  "N4: `_actn` without monthly_case_obs is an error (the `_act` guard)"
+  info = "N4: `_actn` without monthly_case_obs is an error (the `_act` guard)"
 )
 bad <- list(
   c(0, 0.1),
@@ -328,10 +332,7 @@ expect_true(
     },
     logical(1)
   )),
-  "N4: .check_case_fp() rejects eps outside (0,1] and mu_0 <= 0 / non-finite"
+  info = "N4: .check_case_fp() rejects eps outside (0,1] and mu_0 <= 0 / non-finite"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(status = 1L)
-}
+test_done()

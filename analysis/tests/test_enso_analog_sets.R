@@ -17,18 +17,7 @@ suppressPackageStartupMessages({
 
 source("analysis/utils/base.R") # enso_lag_col_name() (call-time dependency of the samplers)
 source("analysis/utils/enso.R") # classify_enso_analog_sets()/enso_analog_set_rows()/sample_enso_lenssen_scenarios() -- used directly
-
-pass <- 0L
-fail <- 0L
-ok <- function(label, cond) {
-  if (isTRUE(cond)) {
-    pass <<- pass + 1L
-    cat("  [PASS]", label, "\n")
-  } else {
-    fail <<- fail + 1L
-    cat("  [FAIL]", label, "\n")
-  }
-}
+source("analysis/tests/helpers.R")
 errs <- function(expr) {
   tryCatch(
     {
@@ -66,111 +55,135 @@ mk_cache <- function(djf_vals, labels = NULL, n_months = 61L) {
 # ---------------------------------------------------------------------------
 cat("\n== 1. DJF window resolution and set assignment ==\n")
 cl <- classify_enso_analog_sets(mk_traj(c(-9, 0, 9)), HS)
-ok(
-  "labels are nina/neutral/elnino",
-  identical(cl$labels, c("nina", "neutral", "elnino"))
+expect_true(
+  identical(cl$labels, c("nina", "neutral", "elnino")),
+  info = "labels are nina/neutral/elnino"
 )
-ok("DJF 2026/27 resolves to cols 9:11", identical(cl$columns, 9:11))
-ok("stat_name derived as peak_djf", identical(cl$stat_name, "peak_djf"))
-ok(
-  "window is Dec-Jan-Feb",
-  identical(format(cl$window), c("2026-12-01", "2027-01-01", "2027-02-01"))
+expect_true(
+  identical(cl$columns, 9:11),
+  info = "DJF 2026/27 resolves to cols 9:11"
 )
-ok("counts sum to n rows", sum(cl$counts) == 3L)
+expect_true(
+  identical(cl$stat_name, "peak_djf"),
+  info = "stat_name derived as peak_djf"
+)
+expect_true(
+  identical(format(cl$window), c("2026-12-01", "2027-01-01", "2027-02-01")),
+  info = "window is Dec-Jan-Feb"
+)
+expect_true(sum(cl$counts) == 3L, info = "counts sum to n rows")
 
 cat("\n== 2. CPC thresholds are inclusive on both sides ==\n")
 cb <- classify_enso_analog_sets(mk_traj(c(-0.5, -0.49, 0.49, 0.5)), HS)
-ok("exactly -0.5 -> nina", identical(cb$labels[1L], "nina"))
-ok("-0.49 -> neutral", identical(cb$labels[2L], "neutral"))
-ok("+0.49 -> neutral", identical(cb$labels[3L], "neutral"))
-ok("exactly +0.5 -> elnino", identical(cb$labels[4L], "elnino"))
+expect_true(identical(cb$labels[1L], "nina"), info = "exactly -0.5 -> nina")
+expect_true(identical(cb$labels[2L], "neutral"), info = "-0.49 -> neutral")
+expect_true(identical(cb$labels[3L], "neutral"), info = "+0.49 -> neutral")
+expect_true(identical(cb$labels[4L], "elnino"), info = "exactly +0.5 -> elnino")
 
 cat("\n== 3. Truncated / absent peak season must stop(), never fall back ==\n")
 e <- errs(classify_enso_analog_sets(matrix(0, 3, 6), HS)) # Apr..Sep only
-ok("6-month horizon -> stop", !is.na(e) && grepl("absent or truncated", e))
+expect_true(
+  !is.na(e) && grepl("absent or truncated", e),
+  info = "6-month horizon -> stop"
+)
 e <- errs(classify_enso_analog_sets(matrix(0, 3, 10), HS)) # Dec, Jan, no Feb
-ok(
-  "partial DJF (Dec,Jan only) -> stop",
-  !is.na(e) && grepl("absent or truncated", e)
+expect_true(
+  !is.na(e) && grepl("absent or truncated", e),
+  info = "partial DJF (Dec,Jan only) -> stop"
 )
 e <- errs(classify_enso_analog_sets(
   mk_traj(c(0, 0)),
   HS,
   peak_season_year = 2031L
 ))
-ok(
-  "unavailable peak_season_year -> stop",
-  !is.na(e) && grepl("absent or truncated", e)
+expect_true(
+  !is.na(e) && grepl("absent or truncated", e),
+  info = "unavailable peak_season_year -> stop"
 )
 c2 <- classify_enso_analog_sets(mk_traj(c(-9, 9)), HS, peak_season_year = 2026L)
-ok("explicit peak_season_year 2026 == auto pick", identical(c2$columns, 9:11))
+expect_true(
+  identical(c2$columns, 9:11),
+  info = "explicit peak_season_year 2026 == auto pick"
+)
 
 cat("\n== 4. na_action ==\n")
 mna <- mk_traj(c(0, 0))
 mna[2L, 10L] <- NA_real_
 e <- errs(classify_enso_analog_sets(mna, HS))
-ok("na_action='error' (default) stops", !is.na(e) && grepl("NA value", e))
+expect_true(
+  !is.na(e) && grepl("NA value", e),
+  info = "na_action='error' (default) stops"
+)
 cn <- classify_enso_analog_sets(mna, HS, na_action = "na")
-ok("na_action='na' propagates NA label", is.na(cn$labels[2L]))
-ok("na_action='na' keeps other rows", identical(cn$labels[1L], "neutral"))
-ok("NA rows excluded from counts", sum(cn$counts) == 1L)
+expect_true(is.na(cn$labels[2L]), info = "na_action='na' propagates NA label")
+expect_true(
+  identical(cn$labels[1L], "neutral"),
+  info = "na_action='na' keeps other rows"
+)
+expect_true(sum(cn$counts) == 1L, info = "NA rows excluded from counts")
 
 cat("\n== 5. Argument validation ==\n")
-ok(
-  "non-matrix traj_mat rejected",
-  !is.na(errs(classify_enso_analog_sets(1:10, HS)))
+expect_true(
+  !is.na(errs(classify_enso_analog_sets(1:10, HS))),
+  info = "non-matrix traj_mat rejected"
 )
-ok(
-  "nina >= elnino rejected",
+expect_true(
   !is.na(errs(classify_enso_analog_sets(
     mk_traj(0),
     HS,
     thresholds = c(nina = 0.5, elnino = -0.5)
-  )))
+  ))),
+  info = "nina >= elnino rejected"
 )
-ok(
-  "unnamed thresholds rejected",
+expect_true(
   !is.na(errs(classify_enso_analog_sets(
     mk_traj(0),
     HS,
     thresholds = c(-0.5, 0.5)
-  )))
+  ))),
+  info = "unnamed thresholds rejected"
 )
-ok(
-  "peak_months out of 1..12 rejected",
-  !is.na(errs(classify_enso_analog_sets(mk_traj(0), HS, peak_months = c(13L))))
+expect_true(
+  !is.na(errs(classify_enso_analog_sets(mk_traj(0), HS, peak_months = c(13L)))),
+  info = "peak_months out of 1..12 rejected"
 )
 
 cat("\n== 6. enso_analog_set_rows ==\n")
 cache3 <- mk_cache(c(-9, 0, 9))
-ok(
-  "'all' returns every row",
-  identical(enso_analog_set_rows(cache3, "all"), 1:3)
+expect_true(
+  identical(enso_analog_set_rows(cache3, "all"), 1:3),
+  info = "'all' returns every row"
 )
-ok("'nina' returns row 1", identical(enso_analog_set_rows(cache3, "nina"), 1L))
-ok(
-  "'elnino' returns row 3",
-  identical(enso_analog_set_rows(cache3, "elnino"), 3L)
+expect_true(
+  identical(enso_analog_set_rows(cache3, "nina"), 1L),
+  info = "'nina' returns row 1"
+)
+expect_true(
+  identical(enso_analog_set_rows(cache3, "elnino"), 3L),
+  info = "'elnino' returns row 3"
 )
 e <- errs(enso_analog_set_rows(cache3, "nino"))
-ok("unknown set name -> stop", !is.na(e) && grepl("unknown analog_set", e))
+expect_true(
+  !is.na(e) && grepl("unknown analog_set", e),
+  info = "unknown set name -> stop"
+)
 nolab <- list(oni_trajectories = mk_traj(c(-9, 0, 9)))
-ok(
-  "'all' works without set_labels",
-  identical(enso_analog_set_rows(nolab, "all"), 1:3)
+expect_true(
+  identical(enso_analog_set_rows(nolab, "all"), 1:3),
+  info = "'all' works without set_labels"
 )
 e <- errs(enso_analog_set_rows(nolab, "nina"))
-ok(
-  "missing set_labels -> actionable stop",
-  !is.na(e) && grepl("set_labels", e) && grepl("03_prepare_lenssen_analogs", e)
+expect_true(
+  !is.na(e) && grepl("set_labels", e) && grepl("03_prepare_lenssen_analogs", e),
+  info = "missing set_labels -> actionable stop"
 )
 e <- errs(enso_analog_set_rows(mk_cache(c(0, 0)), "nina")) # no nina rows exist
-ok("empty set -> stop", !is.na(e) && grepl("selects 0 of", e))
+expect_true(!is.na(e) && grepl("selects 0 of", e), info = "empty set -> stop")
 bad <- cache3
 bad$set_labels <- c("nina", "neutral") # length mismatch
-ok(
-  "label/row length mismatch -> stop",
-  !is.na(errs(enso_analog_set_rows(bad, "nina")))
+expect_true(
+  !is.na(errs(enso_analog_set_rows(bad, "nina"))),
+  info = "label/row length mismatch -> stop"
 )
 
 # ---------------------------------------------------------------------------
@@ -222,39 +235,45 @@ for (spec in list(c("nina", "-9"), c("neutral", "0"), c("elnino", "9"))) {
   v <- as.numeric(spec[2L])
   r <- draw(p_sep, s)
   vals <- unique(as.vector(r[["enso_lag0"]][1L, ])) # lead-0, all replicates
-  ok(
-    sprintf("analog_set='%s' draws only %+g", s, v),
-    length(vals) == 1L && isTRUE(all.equal(vals, v))
+  expect_true(
+    length(vals) == 1L && isTRUE(all.equal(vals, v)),
+    info = sprintf("analog_set='%s' draws only %+g", s, v)
   )
 }
 r_all <- draw(p_sep, "all")
-ok(
-  "analog_set='all' draws from more than one set",
-  length(unique(as.vector(r_all[["enso_lag0"]][1L, ]))) > 1L
+expect_true(
+  length(unique(as.vector(r_all[["enso_lag0"]][1L, ]))) > 1L,
+  info = "analog_set='all' draws from more than one set"
 )
 
 cat("\n== 8. Sampler guards ==\n")
 e <- errs(draw(p_sep, "nino"))
-ok("unknown analog_set -> stop", !is.na(e) && grepl("unknown analog_set", e))
+expect_true(
+  !is.na(e) && grepl("unknown analog_set", e),
+  info = "unknown analog_set -> stop"
+)
 nolab_cache <- sep_cache
 nolab_cache$set_labels <- NULL
 p_nolab <- file.path(tempdir(), "nolab_cache.rds")
 saveRDS(nolab_cache, p_nolab)
 e <- errs(draw(p_nolab, "nina"))
-ok(
-  "cache without set_labels -> actionable stop",
-  !is.na(e) && grepl("set_labels", e) && grepl("03_prepare_lenssen_analogs", e)
+expect_true(
+  !is.na(e) && grepl("set_labels", e) && grepl("03_prepare_lenssen_analogs", e),
+  info = "cache without set_labels -> actionable stop"
 )
-ok(
-  "cache without set_labels still serves 'all'",
-  !is.na(draw(p_nolab, "all")[[1L]][1L, 1L])
+expect_true(
+  !is.na(draw(p_nolab, "all")[[1L]][1L, 1L]),
+  info = "cache without set_labels still serves 'all'"
 )
 incons <- sep_cache
 incons$n_analogs <- 99L
 p_inc <- file.path(tempdir(), "inc_cache.rds")
 saveRDS(incons, p_inc)
 e <- errs(draw(p_inc, "all"))
-ok("n_analogs / nrow mismatch -> stop", !is.na(e) && grepl("inconsistent", e))
+expect_true(
+  !is.na(e) && grepl("inconsistent", e),
+  info = "n_analogs / nrow mismatch -> stop"
+)
 
 cat(
   "\n== 9. Set membership survives the affine transform and lag shifting ==\n"
@@ -272,16 +291,16 @@ r_off <- suppressMessages(sample_enso_lenssen_scenarios(
   analog_set = "nina"
 ))
 vals <- unique(as.vector(r_off[["enso_lag0"]][1L, ]))
-ok(
-  "mean_offset shifts values but keeps the set",
+expect_true(
   length(vals) == 1L &&
-    isTRUE(all.equal(vals, -9 + 2))
+    isTRUE(all.equal(vals, -9 + 2)),
+  info = "mean_offset shifts values but keeps the set"
 )
 # Pre-horizon lag dates come from HIST for every replicate, independent of the set.
 r_n <- draw(p_sep, "nina")
-ok(
-  "pre-horizon lag is set-independent (from historical ONI)",
-  all(r_n[["enso_lag12"]][1L, ] == 0.0)
+expect_true(
+  all(r_n[["enso_lag12"]][1L, ] == 0.0),
+  info = "pre-horizon lag is set-independent (from historical ONI)"
 )
 
 # analog_set = "all" is identical() to sampling the unfiltered pool: this is
@@ -305,7 +324,10 @@ saveRDS(
 )
 a_explicit <- draw(p_pool, "all")
 a_default <- draw(p_pool, NULL)
-ok("'all' == omitting analog_set", identical(a_explicit, a_default))
+expect_true(
+  identical(a_explicit, a_default),
+  info = "'all' == omitting analog_set"
+)
 # A cache with NO set_labels at all is the literal pre-change cache format.
 p_pool_nolab <- file.path(tempdir(), "pool_nolab.rds")
 saveRDS(
@@ -317,13 +339,13 @@ saveRDS(
   ),
   p_pool_nolab
 )
-ok(
-  "'all' on a pre-change (unlabelled) cache == labelled cache",
-  identical(a_explicit, draw(p_pool_nolab, "all"))
+expect_true(
+  identical(a_explicit, draw(p_pool_nolab, "all")),
+  info = "'all' on a pre-change (unlabelled) cache == labelled cache"
 )
 # And the sets must actually differ from 'all'.
 sub <- draw(p_pool, names(sort(table(lab), decreasing = TRUE))[1L])
-ok("a set differs from 'all'", !identical(sub, a_explicit))
+expect_true(!identical(sub, a_explicit), info = "a set differs from 'all'")
 
 cat("\n== 11. Real cache (skipped if absent) ==\n")
 REAL <- "generated_data/lenssen_nino34_analogs.rds"
@@ -337,20 +359,23 @@ if (!file.exists(REAL)) {
     nrow(rc$oni_trajectories),
     paste(sprintf("%s=%d", names(rcl$counts), rcl$counts), collapse = " ")
   ))
-  ok("every analog is classified", sum(rcl$counts) == nrow(rc$oni_trajectories))
-  ok("no set is empty", all(rcl$counts > 0L))
-  ok(
-    "peak_djf discriminates far better than lead 0",
-    sd(rcl$stat) > 5 * sd(rc$oni_trajectories[, 1L])
+  expect_true(
+    sum(rcl$counts) == nrow(rc$oni_trajectories),
+    info = "every analog is classified"
+  )
+  expect_true(all(rcl$counts > 0L), info = "no set is empty")
+  expect_true(
+    sd(rcl$stat) > 5 * sd(rc$oni_trajectories[, 1L]),
+    info = "peak_djf discriminates far better than lead 0"
   )
   if (!is.null(rc$set_labels)) {
-    ok(
-      "cached set_labels match a fresh classification",
-      identical(rc$set_labels, rcl$labels)
+    expect_true(
+      identical(rc$set_labels, rcl$labels),
+      info = "cached set_labels match a fresh classification"
     )
-    ok(
-      "cached model provenance is row-aligned",
-      is.null(rc$model) || length(rc$model) == nrow(rc$oni_trajectories)
+    expect_true(
+      is.null(rc$model) || length(rc$model) == nrow(rc$oni_trajectories),
+      info = "cached model provenance is row-aligned"
     )
   } else {
     cat(
@@ -359,9 +384,4 @@ if (!file.exists(REAL)) {
   }
 }
 
-cat(sprintf(
-  "\n== test_enso_analog_sets: %d passed, %d failed ==\n",
-  pass,
-  fail
-))
-quit(status = if (fail > 0L) 1L else 0L)
+test_done()

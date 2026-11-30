@@ -24,8 +24,6 @@ source("analysis/utils/simulator_core.R")
 # Test harness
 # ---------------------------------------------------------------------------
 
-.fails <- 0L
-.passes <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat("# test_simulator_dlnm.R — DLNM cross-basis support\n\n")
@@ -78,11 +76,11 @@ cat("\n## 29) evaluate_lp: _cb* FE columns consumed as flat linear terms\n")
   # Confirm the FE matrix carries the cb columns
   expect_true(
     "mean_precip_cb1" %in% colnames(draws$fe),
-    "FE matrix has mean_precip_cb1 column"
+    info = "FE matrix has mean_precip_cb1 column"
   )
   expect_true(
     "mean_precip_cb2" %in% colnames(draws$fe),
-    "FE matrix has mean_precip_cb2 column"
+    info = "FE matrix has mean_precip_cb2 column"
   )
 
   # LP = 0 + 1.0 * 2.0 + 0.5 * 3.0 = 3.5 for all locations
@@ -97,7 +95,7 @@ cat("\n## 29) evaluate_lp: _cb* FE columns consumed as flat linear terms\n")
     u_days = rep(NA_real_, N),
     frame_tu = frame_tu
   )
-  expect_equal(lp, rep(3.5, N), "LP = fe_cb1 * xv_cb1 + fe_cb2 * xv_cb2")
+  expect_equal(lp, rep(3.5, N), info = "LP = fe_cb1 * xv_cb1 + fe_cb2 * xv_cb2")
 
   # Zero xrow → LP = intercept = 0
   xrow0 <- list(mean_precip_cb1 = rep(0, N), mean_precip_cb2 = rep(0, N))
@@ -111,7 +109,7 @@ cat("\n## 29) evaluate_lp: _cb* FE columns consumed as flat linear terms\n")
     u_days = rep(NA_real_, N),
     frame_tu = frame_tu
   )
-  expect_equal(lp0, rep(0, N), "LP = 0 when cb xrow = 0")
+  expect_equal(lp0, rep(0, N), info = "LP = 0 when cb xrow = 0")
 
   # Missing cb term in xrow (NULL) → silently skipped, contributes 0
   xrow_partial <- list(mean_precip_cb1 = rep(2.0, N)) # cb2 absent
@@ -128,7 +126,7 @@ cat("\n## 29) evaluate_lp: _cb* FE columns consumed as flat linear terms\n")
   expect_equal(
     lp_partial,
     rep(2.0, N),
-    "absent cb2 in xrow → contributes 0 (skipped)"
+    info = "absent cb2 in xrow → contributes 0 (skipped)"
   )
 }
 
@@ -174,7 +172,11 @@ cat("\n## 30) evaluate_lp: nested ADM1 RE slope on a cb FE term\n")
 
   # AAA_1 locations: (1.0 + 1.5) * 2 = 5.0; all others: 1.0 * 2 = 2.0
   exp_lp <- ifelse(frame_tu$adm1_unit == "AAA_1", 5.0, 2.0)
-  expect_equal(lp, exp_lp, "RE slope on cb term lifts AAA_1 LP: (fe+slope)*xv")
+  expect_equal(
+    lp,
+    exp_lp,
+    info = "RE slope on cb term lifts AAA_1 LP: (fe+slope)*xv"
+  )
 }
 
 # ---------------------------------------------------------------------------
@@ -236,12 +238,12 @@ cat("\n## 31) simulate_one_tu: NULL cb_meta produces identical output\n")
   expect_equal(
     resA$event_table,
     resB$event_table,
-    "NULL cb_meta: event_table identical to default"
+    info = "NULL cb_meta: event_table identical to default"
   )
   expect_equal(
     resA$monthly_summary,
     resB$monthly_summary,
-    "NULL cb_meta: monthly_summary identical to default"
+    info = "NULL cb_meta: monthly_summary identical to default"
   )
 }
 
@@ -250,12 +252,7 @@ cat("\n## 31) simulate_one_tu: NULL cb_meta produces identical output\n")
 # ---------------------------------------------------------------------------
 
 if (!requireNamespace("dlnm", quietly = TRUE)) {
-  cat("\n[SKIP] dlnm package not available — skipping tests 32–33\n")
-  cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-  if (.fails > 0L) {
-    quit(save = "no", status = 1L)
-  }
-  quit(save = "no", status = 0L)
+  test_skip("dlnm package not available — skipping tests 32–33")
 }
 
 # ---------------------------------------------------------------------------
@@ -294,17 +291,21 @@ cat(
   out1 <- build_cb_columns_from_Q(Q_raw, meta)
   out2 <- build_cb_columns_from_Q(Q_raw, meta)
 
-  expect_equal(nrow(out1), nrow(Q_raw), "output nrow matches Q nrow")
-  expect_equal(ncol(out1), n_cb, "output ncol matches cb_col_names length")
+  expect_equal(nrow(out1), nrow(Q_raw), info = "output nrow matches Q nrow")
+  expect_equal(
+    ncol(out1),
+    n_cb,
+    info = "output ncol matches cb_col_names length"
+  )
   expect_equal(
     colnames(out1),
     meta$cb_col_names,
-    "output colnames match cb_col_names"
+    info = "output colnames match cb_col_names"
   )
   expect_equal(
     out1,
     out2,
-    "build_cb_columns_from_Q is bit-for-bit reproducible"
+    info = "build_cb_columns_from_Q is bit-for-bit reproducible"
   )
 
   # Q with different values gives different output (non-trivial transform)
@@ -312,7 +313,7 @@ cat(
   out_alt <- build_cb_columns_from_Q(Q_alt, meta)
   expect_true(
     !isTRUE(all.equal(out1, out_alt, tolerance = 1e-12)),
-    "different Q input → different cb output (non-trivial transform)"
+    info = "different Q input → different cb output (non-trivial transform)"
   )
 }
 
@@ -451,11 +452,11 @@ cat(
   # Both runs should have events (very high occurrence LP)
   expect_true(
     nrow(out_with$event_table) > 0,
-    "cb_meta_mon run: events generated with very high occurrence LP"
+    info = "cb_meta_mon run: events generated with very high occurrence LP"
   )
   expect_true(
     nrow(out_without$event_table) > 0,
-    "no-cb run: events generated with very high occurrence LP"
+    info = "no-cb run: events generated with very high occurrence LP"
   )
 
   # mu_mon is populated on every active month. With mean_precip = 1.0
@@ -467,21 +468,19 @@ cat(
   mu_with <- mean(ms_with$mu_mon[!is.na(ms_with$mu_mon)])
   mu_without <- mean(ms_without$mu_mon[!is.na(ms_without$mu_mon)])
 
-  expect_true(!is.na(mu_with), "cb_meta_mon run: mu_mon populated")
-  expect_true(!is.na(mu_without), "no-cb run: mu_mon populated")
+  expect_true(!is.na(mu_with), info = "cb_meta_mon run: mu_mon populated")
+  expect_true(!is.na(mu_without), info = "no-cb run: mu_mon populated")
   expect_true(
     mu_with > mu_without,
-    "cb_meta_mon run: mean mon LP elevated relative to no-cb run"
+    info = "cb_meta_mon run: mean mon LP elevated relative to no-cb run"
   )
   # No-cb run: intercept 0, no offsets -> mu_mon = exp(0) = 1 exactly.
   expect_true(
     all(abs(ms_without$mu_mon[!is.na(ms_without$mu_mon)] - 1) < 1e-12),
-    "no-cb run: mu_mon = exp(Intercept = 0) exactly (cross-basis did not bleed in)"
+    info = "no-cb run: mu_mon = exp(Intercept = 0) exactly (cross-basis did not bleed in)"
   )
 }
 
 # ---------------------------------------------------------------------------
-cat(sprintf("\n%d pass, %d fail\n", .passes, .fails))
-if (.fails > 0L) {
-  quit(save = "no", status = 1L)
-}
+
+test_done()

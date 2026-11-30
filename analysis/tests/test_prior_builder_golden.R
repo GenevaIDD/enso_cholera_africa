@@ -27,8 +27,6 @@ source("analysis/utils/formula.R") # model-term assembly
 source("analysis/utils/priors.R") # brms prior builders
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cli <- parse_args(OptionParser(
@@ -384,13 +382,13 @@ cat(sprintf(
   n_mon,
   n_err
 ))
-expect(
+expect_true(
   n_err == 0L,
-  sprintf("no config failed to resolve (got %d resolve errors)", n_err)
+  info = sprintf("no config failed to resolve (got %d resolve errors)", n_err)
 )
-expect(
+expect_true(
   n_occ + n_dur + n_size + n_mon > 300L,
-  sprintf(
+  info = sprintf(
     "captured priors for >300 real brms/brms_cb configs (got %d)",
     n_occ + n_dur + n_size + n_mon
   )
@@ -493,13 +491,13 @@ for (fx_nm in names(GATE_FIXTURES)) {
     )
   }
 }
-expect(
+expect_true(
   length(gate_occ) == length(GATE_FIXTURES) * length(BRMS_CFG_VARIANTS),
-  "captured all occ gate x brms_cfg combinations"
+  info = "captured all occ gate x brms_cfg combinations"
 )
-expect(
+expect_true(
   length(gate_dur) == length(GATE_FIXTURES) * length(BRMS_CFG_VARIANTS),
-  "captured all dur gate x brms_cfg combinations"
+  info = "captured all dur gate x brms_cfg combinations"
 )
 
 # phi_re on/off x has_slopes on/off, for size and monthly.
@@ -558,13 +556,13 @@ for (st in c("cyclic", "harmonic2")) {
     st
   ))
 }
-expect(
+expect_true(
   length(slope_size) == 6L,
-  "captured all size phi_re x has_slopes x seasonal_term combinations"
+  info = "captured all size phi_re x has_slopes x seasonal_term combinations"
 )
-expect(
+expect_true(
   length(slope_mon) == 6L,
-  "captured all monthly phi_re x has_slopes x seasonal_term combinations"
+  info = "captured all monthly phi_re x has_slopes x seasonal_term combinations"
 )
 
 # --- 3. Compare against (or create) the committed golden file -----------------
@@ -595,7 +593,7 @@ if (isTRUE(cli$capture)) {
   cat(
     "  Review it (git diff / git add) like any other change, then re-run without --capture.\n"
   )
-  expect(TRUE, "golden file captured")
+  expect_true(TRUE, info = "golden file captured")
 } else {
   if (!file.exists(GOLDEN_PATH)) {
     fail(sprintf(
@@ -614,9 +612,9 @@ if (isTRUE(cli$capture)) {
   )
 
   for (grp in names(current)) {
-    expect(
+    expect_true(
       identical(names(current[[grp]]), names(golden[[grp]])),
-      sprintf(
+      info = sprintf(
         "%s key set unchanged (current=%d, golden=%d)",
         grp,
         length(current[[grp]]),
@@ -632,9 +630,9 @@ if (isTRUE(cli$capture)) {
       function(k) !identical(current[[grp]][[k]], golden[[grp]][[k]]),
       check_keys
     )
-    expect(
+    expect_true(
       length(mism) == 0L,
-      sprintf(
+      info = sprintf(
         "%s priors byte-identical to golden (mismatches: %s)",
         grp,
         paste(head(mism, 5), collapse = ", ")
@@ -650,10 +648,10 @@ if (isTRUE(cli$capture)) {
     p <- gate_occ[[key]]
     got_intercept <- p$prior[p$class == "Intercept"]
     got_b <- p$prior[p$class == "b"]
-    expect(
+    expect_true(
       identical(got_intercept, custom$prior_intercept) &&
         (length(got_b) == 0L || identical(got_b, custom$prior_b)),
-      sprintf(
+      info = sprintf(
         "gate_occ::%s honours brms_cfg$prior_* overrides (consequence 3 fix)",
         key
       )
@@ -675,9 +673,9 @@ for (trk_nm in c("gate_occ", "gate_dur")) {
   trk <- get(trk_nm)
 
   rc_groups <- .sd_groups(trk[["region_country_only::default"]])
-  expect(
+  expect_true(
     identical(rc_groups, "AFRO_region:country"),
-    sprintf(
+    info = sprintf(
       "%s region_country_only fixture: exactly one sd row scoped to AFRO_region:country (got %s)",
       trk_nm,
       paste(rc_groups, collapse = ", ")
@@ -685,9 +683,9 @@ for (trk_nm in c("gate_occ", "gate_dur")) {
   )
 
   adm1_groups <- .sd_groups(trk[["adm1_only::default"]])
-  expect(
+  expect_true(
     identical(adm1_groups, "AFRO_region:country:ADM1"),
-    sprintf(
+    info = sprintf(
       "%s adm1_only fixture: exactly one sd row scoped to AFRO_region:country:ADM1 (got %s)",
       trk_nm,
       paste(adm1_groups, collapse = ", ")
@@ -715,9 +713,9 @@ for (trk_nm in c("real_occ", "real_dur", "real_size", "real_mon")) {
   }
   if (multi_tier_hit) break
 }
-expect(
+expect_true(
   multi_tier_hit,
-  "at least one real config shows both region/country- and ADM1-tier sd rows"
+  info = "at least one real config shows both region/country- and ADM1-tier sd rows"
 )
 
 # Every occurrence / duration config with basehaz_poisson cyclic/seasonal, and
@@ -747,29 +745,29 @@ occ_smooth_keys <- grep(
   names(gate_occ),
   value = TRUE
 )
-expect(
+expect_true(
   all(vapply(
     gate_occ[occ_smooth_keys],
     function(p) length(.sds_rows(p)) == 1L,
     logical(1)
   )),
-  "gate_occ: every fixture with an absent basehaz_poisson (-> default 'seasonal') emits exactly one sds row"
+  info = "gate_occ: every fixture with an absent basehaz_poisson (-> default 'seasonal') emits exactly one sds row"
 )
 occ_factor_keys <- grep("::basehaz_factor$", names(gate_occ), value = TRUE)
-expect(
+expect_true(
   all(vapply(
     gate_occ[occ_factor_keys],
     function(p) length(.sds_rows(p)) == 0L,
     logical(1)
   )),
-  "gate_occ: basehaz_poisson = 'factor' emits no sds row"
+  info = "gate_occ: basehaz_poisson = 'factor' emits no sds row"
 )
-expect(
+expect_true(
   identical(
     unique(unlist(lapply(gate_occ[occ_smooth_keys], .sds_rows))),
     .PRIOR_DEFAULTS$occurrence$sds
   ),
-  sprintf(
+  info = sprintf(
     "gate_occ: sds default is brms's own package default (%s)",
     .PRIOR_DEFAULTS$occurrence$sds
   )
@@ -778,42 +776,45 @@ expect(
 # -- fixtures: duration (gate driven by the seas_terms string in `parts`) ------
 dur_smooth_keys <- grep("^smooth_seas::", names(gate_dur), value = TRUE)
 dur_flat_keys <- setdiff(names(gate_dur), dur_smooth_keys)
-expect(
+expect_true(
   all(vapply(
     gate_dur[dur_smooth_keys],
     function(p) length(.sds_rows(p)) == 1L,
     logical(1)
   )),
-  "gate_dur: the smooth_seas fixture emits exactly one sds row"
+  info = "gate_dur: the smooth_seas fixture emits exactly one sds row"
 )
-expect(
+expect_true(
   all(vapply(
     gate_dur[dur_flat_keys],
     function(p) length(.sds_rows(p)) == 0L,
     logical(1)
   )),
-  "gate_dur: every fixture without a smooth seas_term emits no sds row"
+  info = "gate_dur: every fixture without a smooth seas_term emits no sds row"
 )
 
 # -- fixtures: size / monthly (gate driven by seasonal_term) -------------------
 for (trk_nm in c("slope_size", "slope_mon")) {
   trk <- get(trk_nm)
-  expect(
+  expect_true(
     length(.sds_rows(trk[["slopes-FALSE::phi-constant::seas-cyclic"]])) == 1L,
-    sprintf("%s: seasonal_term = 'cyclic' emits exactly one sds row", trk_nm)
+    info = sprintf(
+      "%s: seasonal_term = 'cyclic' emits exactly one sds row",
+      trk_nm
+    )
   )
-  expect(
+  expect_true(
     length(.sds_rows(trk[["slopes-FALSE::phi-constant::seas-harmonic2"]])) ==
       0L,
-    sprintf("%s: seasonal_term = 'harmonic2' emits no sds row", trk_nm)
+    info = sprintf("%s: seasonal_term = 'harmonic2' emits no sds row", trk_nm)
   )
   # Pinned: a bs='cc' basis has an empty null space, so brms
   # creates no class="b" coefficient for it -- .prior_config_slopes()'s
   # exclusion of "cyclic" from has_slopes is correct, not an oversight.
   p_cyc <- trk[["slopes-FALSE::phi-constant::seas-cyclic"]]
-  expect(
+  expect_true(
     sum(p_cyc$class == "b") == 0L,
-    sprintf(
+    info = sprintf(
       "%s: a cyclic seasonal_term adds an sds row but no class='b' row",
       trk_nm
     )
@@ -821,19 +822,19 @@ for (trk_nm in c("slope_size", "slope_mon")) {
 }
 
 # -- config override -----------------------------------------------------------
-expect(
+expect_true(
   identical(
     .sds_rows(gate_occ[["no_re::custom_priors"]]),
     BRMS_CFG_VARIANTS$custom_priors$prior_sds
   ),
-  "gate_occ: brms_cfg$prior_sds override is honoured"
+  info = "gate_occ: brms_cfg$prior_sds override is honoured"
 )
-expect(
+expect_true(
   identical(
     .sds_rows(gate_dur[["smooth_seas::custom_priors"]]),
     BRMS_CFG_VARIANTS$custom_priors$prior_sds
   ),
-  "gate_dur: brms_cfg$prior_sds override is honoured"
+  info = "gate_dur: brms_cfg$prior_sds override is honoured"
 )
 
 # -- all real configs, both directions ----------------------------------------
@@ -853,9 +854,9 @@ for (pair in list(
   )
   want <- vapply(expect_l[keys], isTRUE, logical(1))
   mism <- keys[got != want]
-  expect(
+  expect_true(
     length(mism) == 0L,
-    sprintf(
+    info = sprintf(
       "%s: sds row present iff the config's formula has a smooth (%d/%d with smooth; mismatches: %s)",
       pair[1],
       sum(want),
@@ -878,17 +879,17 @@ for (pair in list(
 # not move (the golden comparison above already pins that).
 cat("\n[6] legacy prior_sd superseded by both tier keys (E9)\n")
 
-expect(
+expect_true(
   length(SD_SUPERSEDED) == 0L,
-  sprintf(
+  info = sprintf(
     "no real config raises prior_sd_superseded (%d did: %s)",
     length(SD_SUPERSEDED),
     paste(head(names(SD_SUPERSEDED), 3), collapse = ", ")
   )
 )
-expect(
+expect_true(
   N_TIERS_AND_LEGACY > 0L,
-  sprintf(
+  info = sprintf(
     "the silent case is exercised: %d real brms blocks set both tiers and prior_sd",
     N_TIERS_AND_LEGACY
   )
@@ -910,26 +911,26 @@ TIERS <- list(
 for (trk in names(.PRIOR_DEFAULTS)) {
   stale <- c(TIERS, list(prior_sd = "cauchy(0, 1)"))
   n <- .n_sd_warn(s <- .prior_strings(stale, trk))
-  expect(
+  expect_true(
     n == 1L,
-    sprintf(
+    info = sprintf(
       "%s: both tiers + prior_sd cauchy(0, 1) -> one warning (got %d)",
       trk,
       n
     )
   )
-  expect(
+  expect_true(
     identical(s$sd_region_country, TIERS$prior_sd_region_country) &&
       identical(s$sd_adm1, TIERS$prior_sd_adm1),
-    sprintf("%s: the tiers still win over the warned prior_sd", trk)
+    info = sprintf("%s: the tiers still win over the warned prior_sd", trk)
   )
   # The default, also with other spacing, is silent.
   dflt <- .PRIOR_DEFAULTS[[trk]]$sd_region_country
   for (v in c(dflt, gsub(" ", "", dflt, fixed = TRUE))) {
     n <- .n_sd_warn(.prior_strings(c(TIERS, list(prior_sd = v)), trk))
-    expect(
+    expect_true(
       n == 0L,
-      sprintf(
+      info = sprintf(
         "%s: both tiers + prior_sd '%s' (the default) -> silent (got %d)",
         trk,
         v,
@@ -942,9 +943,13 @@ for (trk in names(.PRIOR_DEFAULTS)) {
     list(prior_sd_adm1 = "normal(0, 0.2)", prior_sd = "cauchy(0, 1)"),
     trk
   ))
-  expect(
+  expect_true(
     n == 0L,
-    sprintf("%s: one tier + prior_sd cauchy(0, 1) -> silent (got %d)", trk, n)
+    info = sprintf(
+      "%s: one tier + prior_sd cauchy(0, 1) -> silent (got %d)",
+      trk,
+      n
+    )
   )
 }
 
@@ -954,9 +959,9 @@ n <- .n_sd_warn(dur_priors_fn(
   GATE_FIXTURES$re_uncorrelated,
   c(TIERS, list(prior_sd = "cauchy(0, 1)"))
 ))
-expect(
+expect_true(
   n == 1L,
-  sprintf(
+  info = sprintf(
     "build_duration_priors(): both tiers + prior_sd cauchy(0, 1) -> one warning (got %d)",
     n
   )
@@ -975,9 +980,9 @@ for (fx_nm in names(GATE_FIXTURES)) {
       GATE_FIXTURES[[fx_nm]],
       BRMS_CFG_VARIANTS$custom_priors
     ))
-  expect(
+  expect_true(
     n == 0L,
-    sprintf(
+    info = sprintf(
       "custom_priors (legacy prior_sd only) x %s -> silent (got %d)",
       fx_nm,
       n
@@ -985,8 +990,4 @@ for (fx_nm in names(GATE_FIXTURES)) {
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
-message("PASS  test_prior_builder_golden")
+test_done()

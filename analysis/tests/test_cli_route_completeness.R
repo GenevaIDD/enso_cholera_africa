@@ -15,8 +15,6 @@ source("analysis/utils/base.R") # `%||%`
 source("analysis/utils/config.R")
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 cat("# CLI route completeness (enforce_options -> .CLI_ROUTE)\n")
@@ -216,9 +214,9 @@ cat("\n[1] enforce_options literal in this table matches the script on disk\n")
 
 for (w in WORKER_SCRIPTS) {
   on_disk <- .extract_enforce_options(w$script)
-  expect(
+  expect_true(
     setequal(on_disk, w$enforce),
-    sprintf(
+    info = sprintf(
       "%s: table's enforce list matches script (on disk: %s | table: %s)",
       w$script,
       paste(sort(on_disk), collapse = ","),
@@ -232,9 +230,9 @@ cat("\n[2] every enforce_options flag routes or is a shared top-level key\n")
 
 for (w in WORKER_SCRIPTS) {
   route <- .CLI_ROUTE[[w$model]][[w$backend]]
-  expect(
+  expect_true(
     !is.null(route),
-    sprintf(
+    info = sprintf(
       "%s.%s: .CLI_ROUTE has an entry for this (model, backend) pair",
       w$model,
       w$backend
@@ -250,9 +248,9 @@ for (w in WORKER_SCRIPTS) {
     if (key %in% KNOWN_UNROUTED) {
       next
     }
-    expect(
+    expect_true(
       flag %in% names(route),
-      sprintf(
+      info = sprintf(
         "%s: '%s' has a .CLI_ROUTE entry (would otherwise be silently dropped)",
         key,
         flag
@@ -278,15 +276,12 @@ for (w in WORKER_SCRIPTS) {
     }
   }
 }
-expect(
+expect_true(
   length(still_missing) == 0L,
-  sprintf(
+  info = sprintf(
     "no KNOWN_UNROUTED entry now routes cleanly (stale entries: %s)",
     paste(still_missing, collapse = ", ")
   )
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

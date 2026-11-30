@@ -15,8 +15,6 @@ suppressPackageStartupMessages({
   library(tibble)
   library(qs2)
 })
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 source("analysis/utils/results_core.R")
 source("analysis/utils/results_derive.R")
@@ -92,20 +90,20 @@ man <- list(
 #     that holds it; results_run_configs() lists every unit config (v2) and
 #     keeps the v1 order (per group: forecast, then each set).
 cat("\n[1] run lookups\n")
-expect(
+expect_true(
   identical(group_run_tag(man, "enso_east", "forecast"), "fc_eh") &&
     identical(
       group_run_tag(man, "enso_horn", "counterfactual", "neutral"),
       "cf_eh_neutral"
     ),
-  "fit group -> its unit's run tags"
+  info = "fit group -> its unit's run tags"
 )
-expect(
+expect_true(
   identical(
     unname(results_run_configs(man, c("enso_east", "enso_horn"), "neutral")),
     c(file.path(td, "fc_eh.yml"), file.path(td, "cf_eh_neutral.yml"))
   ),
-  "v2: one entry per unit (forecast, set)"
+  info = "v2: one entry per unit (forecast, set)"
 )
 man1 <- list(
   groups = list(
@@ -123,12 +121,12 @@ man1 <- list(
     )
   )
 )
-expect(
+expect_true(
   identical(
     unname(results_run_configs(man1, c("a", "b"), c("all", "nina"))),
     c("fa", "ca", "cn", "fb", "cb", "cnb")
   ),
-  "v1: per group, forecast then each set (order unchanged)"
+  info = "v1: per group, forecast then each set (order unchanged)"
 )
 
 # [2] load_group_arm_runs() on a unit mixing two fit groups: one load per unit
@@ -147,44 +145,44 @@ r <- suppressMessages(load_group_arm_runs(
   as.Date("2026-11-01")
 ))
 cm <- bind_rows(r$country_month)
-expect(
+expect_true(
   setequal(cm$enso_group, c("enso_east", "enso_horn")) &&
     all(cm$enso_group[cm$country == "KEN"] == "enso_east"),
-  "rows relabelled with the country's fit group"
+  info = "rows relabelled with the country's fit group"
 )
-expect(
+expect_true(
   max(cm$month[cm$country == "KEN"]) == as.Date("2027-01-01") &&
     max(cm$month[cm$country == "ETH"]) == as.Date("2027-06-01"),
-  "each country stops at its firm horizon"
+  info = "each country stops at its firm horizon"
 )
-expect(
+expect_true(
   setequal(unique(cm$run), c("forecast", "counterfactual")) &&
     all(cm$unit == "eh"),
-  "both arms, unit column"
+  info = "both arms, unit column"
 )
-expect(
+expect_true(
   identical(
     r$group_horizon,
     c(enso_east = "2027-01-01", enso_horn = "2027-06-01")
   ),
-  "group_horizon = firm"
+  info = "group_horizon = firm"
 )
-expect(
+expect_true(
   all(
     as.character(cm$group_horizon_end[cm$enso_group == "enso_east"]) ==
       "2027-01-01"
   ),
-  "group_horizon_end per row"
+  info = "group_horizon_end per row"
 )
-expect(
+expect_true(
   identical(sort(r$gids$enso_group), c("enso_east", "enso_horn")) &&
     all(r$gids$unit == "eh"),
-  "gids carry group + unit"
+  info = "gids carry group + unit"
 )
 am <- bind_rows(r$adm1_month)
-expect(
+expect_true(
   max(am$month[startsWith(am$adm1_unit, "KEN")]) == as.Date("2027-01-01"),
-  "adm1 rows censored too"
+  info = "adm1 rows censored too"
 )
 r1 <- suppressMessages(load_group_arm_runs(
   ctx,
@@ -192,9 +190,9 @@ r1 <- suppressMessages(load_group_arm_runs(
   "neutral",
   as.Date("2026-11-01")
 ))
-expect(
+expect_true(
   all(bind_rows(r1$country_month)$enso_group == "enso_horn"),
-  "only the requested groups are returned"
+  info = "only the requested groups are returned"
 )
 
 cat(
@@ -212,18 +210,18 @@ rx <- suppressMessages(load_group_arm_runs(
   as.Date("2026-11-01")
 ))
 cx2 <- bind_rows(rx$country_month)
-expect(
+expect_true(
   max(cx2$month[cx2$country == "KEN"]) == as.Date("2027-04-01") &&
     max(cx2$month[cx2$country == "ETH"]) == as.Date("2027-06-01"),
-  "KEN read on to its end in the Africa window (2027-04), ETH still to its firm horizon"
+  info = "KEN read on to its end in the Africa window (2027-04), ETH still to its firm horizon"
 )
-expect(
+expect_true(
   all(
     as.character(cx2$group_horizon_end[cx2$enso_group == "enso_east"]) ==
       "2027-01-01"
   ) &&
     identical(rx$group_horizon, r$group_horizon),
-  "group_horizon_end / group_horizon stay the firm horizons"
+  info = "group_horizon_end / group_horizon stay the firm horizons"
 )
 ctx$AFRICA_WIN <- NULL
 
@@ -238,14 +236,14 @@ rf <- suppressMessages(load_group_arm_runs(
   as.Date("2026-11-01")
 ))
 cf <- bind_rows(rf$country_month)
-expect(
+expect_true(
   "beyond_firm_horizon" %in%
     names(cf) &&
     max(cf$month[cf$country == "KEN"]) > as.Date("2027-01-01") &&
     all(cf$beyond_firm_horizon[
       cf$country == "KEN" & cf$month > as.Date("2027-01-01")
     ]),
-  "flag keeps the later months, flagged"
+  info = "flag keeps the later months, flagged"
 )
 
 # [4] a stamp predating beyond_firm_horizon is read as "drop" (no
@@ -265,15 +263,15 @@ old_stamp <- list(
     thresholds = list()
   )
 )
-expect(
+expect_true(
   length(.results_decision_diff(old_stamp, res)) == 0L,
-  "stamp without the key reads as 'drop'"
+  info = "stamp without the key reads as 'drop'"
 )
 res_f <- res
 res_f$scope$beyond_firm_horizon <- "flag"
-expect(
+expect_true(
   length(.results_decision_diff(old_stamp, res_f)) == 1L,
-  "'flag' against an old stamp re-derives"
+  info = "'flag' against an old stamp re-derives"
 )
 
 # [5] per-arm launches: manifest_arm_launches() from the manifest keys or,
@@ -281,26 +279,26 @@ expect(
 #     stitch / common_start.
 cat("\n[5] per-arm launches\n")
 al <- manifest_arm_launches(man)
-expect(
+expect_true(
   nrow(al) == 2L &&
     all(al$source == "config") &&
     all(al$launch == as.Date("2026-11-01")),
-  "v2 manifest without launch keys: launches from the configs' horizon.start"
+  info = "v2 manifest without launch keys: launches from the configs' horizon.start"
 )
 man_k <- man
 man_k$units$eh$factual_launch <- "2027-01-01"
 man_k$units$eh$counterfactual_sets$neutral$launch <- "2026-11-01"
 al_k <- manifest_arm_launches(man_k)
-expect(
+expect_true(
   all(al_k$source == "manifest") &&
     identical(format(al_k$launch[al_k$arm == "factual"]), "2027-01-01"),
-  "launch keys read from the manifest"
+  info = "launch keys read from the manifest"
 )
-expect(
+expect_true(
   manifest_attrib_start(man_k) == as.Date("2026-11-01") &&
     manifest_attrib_start(man_k, alignment = "common_start") ==
       as.Date("2027-01-01"),
-  "stitch = earlier launch, common_start = later launch"
+  info = "stitch = earlier launch, common_start = later launch"
 )
 man_bad <- man_k
 man_bad$units$eh$counterfactual_sets$neutral$launch <- "2027-03-01"
@@ -311,11 +309,11 @@ e <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   !is.null(e) && grepl("after the factual arm", e, fixed = TRUE),
-  "counterfactual launching later refused"
+  info = "counterfactual launching later refused"
 )
-expect(
+expect_true(
   identical(
     smoothing_parts_dir_of("generated_data/sim_spatpomp/h_run/cache/"),
     "generated_data/sim_spatpomp/h_run/parts"
@@ -327,7 +325,7 @@ expect(
       },
       error = function(e) 1
     )),
-  "smoothing_parts_dir_of(): cache/ -> parts/, anything else refused"
+  info = "smoothing_parts_dir_of(): cache/ -> parts/, anything else refused"
 )
 
 # [6] load_sim_run_stitched(): the months before the factual launch come from
@@ -401,47 +399,47 @@ cell <- function(rid, ctry, m, col) {
     cmst$replicate_id == rid & cmst$country == ctry & cmst$month == as.Date(m)
   ]
 }
-expect(
+expect_true(
   identical(cell(1L, "KEN", "2026-11-01", "n_cases"), 10) &&
     identical(cell(1L, "KEN", "2026-11-01", "n_outbreaks"), 1L) &&
     identical(cell(1L, "KEN", "2026-12-01", "n_cases"), 5) &&
     identical(cell(3L, "KEN", "2026-11-01", "n_cases"), 10) &&
     identical(cell(2L, "ETH", "2026-12-01", "n_cases"), 7) &&
     identical(cell(2L, "ETH", "2026-12-01", "n_outbreaks"), 1L),
-  "prefix = the paired smoothing replicate's events (one smoothing replicate may feed two)"
+  info = "prefix = the paired smoothing replicate's events (one smoothing replicate may feed two)"
 )
-expect(
+expect_true(
   sum(cmst$n_cases[
     cmst$replicate_id == 4L & cmst$month < as.Date("2027-01-01")
   ]) ==
     0,
-  "smoothing events before the window are not stitched in"
+  info = "smoothing events before the window are not stitched in"
 )
-expect(
+expect_true(
   sum(cmst$month < as.Date("2027-01-01")) == 4L * 2L * 2L,
-  "prefix is a full replicate x country x month grid (zero-filled)"
+  info = "prefix is a full replicate x country x month grid (zero-filled)"
 )
 fc_rows <- function(x) {
   x %>%
     filter(month >= as.Date("2027-01-01")) %>%
     arrange(replicate_id, country, month)
 }
-expect(
+expect_true(
   identical(fc_rows(cmst), fc_rows(pl$country_month)) &&
     identical(names(cmst), names(pl$country_month)) &&
     identical(names(st$adm1_month), names(pl$adm1_month)),
-  "forecast months untouched, same columns as load_sim_run_monthly()"
+  info = "forecast months untouched, same columns as load_sim_run_monthly()"
 )
-expect(
+expect_true(
   min(st$adm1_month$month) == as.Date("2026-11-01") &&
     identical(st$gids, pl$gids),
-  "ADM1 table stitched over the window too; simulated gids unchanged"
+  info = "ADM1 table stitched over the window too; simulated gids unchanged"
 )
-expect(
+expect_true(
   identical(st$stitch$months, as.Date(c("2026-11-01", "2026-12-01"))),
-  "stitch element names the prefix months"
+  info = "stitch element names the prefix months"
 )
-expect(
+expect_true(
   identical(
     load_sim_run_stitched(
       SIM,
@@ -453,7 +451,7 @@ expect(
     ),
     pl
   ),
-  "window starting at the factual launch: identical to load_sim_run_monthly()"
+  info = "window starting at the factual launch: identical to load_sim_run_monthly()"
 )
 e <- tryCatch(
   {
@@ -469,9 +467,9 @@ e <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   !is.null(e) && grepl("handoff_map.csv", e, fixed = TRUE),
-  "a run without handoff_map.csv is refused"
+  info = "a run without handoff_map.csv is refused"
 )
 sev_foreign <- sev
 sev_foreign$rep_ids <- 1:2
@@ -489,11 +487,11 @@ e <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   !is.null(e) && grepl("another smoothing run", e, fixed = TRUE),
-  "a map naming a foreign smoothing replicate is refused"
+  info = "a map naming a foreign smoothing replicate is refused"
 )
-expect(
+expect_true(
   identical(
     load_arm_run(
       SIM,
@@ -509,7 +507,7 @@ expect(
     ),
     load_sim_run_monthly(SIM, "fc_st", "2026-11-01", "2027-03-01")
   ),
-  "load_arm_run(): a counterfactual is read plainly"
+  info = "load_arm_run(): a counterfactual is read plainly"
 )
 # 09 path: v2 manifest, factual launched 2027-01, counterfactual 2026-11.
 man_s <- man
@@ -544,20 +542,20 @@ for (al_mode in c("stitch", "common_start")) {
   ))
   f2 <- bind_rows(r2$country_month) %>% filter(run == "forecast")
   if (al_mode == "stitch") {
-    expect(
+    expect_true(
       w$attrib_start == as.Date("2026-11-01") &&
         min(f2$month) == as.Date("2026-11-01") &&
         length(r2$stitch) == 1L &&
         identical(w$ratio_label, "ENSO + post-handoff information"),
-      "09 loader, stitch: window from the counterfactual launch, factual arm stitched"
+      info = "09 loader, stitch: window from the counterfactual launch, factual arm stitched"
     )
   } else {
-    expect(
+    expect_true(
       w$attrib_start == as.Date("2027-01-01") &&
         min(f2$month) == as.Date("2027-01-01") &&
         !length(r2$stitch) &&
         is.null(w$smoothing_events),
-      "09 loader, common_start: window from the factual launch, no stitch, no smoothing read"
+      info = "09 loader, common_start: window from the factual launch, no stitch, no smoothing read"
     )
   }
 }
@@ -578,15 +576,15 @@ old7 <- list(
     thresholds = list()
   )
 )
-expect(
+expect_true(
   length(.results_decision_diff(old7, res7)) == 0L,
-  "stamp without the key reads as 'stitch'"
+  info = "stamp without the key reads as 'stitch'"
 )
 res7c <- res7
 res7c$derivation$arm_alignment <- "common_start"
-expect(
+expect_true(
   length(.results_decision_diff(old7, res7c)) == 1L,
-  "'common_start' against an old stamp re-derives"
+  info = "'common_start' against an old stamp re-derives"
 )
 
 # [8] attribution factual: a stamp predating inputs.attrib_manifest reads as
@@ -608,15 +606,15 @@ old8 <- list(
     thresholds = list()
   )
 )
-expect(
+expect_true(
   length(.results_decision_diff(old8, res8)) == 0L,
-  "stamp without inputs.attrib_manifest reads as ''"
+  info = "stamp without inputs.attrib_manifest reads as ''"
 )
 res8a <- res8
 res8a$inputs$attrib_manifest <- "analysis/configs/forecast_attribution_x.yml"
-expect(
+expect_true(
   length(.results_decision_diff(old8, res8a)) == 1L,
-  "an attribution manifest against an old stamp re-derives"
+  info = "an attribution manifest against an old stamp re-derives"
 )
 # The attribution view of man_k: the factual launches with the counterfactual.
 man_a <- man_k
@@ -640,38 +638,38 @@ ctx8 <- list2env(
   parent = emptyenv()
 )
 cx <- results_attrib_ctx(ctx8)
-expect(
+expect_true(
   identical(cx$MAN$units$eh$factual_launch, "2026-11-01") &&
     identical(cx$MANIFEST_PATH, "fa.yml") &&
     identical(ctx8$MAN$units$eh$factual_launch, "2027-01-01"),
-  "results_attrib_ctx(): a copy reading the attribution manifest; the context is untouched"
+  info = "results_attrib_ctx(): a copy reading the attribution manifest; the context is untouched"
 )
-expect(
+expect_true(
   identical(results_attrib_manifest_files(cx), c("fa.yml", "fh.yml")) &&
     identical(results_attrib_manifest_files(ctx8), "fh.yml"),
-  "results_attrib_manifest_files(): both manifests under the attribution context, one otherwise"
+  info = "results_attrib_manifest_files(): both manifests under the attribution context, one otherwise"
 )
-expect(
+expect_true(
   display_factual_start(cx, "enso_east", "neutral") == as.Date("2027-01-01") &&
     manifest_arm_starts(cx$MAN, "enso_east", "neutral")$factual ==
       as.Date("2026-11-01"),
-  "display_factual_start(): the displayed factual's launch, under the attribution context too"
+  info = "display_factual_start(): the displayed factual's launch, under the attribution context too"
 )
 ctx8f <- list2env(as.list(ctx8), parent = emptyenv())
 ctx8f$ATTRIB_FACTUAL <- "forecast"
-expect(
+expect_true(
   identical(results_attrib_ctx(ctx8f), ctx8f),
-  "results_attrib_ctx(): unchanged without an attribution factual"
+  info = "results_attrib_ctx(): unchanged without an attribution factual"
 )
 cells <- .cell_starts(attrib_cells(
   cx,
   as.Date("2026-11-01"),
   display_factual_start(cx, "enso_east", "neutral")
 ))
-expect(
+expect_true(
   cells[["attribution"]] == as.Date("2026-11-01") &&
     cells[["post_fork"]] == as.Date("2027-01-01"),
-  "post_fork starts at the displayed factual's launch, not the attribution factual's"
+  info = "post_fork starts at the displayed factual's launch, not the attribution factual's"
 )
 
 # [9] a stamp holding a quoted "60" (older aligner output) reads as the
@@ -691,17 +689,17 @@ old9 <- list(
     thresholds = list()
   )
 )
-expect(
+expect_true(
   length(.results_decision_diff(old9, res9)) == 0L,
-  "stamp \"60\" vs config 60L: no decision diff"
+  info = "stamp \"60\" vs config 60L: no decision diff"
 )
 res9b <- res9
 res9b$inputs$episode_national_zero_threshold <- 50L
 d9 <- .results_decision_diff(old9, res9b)
-expect(
+expect_true(
   length(d9) == 1L &&
     grepl("episode_national_zero_threshold", d9, fixed = TRUE),
-  "stamp \"60\" vs config 50L: one diff, on the threshold"
+  info = "stamp \"60\" vs config 50L: one diff, on the threshold"
 )
 
 # [10] table S13's simulation environment: sim_software_versions() (R,
@@ -714,17 +712,17 @@ expect(
 #      counterfactual.
 cat("\n[10] simulation software (table S13)\n")
 sv <- sim_software_versions()
-expect(
+expect_true(
   is.list(sv) &&
     identical(names(sv)[1:2], c("R", "platform")) &&
     !"CmdStan" %in% names(sv) &&
     all(c("spatPomp", "pomp") %in% names(sv)) &&
     identical(names(sv)[-(1:2)], SIM_SOFTWARE_PKGS),
-  "sim_software_versions(): R, platform and SIM_SOFTWARE_PKGS as a named list, no CmdStan"
+  info = "sim_software_versions(): R, platform and SIM_SOFTWARE_PKGS as a named list, no CmdStan"
 )
-expect(
+expect_true(
   identical(software_versions()$software[1:3], c("R", "platform", "CmdStan")),
-  "software_versions() default rows unchanged (R, platform, CmdStan first)"
+  info = "software_versions() default rows unchanged (R, platform, CmdStan first)"
 )
 mk_run <- function(tag, software = NULL, meta = TRUE) {
   md <- file.path(td, "s13", tag, "merged")
@@ -753,37 +751,37 @@ runs10 <- list(
   attribution = list(eh = mk_run("at10", meta = FALSE))
 )
 sv10 <- report_software_sim_versions(runs10)
-expect(
+expect_true(
   identical(names(sv10), c("arm", "unit", "software", "version")),
-  "columns arm, unit, software, version"
+  info = "columns arm, unit, software, version"
 )
-expect(
+expect_true(
   nrow(dplyr::filter(sv10, arm == "forecast")) == 8L &&
     nrow(dplyr::filter(sv10, arm == "counterfactual", unit == "eh")) == 4L,
-  "one row per arm x unit x software; the two sets' identical eh rows are one"
+  info = "one row per arm x unit x software; the two sets' identical eh rows are one"
 )
 na10 <- dplyr::filter(sv10, is.na(software))
-expect(
+expect_true(
   nrow(na10) == 2L &&
     setequal(
       paste(na10$arm, na10$unit),
       c("counterfactual wu", "attribution eh")
     ) &&
     all(is.na(na10$version)),
-  "NA row for a run without `software` (an older run) and one without partition_meta.yml"
+  info = "NA row for a run without `software` (an older run) and one without partition_meta.yml"
 )
-expect(
+expect_true(
   identical(
     sv10$version[
       sv10$arm == "forecast" & sv10$unit == "eh" & sv10$software == "spatPomp"
     ],
     "0.36.0"
   ),
-  "the recorded version is read as is"
+  info = "the recorded version is read as is"
 )
-expect(
+expect_true(
   nrow(report_software_sim_versions(list())) == 0L,
-  "no runs: an empty table with the same columns"
+  info = "no runs: an empty table with the same columns"
 )
 ctx10 <- list2env(
   list(
@@ -796,23 +794,21 @@ ctx10 <- list2env(
   parent = emptyenv()
 )
 r10 <- .report_software_sim_runs(ctx10)
-expect(
+expect_true(
   identical(names(r10), c("forecast", "counterfactual")) &&
     identical(names(r10$forecast), "eh") &&
     identical(r10$counterfactual$eh$config, file.path(td, "cf_eh_neutral.yml")),
-  ".report_software_sim_runs(): forecast + each set's counterfactual; no attribution arm without its own factual"
+  info = ".report_software_sim_runs(): forecast + each set's counterfactual; no attribution arm without its own factual"
 )
 ctx10$ATTRIB_FACTUAL <- "attrib"
-expect(
+expect_true(
   identical(
     names(.report_software_sim_runs(ctx10)),
     c("forecast", "attribution", "counterfactual")
   ),
-  "the attribution factual is its own arm when it is its own run"
+  info = "the attribution factual is its own arm when it is its own run"
 )
 
 unlink(td, recursive = TRUE)
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+
+test_done()

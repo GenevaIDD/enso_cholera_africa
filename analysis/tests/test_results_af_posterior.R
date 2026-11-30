@@ -19,8 +19,6 @@ source("analysis/utils/gid.R")
 source("analysis/utils/population.R")
 source("analysis/utils/results_derive.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 cat("# posterior attributable fraction\n")
 near <- function(a, b, tol) isTRUE(abs(a - b) <= tol)
@@ -114,17 +112,17 @@ out <- af_posterior_tables(
 )
 g <- dplyr::filter(out$scope, metric == "cases", level == "region", key == "g")
 tq <- unname(quantile(sy$af_true$g, c(.025, .975)))
-expect(
+expect_true(
   nrow(g) == 1L && g$n_draws == 99L && g$n_min == 50L,
-  "region g: 99 draws, 50 replicates per unit and draw"
+  info = "region g: 99 draws, 50 replicates per unit and draw"
 )
-expect(
+expect_true(
   g$af_noise_share > 0 && g$af_noise_share < 1,
-  sprintf("noise share in (0, 1): %.2f", g$af_noise_share)
+  info = sprintf("noise share in (0, 1): %.2f", g$af_noise_share)
 )
-expect(
+expect_true(
   near(g$af_adj_lo, tq[1], 0.06) && near(g$af_adj_hi, tq[2], 0.06),
-  sprintf(
+  info = sprintf(
     "adjusted 95%% [%.2f, %.2f] recovers the true [%.2f, %.2f] (+/- 0.06)",
     g$af_adj_lo,
     g$af_adj_hi,
@@ -132,15 +130,15 @@ expect(
     tq[2]
   )
 )
-expect(
+expect_true(
   g$af_raw_lo < g$af_adj_lo && g$af_raw_hi > g$af_adj_hi,
-  "the raw interval is wider (it carries the noise)"
+  info = "the raw interval is wider (it carries the noise)"
 )
-expect(
+expect_true(
   g$af_adj_lo <= g$af_adj_med &&
     g$af_adj_med <= g$af_adj_hi &&
     g$af_adj_q25 <= g$af_adj_q75,
-  "adjusted quantiles ordered"
+  info = "adjusted quantiles ordered"
 )
 sy_q <- synth(nb_size = 50) # little epidemic noise: raw ~ adjusted ~ truth
 gq <- dplyr::filter(
@@ -156,10 +154,10 @@ gq <- dplyr::filter(
   level == "region",
   key == "g"
 )
-expect(
+expect_true(
   gq$af_noise_share < g$af_noise_share &&
     near(gq$af_raw_hi, gq$af_adj_hi, 0.03),
-  sprintf(
+  info = sprintf(
     "less epidemic noise -> smaller share (%.2f < %.2f), raw ~ adjusted",
     gq$af_noise_share,
     g$af_noise_share
@@ -177,13 +175,13 @@ mean_by_draw <- sy$p %>%
   dplyr::group_by(enso_group, draw) %>%
   dplyr::summarise(f = sum(f), cf = sum(cf), .groups = "drop")
 mg <- dplyr::filter(mean_by_draw, enso_group == "g")
-expect(
+expect_true(
   near(g$af_pool, 1 - sum(mg$cf) / sum(mg$f), 1e-12),
-  "region AF_pool = 1 - sum CF_d / sum F_d"
+  info = "region AF_pool = 1 - sum CF_d / sum F_d"
 )
-expect(
+expect_true(
   near(g$an_pool, mean(mg$f - mg$cf), 1e-9),
-  "region AN_pool = mean over draws of F_d - CF_d"
+  info = "region AN_pool = mean over draws of F_d - CF_d"
 )
 dg <- dplyr::filter(
   out$draws,
@@ -192,24 +190,24 @@ dg <- dplyr::filter(
   key == "g"
 ) %>%
   dplyr::arrange(draw)
-expect(
+expect_true(
   isTRUE(all.equal(dg$af, 1 - mg$cf / mg$f)) &&
     isTRUE(all.equal(dg$an, mg$f - mg$cf)),
-  "per-draw table: AF_d, AN_d of the unit means summed at the same draw"
+  info = "per-draw table: AF_d, AN_d of the unit means summed at the same draw"
 )
 afr <- dplyr::filter(out$scope, metric == "cases", level == "continent")
 gm <- mean_by_draw %>%
   dplyr::group_by(enso_group) %>%
   dplyr::summarise(f = mean(f), cf = mean(cf))
-expect(
+expect_true(
   near(afr$af_pool, 1 - sum(gm$cf) / sum(gm$f), 1e-12) &&
     afr$n_draws == 99L &&
     is.na(afr$n_mc),
-  "Africa (joint): pool of the group means; n_draws = the design's draws, no n_mc"
+  info = "Africa (joint): pool of the group means; n_draws = the design's draws, no n_mc"
 )
-expect(
+expect_true(
   is.na(g$n_mc) && is.finite(g$af_noise_share_iqr) && g$af_noise_share_iqr > 0,
-  "region rows: no n_mc; robust (IQR) noise share as a diagnostic column"
+  info = "region rows: no n_mc; robust (IQR) noise share as a diagnostic column"
 )
 da <- dplyr::filter(out$draws, metric == "cases", level == "continent") %>%
   dplyr::arrange(draw)
@@ -217,9 +215,9 @@ ma <- mean_by_draw %>%
   dplyr::group_by(draw) %>%
   dplyr::summarise(f = sum(f), cf = sum(cf)) %>%
   dplyr::arrange(draw)
-expect(
+expect_true(
   nrow(da) == 99L && isTRUE(all.equal(da$af, 1 - ma$cf / ma$f)),
-  "Africa (joint) per-draw rows: AF_d of the summed unit means at the same draw d"
+  info = "Africa (joint) per-draw rows: AF_d of the summed unit means at the same draw d"
 )
 oi <- af_posterior_tables(
   sy$reps,
@@ -231,22 +229,22 @@ oi <- af_posterior_tables(
   africa = "independent"
 )
 ai <- dplyr::filter(oi$scope, metric == "cases", level == "continent")
-expect(
+expect_true(
   ai$n_mc == AF_POST_MC &&
     nrow(dplyr::filter(oi$draws, metric == "cases", level == "continent")) ==
       AF_POST_MC,
-  "Africa (independent, kept side by side): AF_MC combinations"
+  info = "Africa (independent, kept side by side): AF_MC combinations"
 )
-expect(
+expect_true(
   near(ai$af_adj_lo, afr$af_adj_lo, 0.03) &&
     near(ai$af_adj_hi, afr$af_adj_hi, 0.03),
-  "units of different groups are independent here: joint ~ independent Africa interval"
+  info = "units of different groups are independent here: joint ~ independent Africa interval"
 )
 ctry <- dplyr::filter(out$scope, metric == "cases", level == "country")
-expect(
+expect_true(
   setequal(ctry$key, c("AAA", "BBB", "CCC")) &&
     all(ctry$region[ctry$key == "AAA"] == "G"),
-  "country rows keyed by ISO3, region label from group_short"
+  info = "country rows keyed by ISO3, region label from group_short"
 )
 o2 <- af_posterior_tables(
   sy$reps,
@@ -256,7 +254,7 @@ o2 <- af_posterior_tables(
   gs,
   guards = TRUE
 )
-expect(identical(out, o2), "deterministic (fixed Africa seed)")
+expect_true(identical(out, o2), info = "deterministic (fixed Africa seed)")
 ex <- dplyr::distinct(
   dplyr::filter(
     sy$reps,
@@ -279,9 +277,9 @@ og <- af_posterior_tables(
   guards = c(TRUE, FALSE)
 )
 gg <- dplyr::filter(og$scope, metric == "cases", level == "region", key == "g")
-expect(
+expect_true(
   gg$n_min[gg$explosive_guard] == 49L && gg$n_min[!gg$explosive_guard] == 50L,
-  "explosive guard drops replicates 1-3 of group g (draws 1-3 keep 49), not of h"
+  info = "explosive guard drops replicates 1-3 of group g (draws 1-3 keep 49), not of h"
 )
 
 # --- [2b] dependent groups in one unit ---------------------------------------
@@ -366,17 +364,17 @@ an <- dplyr::filter(
   metric == "cases",
   level == "continent"
 )
-expect(
+expect_true(
   near(aj$af_raw_lo, 0.5, 1e-12) && near(aj$af_raw_hi, 0.5, 1e-12),
-  sprintf(
+  info = sprintf(
     "joint: Africa interval [%.3f, %.3f] = the exact 0.5 of every replicate",
     aj$af_raw_lo,
     aj$af_raw_hi
   )
 )
-expect(
+expect_true(
   an$af_raw_hi - an$af_raw_lo > 0.3,
-  sprintf(
+  info = sprintf(
     "independent recombination invents a spread [%.2f, %.2f] (the defect)",
     an$af_raw_lo,
     an$af_raw_hi
@@ -413,11 +411,11 @@ pg <- af_posterior_pairs(
   guard = TRUE,
   guard_scope = "group"
 )
-expect(
+expect_true(
   !any(pu$replicate_id == 1L) &&
     any(pg$replicate_id == 1L & pg$enso_group == "h") &&
     !any(pg$replicate_id == 1L & pg$enso_group == "g"),
-  "guard_scope unit drops the replicate from every group of its unit; group drops it from g only"
+  info = "guard_scope unit drops the replicate from every group of its unit; group drops it from g only"
 )
 
 # --- [2c] unidentified posterior spread ---------------------------------------
@@ -443,22 +441,22 @@ on <- af_posterior_tables(
   noise_share_max = 0.8
 )
 gn <- dplyr::filter(on$scope, metric == "cases", level == "region", key == "g")
-expect(
+expect_true(
   gn$af_noise_share >= 0.8 &&
     identical(gn$af_identified, FALSE) &&
     is.na(gn$af_adj_lo) &&
     is.na(gn$af_adj_hi),
-  sprintf(
+  info = sprintf(
     "pure-noise scope (share %.2f): unidentified, adjusted interval NA",
     gn$af_noise_share
   )
 )
-expect(
+expect_true(
   is.finite(gn$af_raw_lo) &&
     is.finite(gn$af_raw_hi) &&
     is.finite(gn$af_pool) &&
     gn$af_var_between >= 0,
-  "unidentified scope keeps its pooled value, raw interval and between-draw variance"
+  info = "unidentified scope keeps its pooled value, raw interval and between-draw variance"
 )
 g8 <- dplyr::filter(
   af_posterior_tables(
@@ -474,15 +472,15 @@ g8 <- dplyr::filter(
   level == "region",
   key == "g"
 )
-expect(
+expect_true(
   isTRUE(g8$af_identified) &&
     near(g8$af_adj_lo, g$af_adj_lo, 1e-12) &&
     near(g8$af_adj_hi, g$af_adj_hi, 1e-12),
-  "an identified scope: same adjusted interval as without the threshold"
+  info = "an identified scope: same adjusted interval as without the threshold"
 )
-expect(
+expect_true(
   !"af_identified" %in% names(out$scope),
-  "noise_share_max = Inf (default of the core): no flag columns"
+  info = "noise_share_max = Inf (default of the core): no flag columns"
 )
 
 # --- [3] design refusals ------------------------------------------------------
@@ -503,48 +501,48 @@ chk <- af_posterior_check_design(
   list(factual = cfg(), neutral = cfg()),
   list(factual = d_ok, neutral = d_ok)
 )
-expect(
+expect_true(
   attr(chk, "max_draws") == 99L && nrow(chk) == nrow(d_ok),
-  "a cycle design passes, S = max_draws"
+  info = "a cycle design passes, S = max_draws"
 )
 err <- function(expr) inherits(try(expr, silent = TRUE), "try-error")
-expect(
+expect_true(
   err(af_posterior_check_design(
     "u1",
     list(factual = cfg("random"), neutral = cfg()),
     list(factual = d_ok, neutral = d_ok)
   )),
-  "refused: an arm with param_draw_mode random"
+  info = "refused: an arm with param_draw_mode random"
 )
 d_rand <- dplyr::mutate(d_ok, draw = sample(draw))
-expect(
+expect_true(
   err(af_posterior_check_design(
     "u1",
     list(factual = cfg(), neutral = cfg()),
     list(factual = d_rand, neutral = d_rand)
   )),
-  "refused: draws that are not the cycle index"
+  info = "refused: draws that are not the cycle index"
 )
 d_shift <- dplyr::mutate(
   d_ok,
   replicate_id = replicate_id + 99L,
   draw = ((replicate_id - 1L) %% 99L) + 1L
 )
-expect(
+expect_true(
   err(af_posterior_check_design(
     "u1",
     list(factual = cfg(), neutral = cfg()),
     list(factual = d_ok, neutral = d_shift)
   )),
-  "refused: arms with different replicate -> draw maps"
+  info = "refused: arms with different replicate -> draw maps"
 )
-expect(
+expect_true(
   err(af_posterior_check_design(
     "u1",
     list(factual = cfg(S = 99L), neutral = cfg(S = 199L)),
     list(factual = d_ok, neutral = d_ok)
   )),
-  "refused: arms with different max_draws"
+  info = "refused: arms with different max_draws"
 )
 warns <- function(expr) {
   w <- NULL
@@ -555,66 +553,66 @@ warns <- function(expr) {
   w
 }
 d200 <- tibble::tibble(replicate_id = 1:400, draw = ((1:400 - 1L) %% 200L) + 1L)
-expect(
+expect_true(
   !is.null(warns(af_posterior_check_design(
     "u1",
     list(factual = cfg(S = 200L)),
     list(factual = d200),
     n_smoothing = 100L
   ))),
-  "warned: max_draws 200 shares a factor with 100 smoothing replicates"
+  info = "warned: max_draws 200 shares a factor with 100 smoothing replicates"
 )
-expect(
+expect_true(
   is.null(warns(af_posterior_check_design(
     "u1",
     list(factual = cfg()),
     list(factual = d_ok),
     n_smoothing = 100L
   ))),
-  "no warning: max_draws 99 coprime to 100"
+  info = "no warning: max_draws 99 coprime to 100"
 )
 cfg_sh <- function(h) {
   cf <- cfg(S = 200L)
   cf$simulator$forecast$handoff_weighting <- h
   cf
 }
-expect(
+expect_true(
   is.null(warns(af_posterior_check_design(
     "u1",
     list(factual = cfg_sh("shuffled"), neutral = cfg_sh("shuffled")),
     list(factual = d200, neutral = d200),
     n_smoothing = 100L
   ))),
-  "no warning: max_draws 200 vs 100 under shuffled handoff"
+  info = "no warning: max_draws 200 vs 100 under shuffled handoff"
 )
-expect(
+expect_true(
   !is.null(warns(af_posterior_check_design(
     "u1",
     list(factual = cfg_sh("uniform")),
     list(factual = d200),
     n_smoothing = 100L
   ))),
-  "warned: max_draws 200 vs 100 under an explicit uniform handoff"
+  info = "warned: max_draws 200 vs 100 under an explicit uniform handoff"
 )
 pairs <- af_posterior_pairs(sy$reps, sy$explosive, sy$draws, "neutral", "cases")
-expect(
+expect_true(
   af_posterior_check_reps(pairs, sy$draws) == 50L,
-  "check_reps: smallest count 50"
+  info = "check_reps: smallest count 50"
 )
-expect(
+expect_true(
   err(af_posterior_check_reps(
     dplyr::filter(pairs, !(unit == "u2" & draw == 7L)),
     sy$draws
   )),
-  "refused: a draw of the design missing from a unit"
+  info = "refused: a draw of the design missing from a unit"
 )
-expect(
+expect_true(
   err(af_posterior_check_reps(
     dplyr::filter(pairs, !(unit == "u3" & draw == 5L & replicate_id > 5 * 99)),
     sy$draws,
     min_reps = 20L
   )),
-  "refused: fewer than min_reps replicates for a draw"
+  info = "refused: fewer than min_reps replicates for a draw"
 )
 
 # --- [4] bootstrap off --------------------------------------------------------
@@ -688,17 +686,17 @@ m0 <- attrib_metrics_tables(
   n_boot = 0L,
   cap = 2e5
 )
-expect(
+expect_true(
   all(is.na(m0$af_scope$af_lo)) &&
     all(is.na(m0$af_scope$an_hi)) &&
     all(is.na(m0$pr_scope$pr_hi)),
-  "n_boot 0: AF / AN / PR intervals NA"
+  info = "n_boot 0: AF / AN / PR intervals NA"
 )
-expect(
+expect_true(
   identical(m0$af_scope$af_of_means, m50$af_scope$af_of_means) &&
     identical(m0$pr_scope$pr, m50$pr_scope$pr) &&
     identical(m0$sn_scope$sn, m50$sn_scope$sn),
-  "n_boot 0: AF / PR / S/N point estimates unchanged"
+  info = "n_boot 0: AF / PR / S/N point estimates unchanged"
 )
 x50 <- suppressMessages(attrib_exposure_tables(
   am,
@@ -726,10 +724,10 @@ x0 <- suppressMessages(attrib_exposure_tables(
   n_boot = 0L,
   cap = 2e5
 ))
-expect(
+expect_true(
   identical(x0$exposure$pop, x50$exposure$pop) &&
     identical(x0$adm1$class, x50$adm1$class),
-  "n_boot 0: exposure point populations and IPCC classes unchanged"
+  info = "n_boot 0: exposure point populations and IPCC classes unchanged"
 )
 
 # --- [5] window totals --------------------------------------------------------
@@ -751,18 +749,21 @@ ken1 <- dplyr::filter(
   run == "forecast",
   replicate_id == 1L
 )
-expect(
+expect_true(
   nrow(ken1) == 1L &&
     ken1$cases == 30 + 30 &&
     ken1$unit == "U1" &&
     ken1$cell == "attribution",
-  "country window total sums its ADM1s from the window start (the earlier month excluded)"
+  info = "country window total sums its ADM1s from the window start (the earlier month excluded)"
 )
-expect(nrow(wr$explosive) == 0L, "no explosive replicate in the window")
+expect_true(
+  nrow(wr$explosive) == 0L,
+  info = "no explosive replicate in the window"
+)
 wr1 <- af_posterior_window_reps(am, cm, "w", a0, cap = 2e5)
-expect(
+expect_true(
   identical(sort(unique(wr1$reps$unit)), c("enso_east", "enso_horn")),
-  "no unit column (v1): unit = group"
+  info = "no unit column (v1): unit = group"
 )
 cells2 <- dplyr::bind_rows(
   attrib_cell_table(a0, cap = 2e5),
@@ -779,14 +780,11 @@ st <- af_posterior_stash_build(
   ),
   cells2
 )
-expect(
+expect_true(
   setequal(unique(st$reps$cell), c("attribution", "earlier")) &&
     max(st$reps$cases[st$reps$cell == "earlier"]) >
       max(st$reps$cases[st$reps$cell == "attribution"]),
-  "stash: one window-total set per cell"
+  info = "stash: one window-total set per cell"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

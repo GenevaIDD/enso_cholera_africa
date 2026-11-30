@@ -15,8 +15,6 @@ suppressPackageStartupMessages(library(yaml))
 
 source("analysis/utils/deploy_core.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 # The group-id prefix of a fit registry (its sidecar's label_prefix; enso_ when absent).
 grouping_prefix <- function(reg) {
@@ -35,7 +33,10 @@ CONFIG_PATHS <- sort(list.files(
 ))
 PROD_PATHS <- CONFIG_PATHS[grepl("^prod_run", basename(CONFIG_PATHS))]
 REAL_CFG <- PROD_PATHS[length(PROD_PATHS)] # newest production run by name
-expect(length(CONFIG_PATHS) >= 1L, "at least one deploy config exists")
+expect_true(
+  length(CONFIG_PATHS) >= 1L,
+  info = "at least one deploy config exists"
+)
 
 run_cli <- function(args) run_rscript("analysis/utils/deploy_prod_run.R", args) # helpers.R
 parse_keys <- function(lines) {
@@ -53,9 +54,9 @@ leaf_vals <- vapply(
   function(k) paste(.deploy_leaf(defaults, k), collapse = ""),
   character(1)
 )
-expect(
+expect_true(
   all(leaf_vals == ""),
-  sprintf(
+  info = sprintf(
     "every run-specific default is \"\" (non-empty: %s)",
     if (any(leaf_vals != "")) {
       paste(names(leaf_vals)[leaf_vals != ""], collapse = ", ")
@@ -71,14 +72,14 @@ err <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   !is.null(err) &&
     all(vapply(
       .DEPLOY_REQUIRED_KEYS,
       function(k) grepl(paste0("deploy.", k), err, fixed = TRUE),
       logical(1)
     )),
-  "deploy_require_keys() on the defaults fails, naming every run-specific key"
+  info = "deploy_require_keys() on the defaults fails, naming every run-specific key"
 )
 
 # --- [2] shipped configs resolve to their own values --------------------------
@@ -97,9 +98,12 @@ for (cfg in CONFIG_PATHS) {
     },
     error = function(e) FALSE
   )
-  expect(ok, sprintf("%s sets every run-specific key", basename(cfg)))
+  expect_true(
+    ok,
+    info = sprintf("%s sets every run-specific key", basename(cfg))
+  )
   k <- deploy_resolved_keys(dep, cfg)
-  expect(
+  expect_true(
     identical(k$OCC_BATCH, raw$fits$occ_dir) &&
       identical(k$DUR_BATCH, raw$fits$dur_dir) &&
       identical(k$MON_BATCH, raw$fits$mon_dir) &&
@@ -163,7 +167,7 @@ for (cfg in CONFIG_PATHS) {
           ".rds"
         )
       ),
-    sprintf("%s: deploy_resolved_keys() mirrors the YAML", basename(cfg))
+    info = sprintf("%s: deploy_resolved_keys() mirrors the YAML", basename(cfg))
   )
   # T-int 7(c): the counterfactual Lenssen cache = the deploy overlay's
   # cache_path, else the skeleton's shared legacy cache.
@@ -171,20 +175,23 @@ for (cfg in CONFIG_PATHS) {
     "simulator.enso.counterfactual.cache_path"
   ]] %||%
     (raw$sim$shared %||% list())[["simulator.enso.counterfactual.cache_path"]]
-  expect(
+  expect_true(
     identical(
       k$COUNTERFACTUAL_CACHE,
       cf_ov %||% "generated_data/lenssen_nino34_analogs.rds"
     ),
-    sprintf(
+    info = sprintf(
       "%s: COUNTERFACTUAL_CACHE = %s",
       basename(cfg),
       k$COUNTERFACTUAL_CACHE
     )
   )
-  expect(
+  expect_true(
     !any(grepl("^SIZ_", names(k))) && is.null(raw$fits$siz_dir),
-    sprintf("%s: no size batch (no fits.siz_dir, no SIZ_* key)", basename(cfg))
+    info = sprintf(
+      "%s: no size batch (no fits.siz_dir, no SIZ_* key)",
+      basename(cfg)
+    )
   )
 }
 
@@ -195,18 +202,18 @@ cat("\n[3] deploy_prod_run.R --stage resolve prints the KEY=value contract\n")
 r <- run_cli(c("-C", REAL_CFG, "--stage", "resolve"))
 got <- parse_keys(r$out)
 want <- deploy_resolved_keys(load_deploy_config(REAL_CFG), REAL_CFG)
-expect(
+expect_true(
   r$status == 0L,
-  sprintf("--stage resolve on %s exits 0", basename(REAL_CFG))
+  info = sprintf("--stage resolve on %s exits 0", basename(REAL_CFG))
 )
-expect(
+expect_true(
   identical(names(got), names(want)) &&
     identical(unname(unlist(got)), unname(unlist(want))),
-  "stdout KEY=value lines equal deploy_resolved_keys(), in order"
+  info = "stdout KEY=value lines equal deploy_resolved_keys(), in order"
 )
-expect(
+expect_true(
   !any(grepl("^\\[deploy\\]", r$out)),
-  "--stage resolve prints no [deploy] banner"
+  info = "--stage resolve prints no [deploy] banner"
 )
 
 tmp_cfg <- tempfile("prod_runX_", fileext = ".yml")
@@ -215,10 +222,10 @@ bad <- yaml::read_yaml(REAL_CFG)
 bad$deploy$fits$occ_dir <- NULL
 yaml::write_yaml(bad, tmp_cfg)
 r_bad <- run_cli(c("-C", tmp_cfg, "--stage", "resolve"))
-expect(
+expect_true(
   r_bad$status != 0L &&
     any(grepl("deploy.fits.occ_dir", r_bad$out, fixed = TRUE)),
-  "a deploy YAML without fits.occ_dir fails --stage resolve, naming the key"
+  info = "a deploy YAML without fits.occ_dir fails --stage resolve, naming the key"
 )
 
 # --- [4] gen_batches planning (tempdir) ----------------------------------------
@@ -227,10 +234,10 @@ expect(
 # redirected to a tempdir (never analysis/configs/).
 cat("\n[4] gen_batches plan: generate / exists / unregistered\n")
 env <- deploy_batch_env()
-expect(
+expect_true(
   exists("generate_batch", envir = env, inherits = FALSE) &&
     !exists("generate_batch", envir = globalenv(), inherits = FALSE),
-  "make_batch_configs.R loads into its own env (nothing leaks into globalenv)"
+  info = "make_batch_configs.R loads into its own env (nothing leaks into globalenv)"
 )
 tmp_dir <- tempfile("cfgdir_")
 dir.create(tmp_dir)
@@ -242,33 +249,36 @@ dep <- load_deploy_config(REAL_CFG)
 plan <- deploy_plan_batches(dep, env)
 fit_rows <- plan$track %in% c("occ", "dur", "mon")
 has_kl <- nzchar(dep$kl_sweep$batch %||% "")
-expect(
+expect_true(
   sum(fit_rows) ==
     length(unique(unlist(dep$fits[c("occ_dir", "dur_dir", "mon_dir")]))) &&
     all(plan$track[!fit_rows] == "kl") &&
     sum(!fit_rows) == as.integer(has_kl),
-  "one plan row per distinct occ/dur/mon batch dir, plus the kl sweep row when the deploy has one"
+  info = "one plan row per distinct occ/dur/mon batch dir, plus the kl sweep row when the deploy has one"
 )
-expect(
+expect_true(
   all(plan$status == "generate"),
-  "every registered batch is 'generate' in an empty config dir"
+  info = "every registered batch is 'generate' in an empty config dir"
 )
 
 invisible(capture.output(env$generate_batch(plan$batch[1])))
 plan2 <- deploy_plan_batches(dep, env)
-expect(
+expect_true(
   file.exists(file.path(tmp_dir, plan$batch[1], "manifest.yml")) &&
     identical(plan2$status[1], "exists") &&
     all(plan2$status[-1] == "generate"),
-  sprintf("after generate_batch('%s') its row turns 'exists'", plan$batch[1])
+  info = sprintf(
+    "after generate_batch('%s') its row turns 'exists'",
+    plan$batch[1]
+  )
 )
 
 dep_unreg <- dep
 dep_unreg$fits$occ_dir <- "no_such_batch_grouped_enso_singlelag"
 plan3 <- deploy_plan_batches(dep_unreg, env)
-expect(
+expect_true(
   identical(plan3$status[plan3$track == "occ"], "unregistered"),
-  "a batch name missing from BATCH_REGISTRY is 'unregistered'"
+  info = "a batch name missing from BATCH_REGISTRY is 'unregistered'"
 )
 
 # --- [5] gen_batches --dry-run on the real tree -----------------------------------
@@ -283,12 +293,12 @@ mtime_before <- if (file.exists(prov)) file.mtime(prov) else NA
 assign("get_config_dir", real_config_dir, envir = env)
 n_exist <- sum(deploy_plan_batches(dep, env)$status == "exists")
 r_gb <- run_cli(c("-C", REAL_CFG, "--stage", "gen_batches", "--dry-run"))
-expect(
+expect_true(
   r_gb$status == 0L,
-  sprintf("gen_batches --dry-run on %s exits 0", basename(REAL_CFG))
+  info = sprintf("gen_batches --dry-run on %s exits 0", basename(REAL_CFG))
 )
 # n_exist is 0 only in a code-release checkout (analysis/RELEASE: no generated batches).
-expect(
+expect_true(
   (n_exist > 0L || file.exists("analysis/RELEASE")) &&
     sum(grepl(
       "exists (manifest.yml present), skipped",
@@ -296,15 +306,12 @@ expect(
       fixed = TRUE
     )) ==
       n_exist,
-  sprintf("the %d existing batch dir(s) are reported skipped", n_exist)
+  info = sprintf("the %d existing batch dir(s) are reported skipped", n_exist)
 )
 mtime_after <- if (file.exists(prov)) file.mtime(prov) else NA
-expect(
+expect_true(
   identical(mtime_before, mtime_after),
-  "the deploy provenance manifest is untouched"
+  info = "the deploy provenance manifest is untouched"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

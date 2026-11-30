@@ -18,8 +18,6 @@ suppressPackageStartupMessages({
   library(tidyr)
 })
 source("analysis/utils/smoothing_core.R") # sources simulator_core.R, spatpomp_core{,_c}.R, dlnm.R
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 cat("# test_incidence_cap\n\n")
@@ -31,23 +29,23 @@ cat("# test_incidence_cap\n\n")
 #    .make_filter_cache_path()'s `_cap-` token.
 cat("## H: helpers\n")
 pop <- c(1e3, 5e4, 2e5)
-expect(
+expect_true(
   identical(monthly_mu_cap(pop, 0.15), pop * 0.15),
-  "H1 monthly_mu_cap = cap x pop"
+  info = "H1 monthly_mu_cap = cap x pop"
 )
-expect(
+expect_true(
   identical(monthly_mu_cap(pop), rep(Inf, 3)),
-  "H2 monthly_mu_cap(NULL) = Inf"
+  info = "H2 monthly_mu_cap(NULL) = Inf"
 )
-expect(
+expect_true(
   identical(monthly_mu_cap(pop, Inf), rep(Inf, 3)),
-  "H3 monthly_mu_cap(Inf) = Inf"
+  info = "H3 monthly_mu_cap(Inf) = Inf"
 )
-expect(
+expect_true(
   identical(monthly_mu_cap(pop, 0.15, 1.0), pop * 0.15) &&
     identical(monthly_mu_cap(pop, 0.5, 0.2), pop * 0.2) &&
     identical(monthly_mu_cap(pop, NULL, 1.0), pop * 1.0),
-  "H4 monthly_mu_cap takes min(incidence_cap, mu_pop_frac)"
+  info = "H4 monthly_mu_cap takes min(incidence_cap, mu_pop_frac)"
 )
 
 mu <- c(5, 4e4, 30, NA, 12)
@@ -57,35 +55,35 @@ set.seed(7L)
 ref <- stats::rnbinom(3L, mu = mu[1:3], size = phi[1:3])
 set.seed(7L)
 d_inf <- draw_monthly_cases(mu, phi, Inf)
-expect(
+expect_true(
   identical(d_inf[1:3], ref) && all(is.na(d_inf[4:5])),
-  "H5 draw_monthly_cases(cap = Inf) = plain rnbinom stream; NA where not drawable"
+  info = "H5 draw_monthly_cases(cap = Inf) = plain rnbinom stream; NA where not drawable"
 )
 set.seed(7L)
 d_cap <- draw_monthly_cases(mu, phi, cap)
-expect(
+expect_true(
   identical(d_cap[c(1, 3)], ref[c(1, 3)]) &&
     d_cap[2] == min(ref[2], 150) &&
     all(is.na(d_cap[4:5])),
-  "H6 binding cap truncates only the capped unit, same stream"
+  info = "H6 binding cap truncates only the capped unit, same stream"
 )
 set.seed(7L)
 d_frac <- draw_monthly_cases(c(1e6, 1e6), c(1, 1), c(10.7, 10.7))
-expect(all(d_frac == 10), "H7 draw is truncated at floor(cap)")
+expect_true(all(d_frac == 10), info = "H7 draw is truncated at floor(cap)")
 
-expect(
+expect_true(
   identical(incidence_cap_of(NULL), 0.15) &&
     identical(incidence_cap_of(list()), 0.15),
-  "H8 incidence_cap_of default 0.15"
+  info = "H8 incidence_cap_of default 0.15"
 )
-expect(
+expect_true(
   identical(incidence_cap_of(list(incidence_cap = 0.3)), 0.3) &&
     identical(incidence_cap_of(list(incidence_cap = Inf)), Inf) &&
     identical(incidence_cap_of(list(incidence_cap = 1L)), 1),
-  "H9 incidence_cap_of accepts numbers > 0 and Inf"
+  info = "H9 incidence_cap_of accepts numbers > 0 and Inf"
 )
 bad <- list(0, -0.1, "0.15", c(0.1, 0.2), NA_real_, TRUE)
-expect(
+expect_true(
   all(vapply(
     bad,
     function(v) {
@@ -96,20 +94,20 @@ expect(
     },
     logical(1)
   )),
-  "H10 incidence_cap_of refuses 0, negative, string, vector, NA, logical"
+  info = "H10 incidence_cap_of refuses 0, negative, string, vector, NA, logical"
 )
 
 ww <- list(start = "2009-01-01", end = "2011-01-01")
 p_null <- .make_filter_cache_path("TUA", "c", "occ", 100L, 4L, ww)
 p_inf <- .make_filter_cache_path("TUA", "c", "occ", 100L, 4L, ww, Inf)
 p_cap <- .make_filter_cache_path("TUA", "c", "occ", 100L, 4L, ww, 0.15)
-expect(
+expect_true(
   identical(p_null, p_inf) && !grepl("_cap-", p_null),
-  "H11 filter cache key: no token when uncapped (NULL / Inf)"
+  info = "H11 filter cache key: no token when uncapped (NULL / Inf)"
 )
-expect(
+expect_true(
   grepl("_warmup=20090101_20110101_cap-0.15\\.qs$", p_cap),
-  "H12 filter cache key: `_cap-0.15` token under a finite cap"
+  info = "H12 filter cache key: `_cap-0.15` token under a finite cap"
 )
 
 # ===========================================================================
@@ -200,31 +198,37 @@ ms_nul <- suppressWarnings(run_v1(incidence_cap = NULL))
 ms_inf <- suppressWarnings(run_v1(incidence_cap = Inf))
 ms_cap <- suppressWarnings(run_v1(incidence_cap = 0.15))
 pop_r <- frame_tu$pop[match(ms_cap$gid, frame_tu$gid)]
-expect(all(ms_cap$active == 1L), "V0 fixture: every unit active every month")
-expect(
+expect_true(
+  all(ms_cap$active == 1L),
+  info = "V0 fixture: every unit active every month"
+)
+expect_true(
   identical(ms_def, ms_nul) && identical(ms_def, ms_inf),
-  "V1 incidence_cap NULL / Inf reproduce the default (uncapped) kernel exactly"
+  info = "V1 incidence_cap NULL / Inf reproduce the default (uncapped) kernel exactly"
 )
-expect(
+expect_true(
   any(ms_def$mu_mon > 0.15 * pop_r),
-  "V2 fixture: uncapped mu exceeds 0.15 x pop"
+  info = "V2 fixture: uncapped mu exceeds 0.15 x pop"
 )
-expect(all(ms_cap$mu_mon <= 0.15 * pop_r), "V3 capped mu_mon <= 0.15 x pop")
-expect(
+expect_true(
+  all(ms_cap$mu_mon <= 0.15 * pop_r),
+  info = "V3 capped mu_mon <= 0.15 x pop"
+)
+expect_true(
   isTRUE(all.equal(ms_cap$mu_mon, 0.15 * pop_r)),
-  "V4 capped mu_mon pinned at 0.15 x pop"
+  info = "V4 capped mu_mon pinned at 0.15 x pop"
 )
-expect(
+expect_true(
   all(ms_cap$cases_month <= floor(0.15 * pop_r)),
-  "V5 capped cases_month <= floor(0.15 x pop)"
+  info = "V5 capped cases_month <= floor(0.15 x pop)"
 )
-expect(
+expect_true(
   any(ms_def$cases_month > floor(0.15 * pop_r)),
-  "V6 fixture: uncapped draws exceed the cap"
+  info = "V6 fixture: uncapped draws exceed the cap"
 )
-expect(
+expect_true(
   identical(ms_cap$Y, ms_def$Y) && identical(ms_cap$active, ms_def$active),
-  "V7 the cap leaves onsets and activity untouched"
+  info = "V7 the cap leaves onsets and activity untouched"
 )
 
 # ===========================================================================
@@ -273,19 +277,19 @@ cap_m <- matrix(
 )
 mc_cap <- mu_state(o_c_cap)
 mc_nul <- mu_state(o_c_nul)
-expect(
+expect_true(
   isTRUE(all.equal(unname(mc_cap), unname(cap_m))),
-  "K2 C kernel: mu pinned at 0.15 x pop"
+  info = "K2 C kernel: mu pinned at 0.15 x pop"
 )
-expect(all(mc_nul > cap_m), "K4 NULL: C kernel uncapped")
+expect_true(all(mc_nul > cap_m), info = "K4 NULL: C kernel uncapped")
 has_cap_cov <- function(o) any(grepl("^mon_mu_cap", rownames(o@covar@table)))
-expect(
+expect_true(
   !has_cap_cov(o_c_nul) && identical(o_c_nul@covar@table, o_c_inf@covar@table),
-  "K6 C build: no mon_mu_cap covariate when uncapped (NULL == Inf)"
+  info = "K6 C build: no mon_mu_cap covariate when uncapped (NULL == Inf)"
 )
-expect(
+expect_true(
   has_cap_cov(o_c_cap),
-  "K7 C build: mon_mu_cap covariate present under a cap"
+  info = "K7 C build: mon_mu_cap covariate present under a cap"
 )
 
 # ===========================================================================
@@ -334,15 +338,15 @@ capped_ok <- all(vapply(
   function(m) all(m <= floor(0.15 * pop_s), na.rm = TRUE),
   logical(1)
 ))
-expect(sum(!is.na(unlist(sm_cap))) > 10, "S0 fixture: smoothing draws cases")
-expect(identical(sm_nul, sm_inf), "S1 NULL / Inf identical")
-expect(capped_ok, "S2 capped smoothing cases <= floor(0.15 x pop)")
-expect(
+expect_true(
+  sum(!is.na(unlist(sm_cap))) > 10,
+  info = "S0 fixture: smoothing draws cases"
+)
+expect_true(identical(sm_nul, sm_inf), info = "S1 NULL / Inf identical")
+expect_true(capped_ok, info = "S2 capped smoothing cases <= floor(0.15 x pop)")
+expect_true(
   any(unlist(sm_nul) > max(floor(0.15 * pop_s)), na.rm = TRUE),
-  "S3 fixture: uncapped smoothing draws exceed the cap"
+  info = "S3 fixture: uncapped smoothing draws exceed the cap"
 )
 
-cat(sprintf("\n# Results: %d PASS  %d FAIL\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()

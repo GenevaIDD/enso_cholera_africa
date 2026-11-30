@@ -12,8 +12,6 @@
 #   move or addition is a one-line edit to OWNERS in the same commit. Pure
 #   parse: no fit, no data, no network.
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 cat(
@@ -135,40 +133,37 @@ defined_in <- function(m) {
 }
 
 all_listed <- unlist(OWNERS, use.names = FALSE)
-expect(!anyDuplicated(all_listed), "OWNERS lists each symbol once")
+expect_true(!anyDuplicated(all_listed), info = "OWNERS lists each symbol once")
 
 actual <- lapply(setNames(names(OWNERS), names(OWNERS)), defined_in)
 for (m in names(OWNERS)) {
   extra <- setdiff(actual[[m]], OWNERS[[m]])
   missing <- setdiff(OWNERS[[m]], actual[[m]])
-  expect(
+  expect_true(
     length(extra) == 0L && length(missing) == 0L,
-    sprintf(
+    info = sprintf(
       "%s.R defines exactly its listed symbols (unlisted: %s; missing: %s)",
       m,
       if (length(extra)) paste(extra, collapse = ", ") else "none",
       if (length(missing)) paste(missing, collapse = ", ") else "none"
     )
   )
-  expect(
+  expect_true(
     !anyDuplicated(actual[[m]]),
-    sprintf("%s.R defines no symbol twice", m)
+    info = sprintf("%s.R defines no symbol twice", m)
   )
 }
 dup <- unique(unlist(actual)[duplicated(unlist(actual))])
-expect(
+expect_true(
   length(dup) == 0L,
-  sprintf(
+  info = sprintf(
     "no symbol defined in two of the four modules (dupes: %s)",
     if (length(dup)) paste(dup, collapse = ", ") else "none"
   )
 )
-expect(
+expect_true(
   !"%||%" %in% unlist(actual),
-  "`%||%` lives in base.R only, not in the config modules"
+  info = "`%||%` lives in base.R only, not in the config modules"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

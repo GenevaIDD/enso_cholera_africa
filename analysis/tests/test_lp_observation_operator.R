@@ -21,8 +21,6 @@ suppressPackageStartupMessages({
 source("analysis/utils/population.R") # build_lp_observation_operator()/expected_lp_from_gid_rates() -- used directly
 source("analysis/utils/composite_lp.R") # transitive dependency of population.R (utils/README.md)
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 near <- function(a, b, tol = 1e-8) {
   isTRUE(length(a) == length(b)) && all(is.finite(a)) && all(abs(a - b) <= tol)
@@ -43,10 +41,10 @@ cat("## A) LP tiles a whole gid exactly (c == 1) -- exact recovery\n")
   cases_by_gid <- tibble(gid = "AAA.1_1", cases = 250)
   out <- expected_lp_from_gid_rates(xwalk, cases_by_gid, year = 2020L)
 
-  expect(nrow(out) == 1L, "one LP in, one LP out")
-  expect(
+  expect_true(nrow(out) == 1L, info = "one LP in, one LP out")
+  expect_true(
     near(out$expected_cases[out$lctn_pr == "lp_whole"], 250),
-    "c == 1 -> expected_cases == the gid's simulated cases exactly"
+    info = "c == 1 -> expected_cases == the gid's simulated cases exactly"
   )
 }
 
@@ -65,9 +63,9 @@ cat("\n## B) half-coverage halves the attributed cases\n")
   cases_by_gid <- tibble(gid = "AAA.1_1", cases = 250)
   out <- expected_lp_from_gid_rates(xwalk, cases_by_gid, year = 2020L)
 
-  expect(
+  expect_true(
     near(out$expected_cases[out$lctn_pr == "lp_half"], 125),
-    "c == 0.5 -> expected_cases == half the gid's simulated cases"
+    info = "c == 0.5 -> expected_cases == half the gid's simulated cases"
   )
 }
 
@@ -87,13 +85,13 @@ cat("\n## C) gid outside the LP contributes 0, does not leak in\n")
   cases_by_gid <- tibble(gid = c("AAA.1_1", "AAA.9_1"), cases = c(250, 99999))
   out <- expected_lp_from_gid_rates(xwalk, cases_by_gid, year = 2020L)
 
-  expect(
+  expect_true(
     nrow(out) == 1L,
-    "only lp_a appears -- the unmapped gid's cases produce no LP row"
+    info = "only lp_a appears -- the unmapped gid's cases produce no LP row"
   )
-  expect(
+  expect_true(
     near(out$expected_cases[out$lctn_pr == "lp_a"], 250),
-    "the huge unmapped-gid case count (99999) does not leak into lp_a's total"
+    info = "the huge unmapped-gid case count (99999) does not leak into lp_a's total"
   )
 }
 
@@ -116,9 +114,9 @@ cat("\n## D) composite LP: sum_g c[g<-l] * cases_g\n")
   out <- expected_lp_from_gid_rates(xwalk, cases_by_gid, year = 2020L)
 
   expected <- (400 / 500) * 40 + (350 / 400) * 35 + (250 / 300) * 25
-  expect(
+  expect_true(
     near(out$expected_cases[out$lctn_pr == "lp_comp"], expected),
-    "composite LP recovers the exact coverage-weighted sum across its 3 gids"
+    info = "composite LP recovers the exact coverage-weighted sum across its 3 gids"
   )
 }
 
@@ -147,13 +145,13 @@ cat("\n## E) extra `by` grouping columns (e.g. rep_id) are preserved\n")
     by = c("rep_id", "month")
   )
 
-  expect(
+  expect_true(
     nrow(out) == 4L,
-    "one row per (lctn_pr, rep_id, month) -- by-columns not collapsed"
+    info = "one row per (lctn_pr, rep_id, month) -- by-columns not collapsed"
   )
-  expect(
+  expect_true(
     near(sort(out$expected_cases), sort(cases_by_gid$cases)),
-    "with c == 1 and no aggregation collision, each (rep_id, month) recovers its own case count exactly"
+    info = "with c == 1 and no aggregation collision, each (rep_id, month) recovers its own case count exactly"
   )
 }
 
@@ -171,13 +169,13 @@ cat("\n## F) c == 0 or c == NA rows are excluded from the operator\n")
   )
   op <- build_lp_observation_operator(xwalk, year = 2020L, gadm_level = "ADM1")
 
-  expect(
+  expect_true(
     nrow(op) == 1L,
-    "only the c > 0, non-NA row survives into the operator"
+    info = "only the c > 0, non-NA row survives into the operator"
   )
-  expect(
+  expect_true(
     op$lctn_pr == "lp_ok",
-    "the surviving row is the clean LP, not the zero/NA-c ones"
+    info = "the surviving row is the clean LP, not the zero/NA-c ones"
   )
 }
 
@@ -196,17 +194,17 @@ cat("\n## G) gadm_level filtering picks the right tiling\n")
   op1 <- build_lp_observation_operator(xwalk, year = 2020L, gadm_level = "ADM1")
   op2 <- build_lp_observation_operator(xwalk, year = 2020L, gadm_level = "ADM2")
 
-  expect(
+  expect_true(
     nrow(op1) == 1L && op1$gid == "AAA.1_1",
-    "ADM1 tiling returns the ADM1 gid only"
+    info = "ADM1 tiling returns the ADM1 gid only"
   )
-  expect(
+  expect_true(
     nrow(op2) == 1L && op2$gid == "AAA.1.1_1",
-    "ADM2 tiling returns the ADM2 gid only"
+    info = "ADM2 tiling returns the ADM2 gid only"
   )
-  expect(
+  expect_true(
     near(op2$c, 1.25),
-    "ADM2 tiling's own c is used, not mixed with ADM1's"
+    info = "ADM2 tiling's own c is used, not mixed with ADM1's"
   )
 }
 
@@ -231,13 +229,10 @@ cat(
     },
     error = function(e) TRUE
   )
-  expect(
+  expect_true(
     ok,
-    "requesting a year absent from the crosswalk stops rather than returning zero rows silently"
+    info = "requesting a year absent from the crosswalk stops rather than returning zero rows silently"
   )
 }
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

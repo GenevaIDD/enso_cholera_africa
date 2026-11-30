@@ -16,8 +16,6 @@ suppressPackageStartupMessages({
 source("analysis/utils/base.R")
 source("analysis/utils/enso.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 
 cat("# ENSO lead columns (join_enso_lags max_lead)\n")
@@ -35,33 +33,33 @@ oni_at <- function(d) {
 df <- tibble::tibble(t_start = as.Date(c("2020-06-01", "2021-03-01")))
 
 j0 <- join_enso_lags(df, enso_dat, max_lag = 3L)
-expect(
+expect_true(
   identical(names(j0), c("t_start", sprintf("enso_lag%d", 0:3))),
-  "max_lead = 0 writes exactly enso_lag0..max_lag"
+  info = "max_lead = 0 writes exactly enso_lag0..max_lag"
 )
 
 j2 <- join_enso_lags(df, enso_dat, max_lag = 3L, max_lead = 2L)
-expect(
+expect_true(
   all(c("enso_lead1", "enso_lead2") %in% names(j2)),
-  "max_lead = 2 adds enso_lead1/2"
+  info = "max_lead = 2 adds enso_lead1/2"
 )
-expect(
+expect_true(
   isTRUE(all.equal(
     j2$enso_lead2,
     vapply(df$t_start %m+% months(2), oni_at, numeric(1))
   )),
-  "enso_lead2 is the ONI two months after t_start"
+  info = "enso_lead2 is the ONI two months after t_start"
 )
-expect(
+expect_true(
   isTRUE(all.equal(
     j2$enso_lag3,
     vapply(df$t_start %m-% months(3), oni_at, numeric(1))
   )),
-  "enso_lag3 unchanged by the leads"
+  info = "enso_lag3 unchanged by the leads"
 )
-expect(
+expect_true(
   isTRUE(all.equal(j2[names(j0)], j0)),
-  "lag columns identical with and without leads"
+  info = "lag columns identical with and without leads"
 )
 
 late <- tibble::tibble(t_start = as.Date("2021-11-01"))
@@ -72,11 +70,10 @@ err <- tryCatch(
   },
   error = function(e) conditionMessage(e)
 )
-expect(
+expect_true(
   !is.null(err) && grepl("past the end of the ENSO series", err),
-  "a lead past the series end stops instead of writing NA"
+  info = "a lead past the series end stops instead of writing NA"
 )
-
 
 # add_enso_leads_from_lag0() (sim panels)
 pn <- tibble::tibble(
@@ -85,13 +82,13 @@ pn <- tibble::tibble(
   enso_lag0 = rep(c(0.1, 0.2, 0.3, 0.4), 2)
 )
 pl <- add_enso_leads_from_lag0(pn, 2L)
-expect(
+expect_true(
   isTRUE(all.equal(pl$enso_lead1[pl$gid == "a"], c(0.2, 0.3, 0.4, NA))),
-  "enso_lead1(t) = enso_lag0(t + 1); NA past the panel"
+  info = "enso_lead1(t) = enso_lag0(t + 1); NA past the panel"
 )
-expect(
+expect_true(
   isTRUE(all.equal(pl$enso_lead2[pl$gid == "b"], c(0.3, 0.4, NA, NA))),
-  "enso_lead2 per gid"
+  info = "enso_lead2 per gid"
 )
 ex <- tibble::tibble(
   gid = "a",
@@ -99,16 +96,13 @@ ex <- tibble::tibble(
   enso_lag0 = c(9, 0.5, 0.6)
 )
 pe <- add_enso_leads_from_lag0(pn, 2L, extra = list(ex))
-expect(
+expect_true(
   isTRUE(all.equal(pe$enso_lead2[pe$gid == "a"], c(0.3, 0.4, 0.5, 0.6))),
-  "extra panel extends the series after the panel's last month (its overlapping month ignored)"
+  info = "extra panel extends the series after the panel's last month (its overlapping month ignored)"
 )
-expect(
+expect_true(
   identical(add_enso_leads_from_lag0(pn, 0L), pn),
-  "max_lead = 0 is a no-op"
+  info = "max_lead = 0 is a no-op"
 )
 
-cat(sprintf("\n%d pass, %d fail\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(status = 1)
-}
+test_done()

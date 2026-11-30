@@ -21,8 +21,6 @@ source("analysis/utils/config.R")
 source("analysis/utils/paths.R") # nbr_covariate_pattern()/nbr_covariate_name() -- call-time dependency of formula.R::build_formula_terms() and simulator_core.R::evaluate_lp() (utils/README.md dependency table)
 source("analysis/utils/make_batch_configs.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R") # expect/fail/expect_true/expect_equal
 
 # generate_batch() writes into get_config_dir() / <batch>. We need to
@@ -106,7 +104,10 @@ for (b in SIZE_BATCHES) {
   # Same filename set.
   f1 <- sort(list.files(d1, pattern = "\\.yml$"))
   f2 <- sort(list.files(d2, pattern = "\\.yml$"))
-  expect(identical(f1, f2), sprintf("%s: same filename set across runs", b))
+  expect_true(
+    identical(f1, f2),
+    info = sprintf("%s: same filename set across runs", b)
+  )
 
   # Per-config byte-identical content (ignore manifest$created — depends
   # on first-seen mtime, never on grid).
@@ -120,7 +121,10 @@ for (b in SIZE_BATCHES) {
       cat(sprintf("    DIFF in %s/%s\n", b, nm))
     }
   }
-  expect(ok, sprintf("%s: per-config YAML content stable across runs", b))
+  expect_true(
+    ok,
+    info = sprintf("%s: per-config YAML content stable across runs", b)
+  )
 
   unlink(c(dirname(d1), dirname(d2)), recursive = TRUE)
 }
@@ -144,9 +148,9 @@ for (b in SIZE_BATCHES) {
     ignore <- if (nm == "manifest.yml") "created" else character()
     if (!yaml_equal(y1[[nm]], y2[[nm]], ignore_keys = ignore)) ok <- FALSE
   }
-  expect(
+  expect_true(
     ok,
-    sprintf("%s: in-place regeneration is a no-op (modulo timestamp)", b)
+    info = sprintf("%s: in-place regeneration is a no-op (modulo timestamp)", b)
   )
 
   unlink(dirname(d), recursive = TRUE)
@@ -165,25 +169,25 @@ for (b in SIZE_BATCHES) {
   d <- generate_batch_into_tmp(b)
   fls <- sort(setdiff(list.files(d, pattern = "\\.yml$"), "manifest.yml"))
   # All start with batch name
-  expect(
+  expect_true(
     all(startsWith(fls, b)),
-    sprintf("%s: all filenames begin with batch name", b)
+    info = sprintf("%s: all filenames begin with batch name", b)
   )
   # All end with .yml
-  expect(
+  expect_true(
     all(grepl("\\.yml$", fls)),
-    sprintf("%s: all filenames end in .yml", b)
+    info = sprintf("%s: all filenames end in .yml", b)
   )
 
   # Manifest claims n_configs == len(fls)
   mf <- yaml::read_yaml(file.path(d, "manifest.yml"))
-  expect(
+  expect_true(
     identical(mf$n_configs, length(fls)),
-    sprintf("%s: manifest$n_configs matches actual file count", b)
+    info = sprintf("%s: manifest$n_configs matches actual file count", b)
   )
-  expect(
+  expect_true(
     identical(sort(unlist(mf$configs)), fls),
-    sprintf("%s: manifest$configs lists every generated YAML", b)
+    info = sprintf("%s: manifest$configs lists every generated YAML", b)
   )
 
   unlink(dirname(d), recursive = TRUE)
@@ -203,9 +207,9 @@ for (b in SIZE_BATCHES) {
     list.files(d, pattern = "\\.yml$"),
     "manifest.yml"
   ))
-  expect(
+  expect_true(
     identical(actual_n, expected_n),
-    sprintf("%s: %d YAMLs == nrow(expand.grid(grid))", b, expected_n)
+    info = sprintf("%s: %d YAMLs == nrow(expand.grid(grid))", b, expected_n)
   )
   unlink(dirname(d), recursive = TRUE)
 }
@@ -227,9 +231,9 @@ if (dir.exists(committed)) {
   c2 <- read_dir_yamls(d)
   # Same per-config keys (ignore manifest$created drift only)
   same_names <- identical(sort(names(c1)), sort(names(c2)))
-  expect(
+  expect_true(
     same_names,
-    "size_run1_benchmark: committed filename set == registry-generated set"
+    info = "size_run1_benchmark: committed filename set == registry-generated set"
   )
   if (same_names) {
     n_ok <- 0L
@@ -239,9 +243,9 @@ if (dir.exists(committed)) {
         n_ok <- n_ok + 1L
       }
     }
-    expect(
+    expect_true(
       n_ok == length(c1),
-      sprintf(
+      info = sprintf(
         "size_run1_benchmark: %d/%d configs byte-equal to committed",
         n_ok,
         length(c1)
@@ -253,8 +257,4 @@ if (dir.exists(committed)) {
   cat("  SKIP  committed size_run1_benchmark dir not found\n")
 }
 
-cat(sprintf("\n=== %d passed, %d failed ===\n", PASS, FAIL))
-if (FAIL > 0) {
-  quit(save = "no", status = 1)
-}
-message("PASS  test_size_batch_config_determinism")
+test_done()

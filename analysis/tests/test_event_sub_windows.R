@@ -24,8 +24,6 @@ source("analysis/utils/population.R")
 source("analysis/utils/results_derive.R")
 source("analysis/utils/sim_io.R")
 
-PASS <- 0L
-FAIL <- 0L
 source("analysis/tests/helpers.R")
 errmsg <- function(expr) {
   tryCatch(
@@ -162,7 +160,6 @@ old_cell_frame <- function(df, cell) {
   out
 }
 
-
 REG2 <- "analysis/configs/enso_events_v2.yml"
 
 # --- [1] registry ------------------------------------------------------------
@@ -172,12 +169,12 @@ REG2 <- "analysis/configs/enso_events_v2.yml"
 cat("\n[1] enso_events_v2.yml\n")
 ids2 <- names(yaml::read_yaml(REG2)$events)
 ids1 <- setdiff(ids2, "lanina_2020_23")
-expect(
+expect_true(
   length(ids1) == 5L && identical(tail(ids2, 1L), "lanina_2020_23"),
-  "five single-winter events, then lanina_2020_23"
+  info = "five single-winter events, then lanina_2020_23"
 )
 e1 <- load_enso_events(REG2, ids1)
-expect(
+expect_true(
   all(vapply(
     e1,
     function(e) {
@@ -187,37 +184,37 @@ expect(
     },
     logical(1)
   )),
-  "single-peak events: peaks = peak, peak_season_years = peak_season_year, sub_windows none"
+  info = "single-peak events: peaks = peak, peak_season_years = peak_season_year, sub_windows none"
 )
 ln <- load_enso_events(REG2, "lanina_2020_23")$lanina_2020_23
-expect(
+expect_true(
   ln$launch == as.Date("2020-08-01") &&
     identical(ln$launch_rule, "crossing") &&
     identical(ln$peaks, as.Date(c("2020-11-01", "2021-11-01", "2022-10-01"))) &&
     identical(ln$peak_season_years, 2020:2022) &&
     identical(ln$sub_windows, "per_winter"),
-  "lanina_2020_23: launch 2020-08 (crossing), peaks 2020-11 / 2021-11 / 2022-10, winters 2020-22, per_winter"
+  info = "lanina_2020_23: launch 2020-08 (crossing), peaks 2020-11 / 2021-11 / 2022-10, winters 2020-22, per_winter"
 )
-expect(
+expect_true(
   ln$peak == as.Date("2022-10-01") && identical(ln$peak_season_year, 2020L),
-  "peak = the last peak (whole window), peak_season_year = the first winter"
+  info = "peak = the last peak (whole window), peak_season_year = the first winter"
 )
-expect(
+expect_true(
   identical(
     event_sub_window_ids(ln),
     c("winter_2020", "winter_2021", "winter_2022")
   ),
-  "sub-window ids"
+  info = "sub-window ids"
 )
 # Event-level constraint scope: lanina_2020_23 constrains only its
 # own winters; every other event has no key and the deploy's rule.
-expect(
+expect_true(
   identical(ln$other_winters, "any"),
-  "lanina_2020_23: other_winters any (its own winters only)"
+  info = "lanina_2020_23: other_winters any (its own winters only)"
 )
-expect(
+expect_true(
   all(vapply(e1, function(e) is.null(e$other_winters), logical(1))),
-  "v1 events: no other_winters element"
+  info = "v1 events: no other_winters element"
 )
 cf_dep <- list(
   match = "library",
@@ -225,28 +222,28 @@ cf_dep <- list(
   winters = "all_read",
   other_winters = "neutral"
 )
-expect(
+expect_true(
   identical(
     event_counterfactual_cfg(cf_dep, e1$elnino_2015),
     enso_counterfactual_cfg(cf_dep)
   ),
-  "event without the key: the deploy's matcher settings, unchanged"
+  info = "event without the key: the deploy's matcher settings, unchanged"
 )
 cf_ln <- event_counterfactual_cfg(cf_dep, ln)
-expect(
+expect_true(
   identical(cf_ln$other_winters, "any") &&
     identical(
       cf_ln[setdiff(names(cf_ln), "other_winters")],
       enso_counterfactual_cfg(cf_dep)[setdiff(names(cf_ln), "other_winters")]
     ),
-  "lanina_2020_23: only other_winters differs from the deploy's settings"
+  info = "lanina_2020_23: only other_winters differs from the deploy's settings"
 )
-expect(
+expect_true(
   identical(
     event_counterfactual_cfg(NULL, e1$elnino_2015),
     enso_counterfactual_cfg(NULL)
   ),
-  "no deploy block: the defaults"
+  info = "no deploy block: the defaults"
 )
 bad <- function(entry) {
   f <- tempfile(fileext = ".yml")
@@ -268,28 +265,28 @@ set_ <- function(e, ...) {
   }
   e
 }
-expect(!bad(base_e), "a well-formed two-winter entry loads")
-expect(
+expect_true(!bad(base_e), info = "a well-formed two-winter entry loads")
+expect_true(
   bad(set_(base_e, peak = "2020-11-01")),
-  "peak and peaks together: refused"
+  info = "peak and peaks together: refused"
 )
-expect(
+expect_true(
   bad(set_(base_e, peak_season_years = list(2020L))),
-  "peaks / winters length mismatch: refused"
+  info = "peaks / winters length mismatch: refused"
 )
-expect(
+expect_true(
   bad(set_(base_e, peaks = list("2021-11-01", "2020-11-01"))),
-  "non-increasing peaks: refused"
+  info = "non-increasing peaks: refused"
 )
-expect(
+expect_true(
   bad(set_(base_e, peak_season_years = list(2021L, 2020L))),
-  "non-increasing winters: refused"
+  info = "non-increasing winters: refused"
 )
-expect(
+expect_true(
   bad(set_(base_e, sub_windows = "per_month")),
-  "unknown sub_windows: refused"
+  info = "unknown sub_windows: refused"
 )
-expect(
+expect_true(
   bad(list(
     phase = "lanina",
     peak = "2020-11-01",
@@ -297,23 +294,23 @@ expect(
     launch = "2020-08-01",
     sub_windows = "per_winter"
   )),
-  "per_winter with one peak: refused"
+  info = "per_winter with one peak: refused"
 )
-expect(
+expect_true(
   bad(set_(base_e, launch = "2020-12-01")),
-  "launch not before the first peak: refused"
+  info = "launch not before the first peak: refused"
 )
-expect(
+expect_true(
   bad(set_(base_e, peak_season_year = 2020L)),
-  "peaks with a scalar peak_season_year: refused"
+  info = "peaks with a scalar peak_season_year: refused"
 )
-expect(
+expect_true(
   bad(set_(base_e, other_winters = "none")),
-  "unknown other_winters: refused"
+  info = "unknown other_winters: refused"
 )
-expect(
+expect_true(
   !bad(set_(base_e, other_winters = "neutral")),
-  "other_winters neutral: loads"
+  info = "other_winters neutral: loads"
 )
 
 # --- [2] crossing launch ------------------------------------------------------
@@ -327,9 +324,9 @@ if (file.exists("generated_data/enso_oni_cache.rds")) {
     refresh = FALSE
   ))
   oni$date <- as.Date(oni$date)
-  expect(
+  expect_true(
     enso_event_launch(oni, ln$peaks[1L], "lanina") == ln$launch,
-    "lanina_2020_23: enso_event_launch() on the first peak = 2020-08"
+    info = "lanina_2020_23: enso_event_launch() on the first peak = 2020-08"
   )
 } else {
   cat("  (ONI cache check skipped: no generated_data/enso_oni_cache.rds)\n")
@@ -338,9 +335,9 @@ syn <- data.frame(
   date = seq(as.Date("2020-05-01"), by = "month", length.out = 9),
   enso_index = c(0.04, -0.18, -0.29, -0.43, -0.77, -1.00, -1.11, -1.06, -0.99)
 )
-expect(
+expect_true(
   enso_event_launch(syn, "2020-11-01", "lanina") == as.Date("2020-08-01"),
-  "the registry's 2020 ONI values: crossing at 2020-09, launch 2020-08"
+  info = "the registry's 2020 ONI values: crossing at 2020-09, launch 2020-08"
 )
 
 # --- [3] sub-windows ------------------------------------------------------------
@@ -353,30 +350,30 @@ sw <- event_sub_windows(
   7L,
   c(occ = 0L, dur = -1L, mon = 2L)
 )
-expect(
+expect_true(
   identical(sw$start, as.Date(c("2020-08-01", "2021-10-01", "2022-10-01"))) &&
     identical(sw$end, as.Date(c("2021-09-01", "2022-09-01", "2023-09-01"))),
-  "season end July, max lag 2: 2021-07+2, 2022-07+2, 2023-07+2; consecutive from the launch"
+  info = "season end July, max lag 2: 2021-07+2, 2022-07+2, 2023-07+2; consecutive from the launch"
 )
 w_whole <- event_group_window("2020-08-01", ln$peak, 7L, c(0L, -1L, 2L))
-expect(
+expect_true(
   sw$end[3] == w_whole$horizon_end,
-  "the last sub-window ends at the whole-event window end"
+  info = "the last sub-window ends at the whole-event window end"
 )
 sw_w <- event_sub_windows("2020-08-01", ln$peaks, 11L, c(-6L, -4L, -8L))
-expect(
+expect_true(
   identical(sw_w$end, as.Date(c("2020-11-01", "2021-11-01", "2022-11-01"))) &&
     sw_w$start[2] == as.Date("2020-12-01"),
-  "season end November, all-lead group: ends on each season end, next starts the month after"
+  info = "season end November, all-lead group: ends on each season end, next starts the month after"
 )
-expect(
+expect_true(
   !is.null(errmsg(event_sub_windows(
     "2020-08-01",
     as.Date(c("2020-09-01", "2020-12-01")),
     3L,
     0L
   ))),
-  "two peaks in one cholera season (both end 2021-03): refused"
+  info = "two peaks in one cholera season (both end 2021-03): refused"
 )
 
 # --- [4] manifest table -----------------------------------------------------------
@@ -420,28 +417,28 @@ em <- list(
     )
   )
 )
-expect(
+expect_true(
   is.null(event_sub_windows_table(em, "e2")),
-  "an event without sub-windows: NULL"
+  info = "an event without sub-windows: NULL"
 )
 tb <- event_sub_windows_table(em, "e3")
-expect(
+expect_true(
   nrow(tb) == 4L &&
     all(tb$level == "country") &&
     identical(unique(tb$sub_window), c("winter_2020", "winter_2021")) &&
     tb$end[tb$key == "KEN" & tb$k == 2L] == as.Date("2022-06-01"),
-  "per-country bounds when the manifest has them"
+  info = "per-country bounds when the manifest has them"
 )
 em_g <- em
 for (k in 1:2) {
   em_g$events$e3$sub_windows[[k]]$countries <- NULL
 }
 tg <- event_sub_windows_table(em_g, "e3")
-expect(
+expect_true(
   nrow(tg) == 2L &&
     all(tg$level == "group") &&
     identical(tg$key, c("enso_east", "enso_east")),
-  "group bounds otherwise"
+  info = "group bounds otherwise"
 )
 
 # --- [5] .cell_frame bounds ---------------------------------------------------------
@@ -464,18 +461,18 @@ c_plain <- tibble(
   start = as.Date("2021-01-01"),
   group_ends = list(c(enso_east = as.Date("2021-12-01")))
 )
-expect(
+expect_true(
   identical(.cell_frame(cm, c_plain), old_cell_frame(cm, c_plain)),
-  "a cell without bounds: cut as before"
+  info = "a cell without bounds: cut as before"
 )
 c_none <- tibble(
   window = "x",
   start = as.Date("2021-01-01"),
   group_ends = list(NULL)
 )
-expect(
+expect_true(
   identical(.cell_frame(cm, c_none), old_cell_frame(cm, c_none)),
-  "no group ends, no bounds: as before"
+  info = "no group ends, no bounds: as before"
 )
 bw <- tb[tb$k == 2L, ]
 c_sw <- tibble(
@@ -485,21 +482,21 @@ c_sw <- tibble(
   bounds = list(select(bw, level, key, start, end))
 )
 f2 <- .cell_frame(cm, c_sw)
-expect(
+expect_true(
   min(f2$month[f2$country == "KEN"]) == as.Date("2021-07-01") &&
     max(f2$month[f2$country == "KEN"]) == as.Date("2022-06-01") &&
     min(f2$month[f2$country == "UGA"]) == as.Date("2021-10-01") &&
     all(f2$group_horizon_end[f2$country == "UGA"] == as.Date("2022-09-01")),
-  "country bounds: each country over its own sub-window, group_horizon_end = its end"
+  info = "country bounds: each country over its own sub-window, group_horizon_end = its end"
 )
 am5 <- tibble(
   adm1_unit = c("KEN_1", "UGA_1"),
   month = as.Date("2021-08-01"),
   enso_group = "enso_east"
 )
-expect(
+expect_true(
   identical(.cell_frame(am5, c_sw)$adm1_unit, "KEN_1"),
-  "an ADM1 frame keys the country by its gid prefix"
+  info = "an ADM1 frame keys the country by its gid prefix"
 )
 
 # --- [6] 09 cells ----------------------------------------------------------------
@@ -571,9 +568,9 @@ ctx$EXPLOSIVE_CAP <- 150
 ctx$EXPLOSIVE_MODES <- c("drop", "none")
 whole <- suppressMessages(event_attrib_cells(inp, ctx, "neutral"))
 frozen <- suppressMessages(old_event_attrib_cells(inp, ctx, "neutral"))
-expect(
+expect_true(
   identical(whole, frozen),
-  "cells = NULL: identical to the frozen v2 event_attrib_cells()"
+  info = "cells = NULL: identical to the frozen v2 event_attrib_cells()"
 )
 # Group-level sub-windows: east [08, 09] | [10, 11]; horn [08, 10] | [11, 11].
 swt6 <- tibble(
@@ -607,29 +604,29 @@ for (kk in 1:2) {
     ctx,
     "neutral"
   ))
-  expect(
+  expect_true(
     identical(got[names(got) != "universe"], ref[names(ref) != "universe"]) &&
       identical(got$universe, ref$universe),
-    sprintf(
+    info = sprintf(
       "sub-window %s cell == the whole-event cell of the frames cut to it",
       r$sub_window[1]
     )
   )
 }
-expect(
+expect_true(
   identical(
     event_cells_all(ctx, a0, "lanina_2020_23"),
     event_cells(ctx, a0, "lanina_2020_23")
   ),
-  "event_cells_all() without sub-windows is event_cells()"
+  info = "event_cells_all() without sub-windows is event_cells()"
 )
 ca <- event_cells_all(ctx, a0, "lanina_2020_23", swt6)
-expect(
+expect_true(
   nrow(ca) == 6L &&
     identical(unique(ca$window), c("lanina_2020_23", "winter_a", "winter_b")) &&
     is.null(ca$bounds[[1]]) &&
     nrow(ca$bounds[[3]]) == 2L,
-  "with sub-windows: whole event + one cell per sub-window, x the explosive modes"
+  info = "with sub-windows: whole event + one cell per sub-window, x the explosive modes"
 )
 s_whole <- af_posterior_stash_build(
   c(inp, list(groups = c("enso_east", "enso_horn"))),
@@ -639,14 +636,14 @@ s_all <- af_posterior_stash_build(
   c(inp, list(groups = c("enso_east", "enso_horn"))),
   event_cells_all(ctx, a0, "ev", swt6)
 )
-expect(
+expect_true(
   identical(dplyr::filter(s_all$reps, cell == "ev"), s_whole$reps) &&
     identical(
       dplyr::filter(s_all$explosive, cell == "ev"),
       s_whole$explosive
     ) &&
     setequal(unique(s_all$reps$cell), c("ev", "winter_a", "winter_b")),
-  "af_posterior stash: the whole-event totals unchanged, sub-window totals added"
+  info = "af_posterior stash: the whole-event totals unchanged, sub-window totals added"
 )
 
 # --- [7] observed per sub-window --------------------------------------------------
@@ -670,12 +667,12 @@ gids <- tibble(
   country = c("KEN", "KEN", "ETH")
 )
 last <- c(KEN = as.Date("2020-11-01"), ETH = as.Date("2020-11-01"))
-expect(
+expect_true(
   identical(
     event_observed_adm1(obs, gids, last, a0),
     old_event_observed_adm1(obs, gids, last, a0)
   ),
-  "event_observed_adm1(country_first = NULL) identical to the frozen v2 function"
+  info = "event_observed_adm1(country_first = NULL) identical to the frozen v2 function"
 )
 view <- list(
   countries = list(
@@ -703,24 +700,24 @@ sum_o <- osw$winter_a$adm1 %>%
     ),
     .groups = "drop"
   )
-expect(
+expect_true(
   isTRUE(all.equal(
     as.data.frame(sum_o),
     as.data.frame(arrange(whole_o, adm1_unit)),
     check.attributes = FALSE
   )),
-  "the sub-windows partition the whole window: their observed totals and cells sum to the whole event's"
+  info = "the sub-windows partition the whole window: their observed totals and cells sum to the whole event's"
 )
 ke <- filter(osw$winter_a$adm1, adm1_unit == "KEN_1")
-expect(
+expect_true(
   ke$obs_onsets == 1 && ke$obs_cases == 10 && ke$n_cells == 4,
-  "east winter_a [2020-08, 2020-09]: one onset, 10 cases, 2 gids x 2 months"
+  info = "east winter_a [2020-08, 2020-09]: one onset, 10 cases, 2 gids x 2 months"
 )
 last_short <- c(KEN = as.Date("2020-10-01"), ETH = as.Date("2020-11-01"))
 os2 <- event_sub_window_observed(obs, gids, last_short, swt6, view, univ, "ev")
-expect(
+expect_true(
   filter(os2$winter_b$adm1, adm1_unit == "KEN_1")$n_cells == 2,
-  "a sub-window is cut at the country's last simulated month"
+  info = "a sub-window is cut at the country's last simulated month"
 )
 
 # --- [8] analytic AF cut -----------------------------------------------------------
@@ -731,9 +728,9 @@ kp <- event_sub_window_keep(
   as.Date(c("2021-07-01", "2021-07-01", "2022-07-01", "2021-12-01")),
   tb[tb$k == 2L, ]
 )
-expect(
+expect_true(
   identical(kp, c(TRUE, FALSE, FALSE, FALSE)),
-  "country bounds: KEN 2021-07 in, UGA before its start, no bounds out"
+  info = "country bounds: KEN 2021-07 in, UGA before its start, no bounds out"
 )
 kg <- event_sub_window_keep(
   c("KEN", "UGA"),
@@ -741,9 +738,9 @@ kg <- event_sub_window_keep(
   tg[tg$k == 2L, ],
   "enso_east"
 )
-expect(
+expect_true(
   identical(kg, c(FALSE, TRUE)),
-  "group bounds apply to every country of the group"
+  info = "group bounds apply to every country of the group"
 )
 
 # --- [9] 10's reading of the sub-windows ---------------------------------------------
@@ -781,9 +778,9 @@ eam9 <- list(
     af_hi = 0.2
   )
 )
-expect(
+expect_true(
   is.null(event_sub_window_view(ea9, eam9)),
-  "no sub_windows: NULL (10 draws nothing more)"
+  info = "no sub_windows: NULL (10 draws nothing more)"
 )
 ea9$sub_windows <- list(
   windows = tibble(
@@ -812,7 +809,7 @@ ea9$sub_windows <- list(
   )
 )
 sv <- event_sub_window_view(ea9, eam9)
-expect(
+expect_true(
   identical(
     sv$ea$events$event,
     c("lanina_2020_23:winter_2020", "lanina_2020_23:winter_2021")
@@ -823,7 +820,7 @@ expect(
     ) &&
     identical(unique(sv$ea$af_scope$event), sv$ea$events$event) &&
     nrow(sv$eam$scope) == 0L,
-  "one pseudo-event per (event, winter); no analytic sub-windows -> an empty analytic table"
+  info = "one pseudo-event per (event, winter); no analytic sub-windows -> an empty analytic table"
 )
 p9 <- build_figS_event_attrib(
   sv$ea,
@@ -832,12 +829,9 @@ p9 <- build_figS_event_attrib(
   "Africa",
   ggplot2::theme_minimal()
 )
-expect(
+expect_true(
   inherits(p9, "ggplot") && nrow(ggplot2::layer_data(p9, 3L)) == 2L,
-  "build_figS_event_attrib() draws the sub-window panels (two points)"
+  info = "build_figS_event_attrib() draws the sub-window panels (two points)"
 )
 
-cat(sprintf("\n[test_event_sub_windows] %d passed, %d failed\n", PASS, FAIL))
-if (FAIL > 0L) {
-  quit(status = 1L)
-}
+test_done()
